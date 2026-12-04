@@ -21,12 +21,12 @@
   // Mesma duração de lib/pontoAuth.js (DURACAO_INATIVIDADE_MS) -- duplicada
   // aqui porque este arquivo é servido cru pro navegador (sem build step
   // pra compartilhar uma constante com o backend). Se mudar um lado, mudar
-  // o outro. A sessão expira por INATIVIDADE (5min sem clique/tecla/scroll/
+  // o outro. A sessão expira por INATIVIDADE (4h sem clique/tecla/scroll/
   // mousemove), não por um prazo fixo desde o login -- ver a renovação
   // mais abaixo. Isso aqui é só uma conferência client-side pra reagir na
   // hora (sem esperar uma chamada de API falhar com 401) -- quem realmente
   // barra é o backend (obterAdminSessao), mesmo se essa conta aqui divergir.
-  const DURACAO_INATIVIDADE_MS = 5 * 60 * 1000;
+  const DURACAO_INATIVIDADE_MS = 4 * 60 * 60 * 1000; // era 5min; 4h a pedido do dono (04/12/2026)
   const INTERVALO_RENOVAR_MS = 60 * 1000; // renova o token nesse ritmo, só enquanto há atividade
   const INTERVALO_CHECAR_MS = 15 * 1000; // confere expiração nesse ritmo, mesmo sem clique nenhum
   // Mesmo valor de login.html (PONTO_PUBLIC_SECRET) -- gate fraco,
@@ -232,7 +232,7 @@
   // nova" e disparar nem uma renovação sequer -- sem essa igualdade
   // inicial, uma página aberta e nunca tocada ainda ganhava uma renovação
   // "de graça" no primeiro ciclo, empurrando o `emissao` do token pra
-  // frente e adiando a expiração real além dos 5min pedidos (bug
+  // frente e adiando a expiração real além do limite de inatividade (bug
   // encontrado testando o limite exato). Só renova quando
   // `ultimaAtividade` avança de verdade (houve clique/tecla/scroll novo).
   let ultimaAtividadeConsiderada = ultimaAtividade;
