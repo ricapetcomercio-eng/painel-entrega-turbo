@@ -124,6 +124,18 @@
   footer.foot { text-align: center; font-size: 12px; color: var(--ink-muted); margin-top: 24px; }
 
   td.clicavel { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+  /* Contas a pagar (Omie) do dia de hoje: campo editável (o título pode já
+     ter sido pago e a Omie ainda não ter baixado). Com ajuste salvo, o
+     campo fica destacado e mostra o valor original da Omie + "voltar". */
+  td.omie-hoje { vertical-align: top; }
+  td.omie-hoje.ajustado input { border-color: var(--warning-text); background: var(--warning-bg); font-weight: 700; }
+  .omie-hoje-info { display: block; margin-top: 3px; font-size: 10.5px; line-height: 1.3; color: var(--ink-muted); text-align: right; white-space: nowrap; }
+  .omie-hoje-info button {
+    border: none; background: none; padding: 0; margin-left: 4px; cursor: pointer;
+    font: inherit; color: var(--brand); text-decoration: underline;
+  }
+  .omie-hoje-info button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   td.clicavel:hover { background: var(--brand-light); color: var(--brand); }
 
   /* Site: dia com dado automático da Appmax (sem input, só exibição) --
@@ -340,6 +352,9 @@
     let str = String(s).trim();
     if (!str) return 0;
     if (str.includes(',')) str = str.replace(/\./g, '').replace(',', '.');
+    // "2.500" / "1.250.000" (ponto só como milhar, sem vírgula) é o jeito
+    // brasileiro de digitar milhar -- sem isto virava 2,50.
+    else if (/^-?\d{1,3}(\.\d{3})+$/.test(str)) str = str.replace(/\./g, '');
     const n = parseFloat(str.replace(/[^\d.-]/g, ''));
     return Number.isFinite(n) ? n : 0;
   }
@@ -529,11 +544,15 @@
   // lista de contas que compõem aquele total. `dado` é o objeto bruto
   // { por_dia: [{ data, total, qtd, titulos }] } retornado por
   // lib/omieContasPagar.js (não o `.valores` já achatado de linhaConta()).
-  function renderLinhaOmie(rotulo, contaChave, dado, datas){
+  // Hoje (datas[0]) é a exceção: vira campo editável (ver
+  // celulaOmieHoje) -- `ajusteHoje` = valor salvo à mão pra hoje ou
+  // undefined (vale o da Omie).
+  function renderLinhaOmie(rotulo, contaChave, dado, datas, ajusteHoje){
     const porDiaLookup = new Map(((dado && dado.por_dia) || []).map((d) => [d.data, d]));
-    const celulas = datas.map((d) => {
+    const celulas = datas.map((d, i) => {
       const entrada = porDiaLookup.get(d);
       const valor = entrada ? entrada.total : 0;
+      if (i === 0) return celulaOmieHoje(contaChave, d, valor, ajusteHoje, !!(entrada && entrada.titulos && entrada.titulos.length));
       const classes = [ehFimDeSemana(d) ? 'fds' : ''];
       // Gate no `titulos` (não no `qtd`, que já existia antes desta feature):
       // dado coletado antes deste PR tem `total`/`qtd` mas não tem `titulos`
@@ -548,6 +567,23 @@
       return `<td${classeAttr ? ' class="' + classeAttr + '"' : ''}>${fmtMoedaCompacta(valor)}</td>`;
     }).join('');
     return `<tr><td class="rotulo${ehFimDeSemana(datas[0]) ? ' fds' : ''}">${rotulo}</td><td class="col-saldo"></td>${celulas}</tr>`;
+  }
+
+  function celulaOmieHoje(contaChave, dia, valorOmie, ajuste, temTitulos){
+    const ajustado = ajuste !== undefined && ajuste !== null;
+    const valorCampo = ajustado
+      ? Number(ajuste).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : fmtValorInput(valorOmie);
+    const nomeConta = contaChave === 'ricapet' ? 'Ricapet' : 'Thapets';
+    const verContas = temTitulos ? `<button type="button" data-ver-omie-conta="${contaChave}" data-ver-omie-dia="${dia}">ver contas</button>` : '';
+    const info = ajustado
+      ? `<span class="omie-hoje-info">Omie: ${fmtMoedaCompacta(valorOmie)}<button type="button" data-omie-voltar="${contaChave}" data-dia="${dia}" title="Descartar o ajuste e usar o valor da Omie">voltar</button>${verContas}</span>`
+      : (verContas ? `<span class="omie-hoje-info">${verContas}</span>` : '');
+    const classes = ['editavel', 'omie-hoje', ajustado ? 'ajustado' : '', ehFimDeSemana(dia) ? 'fds' : ''].filter(Boolean).join(' ');
+    const dica = ajustado
+      ? `Ajustado à mão (a Omie mostra ${fmtMoedaCompacta(valorOmie)}). Apague o campo ou clique em "voltar" para usar o valor da Omie.`
+      : 'Valor da Omie para hoje. Se já pagou alguma conta, digite quanto ainda falta pagar hoje.';
+    return `<td class="${classes}" title="${escHtml(dica)}"><span class="valor-input-wrap"><span class="valor-prefixo">R$</span><input type="text" inputmode="decimal" class="omie-ajuste-input" aria-label="Contas a pagar ${nomeConta} (Omie) hoje" data-conta="${contaChave}" data-dia="${dia}" data-valor-omie="${valorOmie}" data-ajustado="${ajustado ? '1' : ''}" value="${valorCampo}"></span>${info}</td>`;
   }
 
   function renderLinhaAvulso(valoresPorDia, datas){
@@ -600,6 +636,7 @@
 
       const siteManual = (configJson.siteManual && configJson.siteManual.por_dia) || {};
       const avulsoManual = (configJson.avulsoManual && configJson.avulsoManual.por_dia) || {};
+      const omieAjuste = (configJson.omieAjuste && configJson.omieAjuste.por_dia) || {};
       const projecao = dashJson.projecaoFinanceira;
       const datas = gerarDatas(HORIZONTE_DIAS_EXIBIDO);
       const avisos = [];
@@ -655,6 +692,11 @@
       const omieThapetsDado = contas.thapets && contas.thapets.omie;
       const omieRicapet = linhaConta(omieRicapetDado, 'Contas a pagar Ricapet');
       const omieThapets = linhaConta(omieThapetsDado, 'Contas a pagar Thapets');
+      // Ajuste manual de hoje (ver celulaOmieHoje) substitui o valor da Omie
+      // só no dia de hoje -- entra no TOTAL A PAGAR e no SALDO.
+      const ajusteHoje = omieAjuste[datas[0]] || {};
+      if (ajusteHoje.ricapet !== undefined) omieRicapet.valores[0] = Number(ajusteHoje.ricapet) || 0;
+      if (ajusteHoje.thapets !== undefined) omieThapets.valores[0] = Number(ajusteHoje.thapets) || 0;
       omiePorDiaAtual = {
         ricapet: new Map(((omieRicapetDado && omieRicapetDado.por_dia) || []).map((d) => [d.data, d])),
         thapets: new Map(((omieThapetsDado && omieThapetsDado.por_dia) || []).map((d) => [d.data, d])),
@@ -685,8 +727,8 @@
         renderLinhaValores('TOTAL ENTRADAS', totalEntradas, datas, { classeLinha: 'linha-total' }),
         renderLinhaEspaco(datas.length),
         renderLinhaSecao('SAÍDAS', datas.length, 'saida'),
-        renderLinhaOmie('Contas a pagar Ricapet (Omie)', 'ricapet', omieRicapetDado, datas),
-        renderLinhaOmie('Contas a pagar Thapets (Omie)', 'thapets', omieThapetsDado, datas),
+        renderLinhaOmie('Contas a pagar Ricapet (Omie)', 'ricapet', omieRicapetDado, datas, ajusteHoje.ricapet),
+        renderLinhaOmie('Contas a pagar Thapets (Omie)', 'thapets', omieThapetsDado, datas, ajusteHoje.thapets),
         renderLinhaAvulso(avulsoManual, datas),
         renderLinhaValores('TOTAL A PAGAR', totalAPagar, datas, { classeLinha: 'linha-total' }),
         renderLinhaEspaco(datas.length),
@@ -717,6 +759,22 @@
       });
       document.querySelectorAll('.avulso-input').forEach((input) => {
         input.addEventListener('change', () => salvarAvulso(input.dataset.dia, parseValorInput(input.value)));
+      });
+      document.querySelectorAll('.omie-ajuste-input').forEach((input) => {
+        input.addEventListener('change', () => {
+          const bruto = input.value.trim();
+          const valorOmie = Number(input.dataset.valorOmie) || 0;
+          const tinhaAjuste = input.dataset.ajustado === '1';
+          // Campo vazio = volta pro valor da Omie. Igual ao da Omie sem
+          // ajuste anterior = nada a salvar.
+          if (!bruto) { if (tinhaAjuste) salvarOmieAjuste(input.dataset.conta, input.dataset.dia, null); else carregar(); return; }
+          const valor = parseValorInput(bruto);
+          if (!tinhaAjuste && Math.abs(valor - valorOmie) < 0.005) return;
+          salvarOmieAjuste(input.dataset.conta, input.dataset.dia, valor);
+        });
+      });
+      document.querySelectorAll('[data-omie-voltar]').forEach((botao) => {
+        botao.addEventListener('click', () => salvarOmieAjuste(botao.dataset.omieVoltar, botao.dataset.dia, null));
       });
       document.querySelectorAll('.saldo-conta-input').forEach((input) => {
         input.addEventListener('change', () => salvarSaldoConta(input.dataset.campoSaldo, parseValorInput(input.value)));
@@ -867,6 +925,24 @@
     }
   }
 
+  async function salvarOmieAjuste(conta, dia, valor){
+    try {
+      const params = new URLSearchParams({ tipo: 'fluxo-caixa-config-set' });
+      if (sessaoAtual) params.set('token', sessaoAtual.token);
+      const resp = await fetch('/api/debug?' + params.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ omieAjusteData: dia, omieAjusteConta: conta, omieAjusteValor: valor }),
+      });
+      const json = await resp.json();
+      if (!resp.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+      await carregar();
+    } catch(e){
+      console.error('Erro ao salvar ajuste do Omie:', e);
+      alert('Erro ao salvar: ' + (e.message || e));
+    }
+  }
+
   // ---------- modal de detalhe das Contas a Pagar (Omie) ----------
   const modalOmie = document.getElementById('modal-omie');
   const modalOmieTitulo = document.getElementById('modal-omie-titulo');
@@ -908,6 +984,8 @@
   }
 
   document.getElementById('conteudo').addEventListener('click', (e) => {
+    const ver = e.target.closest('[data-ver-omie-conta]');
+    if (ver) { abrirModalOmie(ver.dataset.verOmieConta, ver.dataset.verOmieDia); return; }
     const td = e.target.closest('td[data-conta-omie]');
     if (!td) return;
     abrirModalOmie(td.dataset.contaOmie, td.dataset.diaOmie);
