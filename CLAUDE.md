@@ -1036,6 +1036,46 @@ uma aba por mês, ex. "26 - Setembro").
   "Controle de acesso por página") — precisa ser liberada em `/acessos.html`.
 - Instalação/uso no computador do Ricardo: `scripts/fechamento/README.md`.
 
+## BI Estratégico (`public/bi.html`, dez/2026)
+
+Dashboard de Curva ABC e desempenho comercial, pedido pelo Ricardo a partir
+de uma especificação da metodologia (Curva ABC por faturamento, depois por
+margem de contribuição, depois estoque/cobertura — "Calculadora SAI").
+**Fase 1 implementada** (faturamento); margem (fase 2), estoque/cobertura
+(fase 3) e frete/comissão reais + publicidade (fase 4) ainda não.
+
+- **Fonte:** só `historico_todos` (ML + Shopee, Ricapet + Thapets) — nenhuma
+  chamada de API nova. Amazon, Magalu, Shein e Site não têm itens por SKU no
+  sistema e ficam fora da análise por produto.
+- **Pré-agregado** (`lib/biVendas.js`): `bi_vendas_dia` (dia × marketplace ×
+  conta × SKU) e `bi_pedidos_dia` (dia × marketplace × conta). Tabelas criadas
+  sozinhas na 1ª chamada (`garantirTabelasBi`). Reagregação APAGA e regrava
+  os dias processados — nunca duplica, e mudança de status entra na próxima
+  rodada. `api/collect.js` reagrega os **últimos 35 dias a cada 1h**
+  (`INTERVALO_MINIMO_BI_MS`, só leitura do Turso, ~20 mil linhas/rodada).
+  Histórico mais antigo: botão **"Reprocessar histórico"** na aba Qualidade
+  dos dados (só super_admin; `POST ?visao=bi&acao=reprocessar`, 31 dias por
+  chamada, a tela faz o loop).
+- **Leitura:** `api/analytics-todos-data.js?visao=bi` (sessão de admin +
+  página `bi`, default-deny em `PAGINAS_PAINEL`). Lê só as tabelas
+  agregadas, filtra canal/conta e devolve período atual + comparação; a
+  Curva ABC e os comparativos são calculados no navegador.
+- **Regras (aprovadas no planejamento):** dia = data da venda no fuso de SP;
+  faturamento bruto = Σ preço × qtd; cancelado = pedido cancelado de forma
+  definitiva (flag `cancelado`, categoria `cancelado` ou status
+  `cancelled`/`CANCELLED`; `IN_CANCEL` ainda não conta); devolvido = flag
+  `devolvido` (pedido inteiro sai); **faturamento válido = bruto − cancelado
+  − devolvido** (base da Curva ABC). ABC com cortes exatos sobre o %
+  acumulado: A ≤ 80%, B ≤ 95%, C > 95% (validado com o Cenário B da
+  especificação). SKU → produto/cor/tamanho é resolvido na leitura pela
+  tabela atual (`lib/tabelaProdutos.js`): corrigir a TABELA_AUXILIAR corrige
+  o histórico sem reprocessar. Valor recebido e lucro **não** são calculados
+  aqui (ficam no Fluxo de Caixa e no Fechamento).
+- ⚠️ `devolvido` no ML vem de claim `type: returns` (ver seção de
+  devoluções acima) — inclui casos em que o vendedor ganhou a disputa; se o
+  Ricardo decidir excluir só reembolso total, a regra muda em
+  `agregarLinhas`.
+
 ## Banco de dados
 
 Turso (libSQL/SQLite cloud) é o banco principal — `lib/db.js` + `lib/kv.js`
@@ -1103,7 +1143,7 @@ de fato tinha acesso. `login.html` (`irParaDestino`/`destinoPadrao`) agora
 usa o `paginas`/`super_admin` que `debugPontoLogin` já devolve no login pra
 escolher o destino: super_admin ou quem tem `dashboard` continua caindo em
 `/` como antes; quem não tem, cai na primeira página que tiver, na ordem
-`bipagem` → `estoque` → `ponto` → `projecao-financeira` → `fechamento` →
+`bipagem` → `estoque` → `ponto` → `projecao-financeira` → `fechamento` → `bi` →
 `tv` → `concorrencia`. Sem
 nenhuma página liberada, continua caindo no Dashboard (mesmo resultado de
 antes — a tela de "Acesso restrito" com a instrução de pedir liberação ao
@@ -1159,7 +1199,7 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `fechamento`, `concorrencia`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `fechamento`, `bi`, `concorrencia`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`
@@ -1291,7 +1331,7 @@ api/
                            C:\RobotOmie) quando uma etiqueta é bipada no galpão
   pendencias-ml.js         perguntas/mensagens pendentes no ML — chamado
                            por checkout_bipagem.py a cada ~15min, sem cron próprio
-  analytics-todos-data.js  aba "Desempenho" (vendas por produto/SKU)
+  analytics-todos-data.js  aba "Desempenho" (vendas por produto/SKU) e BI Estratégico (?visao=bi)
   backfill-*.js            reprocessa período retroativo (rodar manualmente
                            quando faltar histórico ou mudar schema)
   concorrentes.js          endpoint de outro projeto (ricapet-concorrencia)
@@ -1311,6 +1351,7 @@ lib/
   shopeeAuth.js    autenticação + assinatura Shopee Open API v2 (usa proxy
                    Fixie — variável FIXIE_URL — para IP fixo)
   shopeeOrders.js / shopeeReturns.js   pedidos e devoluções Shopee
+  biVendas.js     tabelas pré-agregadas do BI Estratégico (public/bi.html)
   historicoFlex.js / historicoTodos.js / historicoTurboLive.js
                    grava/lê histórico no Turso para as diferentes abas
   estoqueSaldo.js  balanço mensal de estoque (integra JSONBin + Google Sheets)

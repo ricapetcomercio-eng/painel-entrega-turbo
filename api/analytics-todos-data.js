@@ -27,6 +27,8 @@ const { buscarProdutoPorSku } = require('../lib/tabelaProdutos');
 const { getDb } = require('../lib/db');
 const { obterAdminSessao } = require('../lib/pontoAuth');
 const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/registrosPonto');
+const { kvGet, kvSet } = require('../lib/kv');
+const { garantirTabelasBi, reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
 
 const MES_LABELS_BASE = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -474,8 +476,127 @@ async function responderVisaoBipagem(req, res) {
   });
 }
 
+
+// ---------------------------------------------------------------------------
+// BI Estratégico (public/bi.html) — lê SÓ as tabelas pré-agregadas de
+// lib/biVendas.js (nunca historico_todos direto). Sessão de admin com a
+// página 'bi' liberada (super_admin sempre passa).
+//   GET ?visao=bi&sessao=&de=&ate=&cmp_de=&cmp_ate=&marketplace=&conta=
+//   POST ?visao=bi&acao=reprocessar&sessao=&de=&ate=  (só super_admin) —
+//     reagrega um intervalo de dias a partir de historico_todos; processa no
+//     máximo DIAS_POR_CHAMADA_REPROC dias por chamada e devolve `proximo_de`
+//     para a tela continuar em loop (cabe no tempo de função da Vercel).
+// Toda a matemática da metodologia (Curva ABC, participação, comparativos)
+// é feita no navegador sobre estes totais — aqui só soma.
+// ---------------------------------------------------------------------------
+const DIAS_POR_CHAMADA_REPROC = 31;
+const ehDia = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+
+async function responderVisaoBi(req, res) {
+  const db = getDb();
+  const sessao = await obterAdminSessao(req.query.sessao, db, 'bi');
+  if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
+  await garantirTabelasBi(db);
+
+  if (req.query.acao === 'reprocessar') {
+    if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST.' }); return; }
+    if (!sessao.superAdmin) { res.status(403).json({ error: 'Só o Ricardo pode reprocessar o histórico.' }); return; }
+    const de = req.query.de; const ateFinal = req.query.ate;
+    if (!ehDia(de) || !ehDia(ateFinal) || de > ateFinal) { res.status(400).json({ error: 'Informe de e ate no formato AAAA-MM-DD (de <= ate).' }); return; }
+    const ateLote = [somarDias(de, DIAS_POR_CHAMADA_REPROC - 1), ateFinal].sort()[0];
+    const r = await reagregarDias(de, ateLote, db);
+    const proximo = ateLote < ateFinal ? somarDias(ateLote, 1) : null;
+    if (!proximo) await kvSet('entrega_turbo:bi_ultimo_reprocessamento', { de: req.query.inicio || de, ate: ateFinal, em: new Date().toISOString(), por: sessao.funcionario && sessao.funcionario.nome });
+    res.status(200).json({ ok: true, ...r, proximo_de: proximo });
+    return;
+  }
+
+  const hoje = hojeSaoPaulo();
+  const ate = ehDia(req.query.ate) ? req.query.ate : hoje;
+  const de = ehDia(req.query.de) ? req.query.de : somarDias(ate, -364);
+  const cmpDe = ehDia(req.query.cmp_de) ? req.query.cmp_de : null;
+  const cmpAte = ehDia(req.query.cmp_ate) ? req.query.cmp_ate : null;
+  if (de > ate || (cmpDe && cmpAte && cmpDe > cmpAte)) { res.status(400).json({ error: 'Período inválido.' }); return; }
+
+  const filtros = []; const argsFiltro = [];
+  const mk = req.query.marketplace; const conta = req.query.conta;
+  if (mk && mk !== 'todos') { filtros.push('marketplace = ?'); argsFiltro.push(mk); }
+  if (conta && conta !== 'todos') { filtros.push('conta = ?'); argsFiltro.push(conta); }
+  const extra = filtros.length ? ' AND ' + filtros.join(' AND ') : '';
+
+  // Período atual e de comparação numa leitura só (CASE separa os dois).
+  const temCmp = !!(cmpDe && cmpAte);
+  const faixa = temCmp ? '((dia >= ? AND dia <= ?) OR (dia >= ? AND dia <= ?))' : '(dia >= ? AND dia <= ?)';
+  const argsFaixa = temCmp ? [de, ate, cmpDe, cmpAte] : [de, ate];
+  const somas = `SUM(unidades) AS unidades, SUM(fat_bruto) AS fat_bruto, SUM(unid_cancel) AS unid_cancel, SUM(fat_cancel) AS fat_cancel,
+                 SUM(unid_devol) AS unid_devol, SUM(fat_devol) AS fat_devol, SUM(itens_sem_preco) AS itens_sem_preco, MAX(titulo) AS titulo`;
+  const rsSku = await db.execute({
+    sql: `SELECT CASE WHEN dia >= ? AND dia <= ? THEN 'a' ELSE 'c' END AS per, marketplace, conta, sku, ${somas}
+          FROM bi_vendas_dia WHERE ${faixa}${extra} GROUP BY per, marketplace, conta, sku`,
+    args: [de, ate, ...argsFaixa, ...argsFiltro],
+  });
+  const linhas = rsSku.rows.map((r) => {
+    const info = buscarProdutoPorSku(r.sku);
+    return {
+      per: r.per, marketplace: r.marketplace, conta: r.conta, sku: r.sku || '', titulo: r.titulo || null,
+      produto: info.produto, cor: info.cor, tamanho: info.tamanho, custo: info.custo,
+      unidades: Number(r.unidades) || 0, fat_bruto: Number(r.fat_bruto) || 0,
+      unid_cancel: Number(r.unid_cancel) || 0, fat_cancel: Number(r.fat_cancel) || 0,
+      unid_devol: Number(r.unid_devol) || 0, fat_devol: Number(r.fat_devol) || 0,
+      itens_sem_preco: Number(r.itens_sem_preco) || 0,
+    };
+  });
+
+  const rsPed = await db.execute({
+    sql: `SELECT CASE WHEN dia >= ? AND dia <= ? THEN 'a' ELSE 'c' END AS per, marketplace, conta,
+                 SUM(pedidos) AS pedidos, SUM(valor_pedidos) AS valor_pedidos, SUM(ped_cancel) AS ped_cancel, SUM(valor_cancel) AS valor_cancel,
+                 SUM(ped_devol) AS ped_devol, SUM(valor_devol) AS valor_devol, SUM(ped_sem_itens) AS ped_sem_itens
+          FROM bi_pedidos_dia WHERE ${faixa}${extra} GROUP BY per, marketplace, conta`,
+    args: [de, ate, ...argsFaixa, ...argsFiltro],
+  });
+
+  // Evolução mensal: do início do período de comparação (ou do atual) até o fim.
+  const inicioSerie = [de, cmpDe || de].sort()[0];
+  const rsMes = await db.execute({
+    sql: `SELECT substr(dia, 1, 7) AS mes, marketplace, conta, SUM(unidades) AS unidades, SUM(fat_bruto) AS fat_bruto,
+                 SUM(fat_cancel) AS fat_cancel, SUM(fat_devol) AS fat_devol
+          FROM bi_vendas_dia WHERE dia >= ? AND dia <= ?${extra} GROUP BY mes, marketplace, conta ORDER BY mes`,
+    args: [inicioSerie, ate, ...argsFiltro],
+  });
+
+  // Cobertura do histórico por canal/conta (sem filtro de período).
+  const rsCob = await db.execute('SELECT marketplace, conta, MIN(dia) AS primeiro_dia, MAX(dia) AS ultimo_dia, COUNT(*) AS dias FROM bi_pedidos_dia GROUP BY marketplace, conta');
+
+  const [ml, shopee, agreg, reproc] = await Promise.all([
+    kvGet('entrega_turbo:ultima_coleta_ml_todos'), kvGet('entrega_turbo:ultima_coleta_shopee_todos'),
+    kvGet('entrega_turbo:bi_ultima_agregacao'), kvGet('entrega_turbo:bi_ultimo_reprocessamento'),
+  ]);
+
+  const num = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'bigint' ? Number(v) : v]));
+  res.status(200).json({
+    ok: true,
+    periodo: { de, ate }, comparacao: temCmp ? { de: cmpDe, ate: cmpAte } : null,
+    filtros: { marketplace: mk || 'todos', conta: conta || 'todos' },
+    linhas,
+    pedidos: rsPed.rows.map((r) => num({ ...r })),
+    mensal: rsMes.rows.map((r) => num({ ...r })),
+    cobertura: rsCob.rows.map((r) => num({ ...r })),
+    atualizacao: {
+      mercado_livre: (ml && ml.atualizado_em) || null,
+      shopee: (shopee && shopee.atualizado_em) || null,
+      agregacao_bi: (agreg && agreg.em) || null,
+      reprocessamento: reproc || null,
+    },
+    pode_reprocessar: !!sessao.superAdmin,
+  });
+}
+
 module.exports = async (req, res) => {
   try {
+    if (req.query && req.query.visao === 'bi') {
+      await responderVisaoBi(req, res);
+      return;
+    }
     if (req.query && req.query.visao === 'bipagem') {
       await responderVisaoBipagem(req, res);
       return;

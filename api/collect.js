@@ -44,6 +44,7 @@ const { coletarProjecaoFinanceiraShopee } = require('../lib/shopeeProjecao');
 const { coletarContasPagar } = require('../lib/omieContasPagar');
 const { obterAdminSessao } = require('../lib/pontoAuth');
 const { calcularAtrasoSemana } = require('../lib/atrasoSemanal');
+const { reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
 
 // Janela de DESCOBERTA de pedidos Turbo novos (não confundir com a
 // reverificação, que cobre qualquer "aguardando" sem limite de idade).
@@ -90,6 +91,15 @@ const INTERVALO_MINIMO_TODOS_ML_MS = 5 * 60 * 1000; // 5 minutos
 // que os outros blocos, mas não precisa de mais frequência que isso (é um
 // número que muda devagar, só reflete pedido já coletado/entregue).
 const INTERVALO_MINIMO_ATRASO_SEMANA_MS = 30 * 60 * 1000; // 30 minutos
+// BI Estratégico (public/bi.html): reagrega os últimos DIAS_JANELA_BI dias
+// de historico_todos nas tabelas pré-agregadas (lib/biVendas.js). Só lê o
+// Turso (zero chamada de API de marketplace). 35 dias cobrem cancelamento e
+// devolução que acontecem semanas depois da venda; histórico mais antigo é
+// montado uma vez pelo botão "Reprocessar histórico" da própria tela.
+// ~20 mil linhas lidas por rodada × ~12 rodadas/dia (6h-18h) — bem abaixo
+// da cota do Turso (ver CLAUDE.md, Restrição nº 2).
+const INTERVALO_MINIMO_BI_MS = 60 * 60 * 1000; // 1 hora
+const DIAS_JANELA_BI = 35;
 
 // Processamento em lotes paralelos — bem mais rápido que um por um, ainda
 // gentil com a API do ML (pausa entre lotes, poucas chamadas simultâneas).
@@ -920,6 +930,21 @@ module.exports = async (req, res) => {
         await kvSet('entrega_turbo:atraso_semana', atrasoSemana);
       } catch (err) {
         erros.push({ fonte: 'atraso_semana', mensagem: err.message });
+      }
+    });
+  }
+
+  // -------- BI Estratégico — só lê o Turso, throttle próprio (1h) --------
+  const ultimaExecucaoBi = await kvGet('entrega_turbo:ultima_execucao_bi_ts');
+  if (!ultimaExecucaoBi || (agora - ultimaExecucaoBi >= INTERVALO_MINIMO_BI_MS)) {
+    await medirTempo('bi', async () => {
+      await kvSet('entrega_turbo:ultima_execucao_bi_ts', agora);
+      try {
+        const ate = hojeSaoPaulo();
+        const r = await reagregarDias(somarDias(ate, -(DIAS_JANELA_BI - 1)), ate);
+        await kvSet('entrega_turbo:bi_ultima_agregacao', { ...r, em: new Date().toISOString() });
+      } catch (err) {
+        erros.push({ fonte: 'bi', mensagem: err.message });
       }
     });
   }
