@@ -413,6 +413,17 @@
     tocarTom(500, 250, 'sawtooth');
     setTimeout(() => tocarTom(300, 350, 'sawtooth'), 200);
   }
+  // Envios Agora (ML) tem só 25 min da venda até o despacho — pedido do
+  // dono do projeto (dez/2026): aviso sonoro próprio, diferente do "pedido
+  // novo" comum (um bip curto), pra ninguém confundir. Sequência subindo de
+  // 3 tons, repetida 2x (~1,5s no total).
+  function somAgora() {
+    [0, 750].forEach((inicio) => {
+      setTimeout(() => tocarTom(784, 160, 'square'), inicio);
+      setTimeout(() => tocarTom(988, 160, 'square'), inicio + 200);
+      setTimeout(() => tocarTom(1319, 260, 'square'), inicio + 400);
+    });
+  }
   function somColetado() {
     tocarTom(660, 120, 'sine');
     setTimeout(() => tocarTom(990, 180, 'sine'), 130);
@@ -609,6 +620,11 @@
   // lida direto do payload de /api/dashboard-data, sem cálculo aqui.
   let atrasoSemanaAtual = null;
   let estadoAnterior = {}; // id -> { zona, status } — para detectar mudanças e disparar sons
+  // Só a 1ª leitura depois de abrir a TV fica sem som (senão todo pedido
+  // já na tela "chegaria" de uma vez). Antes isso era decidido por
+  // "estadoAnterior tem algum pedido" — com a tela vazia (ex.: começo do
+  // dia), o 1º pedido que chegava nunca tocava som.
+  let primeiraLeitura = true;
 
   // ================= BUSCA DE DADOS =================
   function montarCards(dados) {
@@ -768,9 +784,18 @@
 
       if (!anterior) {
         // pedido novo (não existia na leitura anterior)
-        if (Object.keys(estadoAnterior).length > 0) { // evita disparar tudo no primeiro load
-          somNovoPedido();
-          falar(`Novo pedido ${c.tipo === 'FLEX' ? 'Flex' : c.tipo === 'SHOPEE' ? 'Shopee' : c.tipo === 'ML' ? 'Mercado Livre' : 'Turbo'}.`);
+        if (!primeiraLeitura) { // evita disparar tudo no primeiro load
+          if (c.tipo === 'AGORA') {
+            // Agora que já chega coletado/entregue (saiu antes da TV ver)
+            // não precisa de alerta — não tem mais o que fazer com ele.
+            if (c.zona !== 'concluido') {
+              somAgora();
+              falar('Atenção: novo pedido Agora. Despachar em até 25 minutos.');
+            }
+          } else {
+            somNovoPedido();
+            falar(`Novo pedido ${c.tipo === 'FLEX' ? 'Flex' : c.tipo === 'SHOPEE' ? 'Shopee' : c.tipo === 'ML' ? 'Mercado Livre' : 'Turbo'}.`);
+          }
           c._flashNovo = true;
         }
         return;
@@ -786,6 +811,7 @@
       }
     });
     estadoAnterior = novoEstado;
+    primeiraLeitura = false;
   }
 
   // ================= RENDERIZAÇÃO =================

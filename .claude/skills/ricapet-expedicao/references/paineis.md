@@ -87,8 +87,13 @@ cálculo novo. O "Coletados hoje" atual usa `toDateString()` do navegador
 Filtros: todos, flex, turbo, urgentes (laranja+vermelho+preto), atrasados,
 aguardando, busca por pedido/SKU/item.
 
-Sons: pedido novo (voz "Novo pedido X"), entrou em vermelho, entrou em
-atrasado, virou coletado/entregue. Selo "🚚 Hora de coletar" no Flex a
+Sons: pedido novo (bip curto + voz "Novo pedido X"), entrou em vermelho,
+entrou em atrasado, virou coletado/entregue. **AGORA novo tem alerta
+próprio** (dez/2026, pedido do Ricardo): 3 tons subindo, repetidos 2x, + voz
+"Atenção: novo pedido Agora. Despachar em até 25 minutos." — não toca se o
+Agora já chega coletado/entregue. Só a 1ª leitura depois de abrir a TV fica
+em silêncio (`primeiraLeitura`), inclusive com a tela vazia. Respeitam os
+botões "Som"/"Voz". Selo "🚚 Hora de coletar" no Flex a
 partir das 12:00 do dia do prazo.
 
 ## Painel operacional (`public/index.html`)
