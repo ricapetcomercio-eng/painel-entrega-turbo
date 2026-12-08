@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BI Estratégico — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  /* BI Estratégico: a página só LÊ totais pré-agregados (lib/biVendas.js,
+     api/analytics-todos-data.js?visao=bi) e faz a matemática da metodologia
+     (Curva ABC, participação, comparativos) aqui no navegador. Card, KPI,
+     tabela, badge, alerta, modal, filtro e skeleton vêm de
+     assets/tokens-admin.css; aqui fica só o layout desta página. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--page-bg); color: var(--ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--page-bg); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 0 24px; min-height: 64px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hrow h1 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; margin: 0; margin-right: auto; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--ink-muted); }
+  .atualizado { font-size: 11.5px; color: var(--text-secondary); }
+
+  /* Filtros */
+  .filtros { padding: 14px 16px; }
+  .filtros-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 12px; align-items: end; }
+  .campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .campo > span { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); }
+  .campo select, .campo input { width: 100%; }
+  .campo-busca { grid-column: span 2; }
+  .filtros-rodape { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .resumo-filtro { font-size: 11.5px; color: var(--text-secondary); margin-right: auto; }
+
+  /* Abas (troca de visão sem perder os filtros) */
+  .abas { display: flex; gap: 6px; flex-wrap: wrap; }
+  .aba { font: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 14px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-soft); cursor: pointer; }
+  .aba:hover { border-color: var(--brand-primary); }
+  .aba[aria-selected="true"] { background: var(--brand-primary-light); color: var(--brand-primary-dark); border-color: var(--brand-primary); }
+  .aba:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+
+  #conteudo { display: flex; flex-direction: column; gap: 18px; }
+  #avisos { display: flex; flex-direction: column; gap: 10px; }
+  #avisos:empty { display: none; }
+  .kpi-row.seis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  @media (max-width: 1080px) { .kpi-row.seis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .kpi-row.seis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .var-pos { color: var(--success-text); font-weight: 700; }
+  .var-neg { color: var(--danger-text); font-weight: 700; }
+  .var-zero { color: var(--text-secondary); }
+
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 1100px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 1000px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 620px) { .grid-4 { grid-template-columns: minmax(0, 1fr); } .campo-busca { grid-column: auto; } .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
+
+  .card { padding: 16px 18px; }
+  .card-head { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; }
+  .card-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; }
+  .hint { font-size: 11.5px; color: var(--text-secondary); }
+  .grafico { position: relative; height: 280px; }
+  .grafico.alto { height: 340px; }
+
+  /* Distribuição A/B/C: barras horizontais simples em HTML */
+  .abc-dist { display: flex; flex-direction: column; gap: 12px; }
+  .abc-linha { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; }
+  .abc-barras { display: flex; flex-direction: column; gap: 4px; }
+  .abc-barra { display: grid; grid-template-columns: 92px 1fr 52px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--text-secondary); }
+  .abc-trilho { height: 10px; border-radius: 6px; background: var(--bg-card-2); overflow: hidden; }
+  .abc-trilho i { display: block; height: 100%; border-radius: 6px; background: var(--chart-1); }
+  .abc-trilho.cat i { background: var(--chart-3); }
+  .abc-barra b { text-align: right; color: var(--text-primary); }
+
+  .classe { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 7px; border-radius: var(--radius-pill); font-weight: 800; font-size: 11.5px; border: 1px solid transparent; }
+  .classe-A { background: var(--success-bg); color: var(--success-text); border-color: var(--success); }
+  .classe-B { background: var(--warning-bg); color: var(--warning-text); border-color: var(--warning); }
+  .classe-C { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger); }
+  .classe-x { background: var(--bg-card-2); color: var(--text-secondary); }
+
+  .lista-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+  .lista-mini li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--border-soft); padding-bottom: 5px; }
+  .lista-mini li:last-child { border-bottom: none; }
+  .lista-mini .nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .lista-mini .val { white-space: nowrap; }
+
+  .table-card .table-scroll { max-height: 520px; }
+  td.name { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td .sub { display: block; font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+  tr.clicavel { cursor: pointer; }
+  tr.clicavel:hover td { background: var(--bg-card-2); }
+  th.ordenavel { cursor: pointer; user-select: none; }
+  th.ordenavel:hover { color: var(--brand-primary-dark); }
+  th.ordenavel[aria-sort="ascending"]::after { content: " ▲"; }
+  th.ordenavel[aria-sort="descending"]::after { content: " ▼"; }
+  .acoes-tabela { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .chips-rapidos { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font: inherit; font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-soft); cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--brand-primary-light); color: var(--brand-primary-dark); border-color: var(--brand-primary); }
+
+  .definicoes { display: grid; grid-template-columns: minmax(160px, 220px) 1fr; gap: 8px 16px; font-size: 12.5px; margin: 0; }
+  .definicoes dt { font-weight: 700; }
+  .definicoes dd { margin: 0; color: var(--text-soft); }
+  @media (max-width: 620px) { .definicoes { grid-template-columns: 1fr; } .definicoes dd { margin-bottom: 6px; } }
+
+  .modal.modal-largo { width: min(960px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; }
+  .reproc { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+  .reproc .campo { min-width: 150px; }
+  .progresso-texto { font-size: 12px; color: var(--text-secondary); }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+  <a class="sidebar-link" href="/?painel=concorrencia" data-menu-key="concorrencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-6 3 3 5-7"/></svg>
+    Análise de Concorrência
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Expedição
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link ativo" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link" href="/tv.html?token=8IZtk2mmDv2dBiLV8T7kiLHfSzkoMjsD" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>BI Estratégico<span class="h-sub">Curva ABC e desempenho comercial — Mercado Livre e Shopee (Ricapet e Thapets)</span></h1>
+    <span class="atualizado" id="atualizado"></span>
+  </div>
+</header>
+
+<div class="shell">
+  <section class="card filtros" aria-label="Filtros">
+    <div class="filtros-grade">
+      <label class="campo"><span>Período</span>
+        <select id="f-periodo" class="ds-select">
+          <option value="12m">Últimos 12 meses</option>
+          <option value="6m">Últimos 6 meses</option>
+          <option value="3m">Últimos 3 meses</option>
+          <option value="30d">Últimos 30 dias</option>
+          <option value="mes">Este mês</option>
+          <option value="mes_ant">Mês passado</option>
+          <option value="ano">Este ano</option>
+          <option value="custom">Personalizado…</option>
+        </select>
+      </label>
+      <label class="campo campo-data" hidden><span>De</span><input type="date" id="f-de" class="ds-input"></label>
+      <label class="campo campo-data" hidden><span>Até</span><input type="date" id="f-ate" class="ds-input"></label>
+      <label class="campo"><span>Comparar com</span>
+        <select id="f-cmp" class="ds-select">
+          <option value="anterior">Período anterior</option>
+          <option value="ano">Mesmo período do ano passado</option>
+          <option value="nenhum">Sem comparação</option>
+        </select>
+      </label>
+      <label class="campo"><span>Canal</span>
+        <select id="f-canal" class="ds-select">
+          <option value="todos">Todos</option>
+          <option value="mercado_livre">Mercado Livre</option>
+          <option value="shopee">Shopee</option>
+        </select>
+      </label>
+      <label class="campo"><span>Conta</span>
+        <select id="f-conta" class="ds-select">
+          <option value="todos">Todas</option>
+          <option value="ricapet">Ricapet</option>
+          <option value="thapets">Thapets</option>
+        </select>
+      </label>
+      <label class="campo"><span>Analisar por</span>
+        <select id="f-nivel" class="ds-select">
+          <option value="produto">Produto</option>
+          <option value="variacao">Variação (cor e tamanho)</option>
+          <option value="sku">SKU (anúncio)</option>
+        </select>
+      </label>
+      <label class="campo"><span>Classe ABC</span>
+        <select id="f-classe" class="ds-select">
+          <option value="todas">Todas</option>
+          <option value="A">A</option>
+          <option value="B">B</option>
+          <option value="C">C</option>
+        </select>
+      </label>
+      <label class="campo campo-busca"><span>Buscar produto ou SKU</span>
+        <input type="search" id="f-busca" class="ds-input" placeholder="ex.: Pega Areia">
+      </label>
+    </div>
+    <div class="filtros-rodape">
+      <span id="f-resumo" class="resumo-filtro"></span>
+      <button type="button" class="btn" id="f-limpar">Limpar filtros</button>
+    </div>
+  </section>
+
+  <nav class="abas" role="tablist" aria-label="Visões">
+    <button type="button" role="tab" class="aba" data-aba="geral">Visão geral</button>
+    <button type="button" role="tab" class="aba" data-aba="abc">Curva ABC</button>
+    <button type="button" role="tab" class="aba" data-aba="canais">Canais e contas</button>
+    <button type="button" role="tab" class="aba" data-aba="produtos">Produtos</button>
+    <button type="button" role="tab" class="aba" data-aba="historico">Histórico</button>
+    <button type="button" role="tab" class="aba" data-aba="qualidade">Qualidade dos dados</button>
+  </nav>
+
+  <div id="avisos" aria-live="polite"></div>
+  <div id="conteudo"><div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:320px;margin-top:18px"></div></div>
+</div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="det-fundo"></div>
+<div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="det-titulo" id="det-modal">
+  <h3 id="det-titulo">Detalhe</h3>
+  <div id="det-corpo"></div>
+  <div class="modal-acoes"><button class="btn" type="button" id="det-fechar">Fechar</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  const sessaoAtual = window.RicapetAuth.sessao;
+  const elNomeUsuario = document.getElementById('sidebarNomeUsuario');
+  const elAvatarUsuario = document.getElementById('sidebarAvatarInicial');
+  if (sessaoAtual && elNomeUsuario && elAvatarUsuario) {
+    elNomeUsuario.textContent = sessaoAtual.nome;
+    elAvatarUsuario.textContent = sessaoAtual.nome.charAt(0).toUpperCase();
+  }
+  const elLinkSair = document.getElementById('linkSair');
+  if (elLinkSair) elLinkSair.addEventListener('click', (ev) => { ev.preventDefault(); window.RicapetAuth.sair(); });
+  window.RicapetAuth.aplicarVisibilidadeMenu();
+
+  // ======================================================================
+  // Metodologia (documento "Curva ABC, Margem de Contribuição e Cobertura de
+  // Estoque"): cortes EXATOS sobre o % acumulado, produtos ordenados do maior
+  // para o menor faturamento. A <= 80%, B <= 95%, C > 95%.
+  // ======================================================================
+  const CORTE_A = 80, CORTE_B = 95, EPS = 1e-9;
+  const ACAO_CLASSE = {
+    A: 'Reposição rápida e estoque mínimo monitorado — nunca pode faltar.',
+    B: 'Rotina normal de reposição (calendário fixo).',
+    C: 'Lotes menores, promoção para girar o estoque parado e avaliar sair do catálogo.',
+  };
+  function calcularABC(itens, campo) {
+    const lista = itens.map((x) => ({ ...x })).sort((a, b) => (b[campo] || 0) - (a[campo] || 0) || String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+    const total = lista.reduce((s, x) => s + Math.max(0, x[campo] || 0), 0);
+    let acum = 0;
+    lista.forEach((x, i) => {
+      x.rank = i + 1;
+      const v = Math.max(0, x[campo] || 0);
+      x.part = total > 0 ? (v / total) * 100 : 0;
+      acum += x.part;
+      x.acum = total > 0 ? Math.min(100, acum) : 0;
+      x.classe = total <= 0 ? '—' : (x.acum <= CORTE_A + EPS ? 'A' : (x.acum <= CORTE_B + EPS ? 'B' : 'C'));
+    });
+    return { lista, total };
+  }
+  window.BI_calcularABC = calcularABC; // usado nos testes automáticos
+
+  // ---------- formatação
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtMoeda = (v) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+  const fmtMoeda0 = (v) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }));
+  const fmtNum = (v) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }));
+  const fmtPct = (v, casas = 1) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + '%');
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const rotuloMes = (m) => { const [a, mm] = m.split('-').map(Number); return `${MESES[mm - 1]}/${String(a).slice(2)}`; };
+  const fmtDia = (d) => (d ? d.split('-').reverse().join('/') : '—');
+  const fmtDataHora = (iso) => { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  function variacao(atual, anterior) {
+    if (anterior == null) return { pct: null, txt: '—', cls: 'var-zero' };
+    if (!anterior) return atual > 0 ? { pct: Infinity, txt: 'novo', cls: 'var-pos' } : { pct: null, txt: '—', cls: 'var-zero' };
+    const pct = ((atual - anterior) / anterior) * 100;
+    const txt = (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+    return { pct, txt, cls: pct > 0.05 ? 'var-pos' : pct < -0.05 ? 'var-neg' : 'var-zero' };
+  }
+  const NOME_CANAL = { mercado_livre: 'Mercado Livre', shopee: 'Shopee' };
+  const NOME_CONTA = { ricapet: 'Ricapet', thapets: 'Thapets' };
+  const nomeCanal = (m) => NOME_CANAL[m] || m;
+  const nomeConta = (c) => NOME_CONTA[c] || c;
+
+  // ---------- datas (sempre no fuso de São Paulo)
+  const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const addDias = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const diasEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+  function addAnos(d, n) {
+    const [a, m, dd] = d.split('-').map(Number);
+    const ultimo = new Date(Date.UTC(a + n, m, 0)).getUTCDate();
+    return `${a + n}-${String(m).padStart(2, '0')}-${String(Math.min(dd, ultimo)).padStart(2, '0')}`;
+  }
+  function intervaloPeriodo(f) {
+    const hoje = hojeSP();
+    const [a, m] = hoje.split('-');
+    switch (f.periodo) {
+      case '6m': return { de: addDias(hoje, -182), ate: hoje };
+      case '3m': return { de: addDias(hoje, -90), ate: hoje };
+      case '30d': return { de: addDias(hoje, -29), ate: hoje };
+      case 'mes': return { de: `${a}-${m}-01`, ate: hoje };
+      case 'mes_ant': { const fim = addDias(`${a}-${m}-01`, -1); return { de: fim.slice(0, 8) + '01', ate: fim }; }
+      case 'ano': return { de: `${a}-01-01`, ate: hoje };
+      case 'custom': if (f.de && f.ate && f.de <= f.ate) return { de: f.de, ate: f.ate }; return { de: addDias(hoje, -364), ate: hoje };
+      default: return { de: addDias(hoje, -364), ate: hoje };
+    }
+  }
+  function intervaloComparacao(p, cmp) {
+    if (cmp === 'nenhum') return null;
+    if (cmp === 'ano') return { de: addAnos(p.de, -1), ate: addAnos(p.ate, -1) };
+    const len = diasEntre(p.de, p.ate);
+    const ate = addDias(p.de, -1);
+    return { de: addDias(ate, -len), ate };
+  }
+
+  // ---------- estado (filtros sobrevivem à troca de aba e ao recarregar)
+  const CHAVE_ESTADO = 'ricapet_bi_filtros';
+  const PADRAO = { periodo: '12m', de: '', ate: '', cmp: 'anterior', canal: 'todos', conta: 'todos', nivel: 'produto', classe: 'todas', busca: '', aba: 'geral' };
+  let f = { ...PADRAO };
+  try { f = { ...PADRAO, ...(JSON.parse(localStorage.getItem(CHAVE_ESTADO) || '{}')) }; } catch (e) {}
+  const salvarEstado = () => { try { localStorage.setItem(CHAVE_ESTADO, JSON.stringify(f)); } catch (e) {} };
+  let dados = null; let chaveCarregada = null; let carregando = false;
+  const ui = { prodFiltro: 'todos', ordem: {} };
+  const graficos = {};
+
+  const $ = (id) => document.getElementById(id);
+  const elConteudo = $('conteudo'); const elAvisos = $('avisos');
+  const controles = { periodo: $('f-periodo'), de: $('f-de'), ate: $('f-ate'), cmp: $('f-cmp'), canal: $('f-canal'), conta: $('f-conta'), nivel: $('f-nivel'), classe: $('f-classe'), busca: $('f-busca') };
+
+  function aplicarEstadoNosControles() {
+    Object.entries(controles).forEach(([k, el]) => { el.value = f[k] || ''; });
+    document.querySelectorAll('.campo-data').forEach((el) => { el.hidden = f.periodo !== 'custom'; });
+    document.querySelectorAll('.aba').forEach((b) => b.setAttribute('aria-selected', b.dataset.aba === f.aba ? 'true' : 'false'));
+  }
+  Object.entries(controles).forEach(([k, el]) => {
+    const evento = k === 'busca' ? 'input' : 'change';
+    let t = null;
+    el.addEventListener(evento, () => {
+      f[k] = el.value; salvarEstado();
+      document.querySelectorAll('.campo-data').forEach((c) => { c.hidden = f.periodo !== 'custom'; });
+      clearTimeout(t);
+      t = setTimeout(() => (['periodo', 'de', 'ate', 'cmp', 'canal', 'conta'].includes(k) ? carregar() : render()), k === 'busca' ? 250 : 0);
+    });
+  });
+  $('f-limpar').addEventListener('click', () => { const aba = f.aba; f = { ...PADRAO, aba }; salvarEstado(); aplicarEstadoNosControles(); carregar(); });
+  document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () => {
+    f.aba = b.dataset.aba; salvarEstado(); aplicarEstadoNosControles(); render();
+  }));
+
+  // ---------- carga
+  async function carregar() {
+    const p = intervaloPeriodo(f);
+    const c = intervaloComparacao(p, f.cmp);
+    const params = new URLSearchParams({ visao: 'bi', de: p.de, ate: p.ate, marketplace: f.canal, conta: f.conta });
+    if (c) { params.set('cmp_de', c.de); params.set('cmp_ate', c.ate); }
+    const chave = params.toString();
+    if (chave === chaveCarregada && dados) { render(); return; }
+    if (sessaoAtual) params.set('sessao', sessaoAtual.token);
+    carregando = true;
+    if (!dados) elConteudo.innerHTML = '<div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:320px"></div>';
+    else elConteudo.style.opacity = '0.55';
+    try {
+      const resp = await fetch('/api/analytics-todos-data?' + params.toString());
+      if (resp.status === 401) { window.RicapetAuth.sair(); return; }
+      const json = await resp.json().catch(() => ({}));
+      if (resp.status === 403) { window.RicapetAuth.mostrarAcessoNegado(json.error); return; }
+      if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+      dados = json; chaveCarregada = chave;
+      render();
+    } catch (e) {
+      elAvisos.innerHTML = '';
+      elConteudo.innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar o BI</b><p>${esc(e.message)}. Tente de novo em instantes; se continuar, avise o Ricardo.</p></div></div>`;
+    } finally {
+      carregando = false; elConteudo.style.opacity = '';
+    }
+  }
+
+  // ---------- agregação no navegador
+  function chaveItem(l) {
+    const mapeado = l.produto && l.produto !== 'Não mapeado';
+    if (f.nivel === 'sku') return { chave: 'sku:' + l.sku, nome: l.sku || '(sem SKU)', sub: mapeado ? [l.produto, l.cor, l.tamanho].filter((x) => x && x !== '-').join(' · ') : (l.titulo || 'SKU não mapeado') };
+    if (!mapeado) return { chave: 'nm:' + l.sku, nome: l.titulo || l.sku || '(sem SKU)', sub: 'SKU não mapeado: ' + (l.sku || '—'), naoMapeado: true };
+    if (f.nivel === 'variacao') {
+      const v = [l.cor, l.tamanho].filter((x) => x && x !== '-').join(' · ');
+      return { chave: 'v:' + l.produto + '|' + l.cor + '|' + l.tamanho, nome: l.produto, sub: v || 'variação única' };
+    }
+    return { chave: 'p:' + l.produto, nome: l.produto, sub: '' };
+  }
+  function novoAcumulado(k) { return { ...k, unidades: 0, bruto: 0, cancel: 0, devol: 0, valido: 0, unid_validas: 0, sem_preco: 0, ant_valido: 0, ant_unid: 0, ant_bruto: 0, skus: new Set(), canais: {} }; }
+  function agruparItens() {
+    const mapa = new Map();
+    for (const l of dados.linhas) {
+      const k = chaveItem(l);
+      let x = mapa.get(k.chave);
+      if (!x) { x = novoAcumulado(k); mapa.set(k.chave, x); }
+      const valido = l.fat_bruto - l.fat_cancel - l.fat_devol;
+      const unidV = l.unidades - l.unid_cancel - l.unid_devol;
+      if (l.per === 'a') {
+        x.unidades += l.unidades; x.bruto += l.fat_bruto; x.cancel += l.fat_cancel; x.devol += l.fat_devol;
+        x.valido += valido; x.unid_validas += unidV; x.sem_preco += l.itens_sem_preco;
+        if (l.sku) x.skus.add(l.sku);
+        const ck = l.marketplace + '|' + l.conta;
+        x.canais[ck] = (x.canais[ck] || 0) + valido;
+      } else {
+        x.ant_valido += valido; x.ant_unid += unidV; x.ant_bruto += l.fat_bruto;
+      }
+    }
+    return [...mapa.values()];
+  }
+  // Curva ABC do período atual e do período de comparação (para "mudou de classe").
+  function montarAnalise() {
+    const itens = agruparItens();
+    const atual = calcularABC(itens.filter((x) => x.bruto > 0 || x.unidades > 0), 'valido');
+    const anteriorMapa = new Map(calcularABC(itens.filter((x) => x.ant_bruto > 0), 'ant_valido').lista.map((x) => [x.chave, x.classe]));
+    atual.lista.forEach((x) => { x.classe_ant = anteriorMapa.get(x.chave) || null; });
+    const perdidos = itens.filter((x) => x.bruto === 0 && x.unidades === 0 && x.ant_valido > 0);
+    return { atual, perdidos, temCmp: !!dados.comparacao };
+  }
+  function aplicarFiltrosDeItem(lista) {
+    const busca = (f.busca || '').trim().toLowerCase();
+    return lista.filter((x) => (f.classe === 'todas' || x.classe === f.classe)
+      && (!busca || (x.nome + ' ' + x.sub + ' ' + [...x.skus].join(' ')).toLowerCase().includes(busca)));
+  }
+  const filtroDeItemAtivo = () => f.classe !== 'todas' || !!(f.busca || '').trim();
+
+  function totaisPedidos(per) {
+    const t = { pedidos: 0, valor: 0, ped_cancel: 0, ped_devol: 0, sem_itens: 0 };
+    dados.pedidos.filter((p) => p.per === per).forEach((p) => {
+      t.pedidos += p.pedidos; t.valor += p.valor_pedidos; t.ped_cancel += p.ped_cancel; t.ped_devol += p.ped_devol; t.sem_itens += p.ped_sem_itens;
+    });
+    t.validos = t.pedidos - t.ped_cancel - t.ped_devol;
+    return t;
+  }
+
+  // ---------- gráficos
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function cores() {
+    return { s: ['--chart-1', '--chart-2', '--chart-3', '--chart-4', '--chart-5'].map(cssVar), danger: cssVar('--danger'), warning: cssVar('--warning'), grade: cssVar('--border'), texto: cssVar('--text-secondary') };
+  }
+  function destruirGraficos() { Object.keys(graficos).forEach((k) => { graficos[k].destroy(); delete graficos[k]; }); }
+  function eixos(c, moeda) {
+    return {
+      x: { grid: { display: false }, ticks: { color: c.texto, maxRotation: 0, autoSkip: true } },
+      y: { grid: { color: c.grade }, ticks: { color: c.texto, callback: (v) => (moeda ? fmtCompacto(v) : fmtNum(v)) } },
+    };
+  }
+  function fmtCompacto(v) {
+    const a = Math.abs(v);
+    if (a >= 1e6) return 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
+    if (a >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
+    return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+  }
+  function grafico(id, config) {
+    const el = $(id); if (!el || !window.Chart) return;
+    graficos[id] = new Chart(el, config);
+  }
+  // Troca de tema: redesenha com as cores novas.
+  new MutationObserver(() => { if (dados) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // ---------- avisos do topo
+  function renderAvisos() {
+    const av = [];
+    const p = dados.periodo;
+    const canaisFiltro = (dados.cobertura || []).filter((c) => (f.canal === 'todos' || c.marketplace === f.canal) && (f.conta === 'todos' || c.conta === f.conta));
+    const incompletos = canaisFiltro.filter((c) => c.primeiro_dia > p.de);
+    if (!canaisFiltro.length) {
+      av.push(`<div class="alert warning" role="alert"><div><b>Ainda não há dados agregados para o BI</b><p>A agregação roda sozinha a cada hora com os últimos 35 dias. Para montar o histórico mais antigo, abra <b>Qualidade dos dados → Reprocessar histórico</b>${dados.pode_reprocessar ? '' : ' (só o Ricardo pode fazer isso)'}.</p></div></div>`);
+    } else if (incompletos.length) {
+      const txt = incompletos.map((c) => `${nomeCanal(c.marketplace)} ${nomeConta(c.conta)} desde ${fmtDia(c.primeiro_dia)}`).join('; ');
+      av.push(`<div class="alert warning" role="alert"><div><b>Histórico incompleto para o período escolhido</b><p>Só há dados de ${esc(txt)}. Os totais deste período ficam menores do que a realidade${dados.comparacao ? ' e a comparação fica distorcida' : ''}. Use <b>Qualidade dos dados → Reprocessar histórico</b> para completar.</p></div></div>`);
+    }
+    if (dados.comparacao) {
+      const cmpIncompleto = canaisFiltro.filter((c) => c.primeiro_dia > dados.comparacao.de);
+      if (canaisFiltro.length && cmpIncompleto.length && !incompletos.length) {
+        av.push(`<div class="alert warning" role="alert"><div><b>O período de comparação não tem histórico completo</b><p>A comparação (${fmtDia(dados.comparacao.de)} a ${fmtDia(dados.comparacao.ate)}) começa antes dos dados disponíveis de ${esc(cmpIncompleto.map((c) => nomeCanal(c.marketplace) + ' ' + nomeConta(c.conta)).join(', '))}. As variações % ficam exageradas.</p></div></div>`);
+      }
+    }
+    const ag = dados.atualizacao && dados.atualizacao.agregacao_bi;
+    if (ag && Date.now() - new Date(ag).getTime() > 26 * 3600e3) {
+      av.push(`<div class="alert warning" role="alert"><div><b>Dados do BI desatualizados</b><p>Última agregação em ${fmtDataHora(ag)}. A coleta roda de segunda a sábado, das 6h às 18h — fora desse horário é normal.</p></div></div>`);
+    }
+    elAvisos.innerHTML = av.join('');
+    $('atualizado').textContent = ag ? `Dados agregados em ${fmtDataHora(ag)}` : '';
+    const c = dados.comparacao;
+    $('f-resumo').textContent = `Período: ${fmtDia(p.de)} a ${fmtDia(p.ate)}` + (c ? ` · comparando com ${fmtDia(c.de)} a ${fmtDia(c.ate)}` : '');
+  }
+
+  // ---------- render principal
+  function render() {
+    if (!dados) return;
+    destruirGraficos();
+    renderAvisos();
+    const analise = montarAnalise();
+    const fn = { geral: renderGeral, abc: renderABC, canais: renderCanais, produtos: renderProdutos, historico: renderHistorico, qualidade: renderQualidade }[f.aba] || renderGeral;
+    fn(analise);
+  }
+
+  function kpi(rotulo, valor, sub, tom) {
+    return `<div class="kpi${tom ? ' ' + tom : ''}"><div class="kpi-top"><span class="kpi-label">${rotulo}</span></div><div class="kpi-value">${valor}</div><div class="kpi-sub">${sub || '&nbsp;'}</div></div>`;
+  }
+  const varHtml = (a, b) => { if (!dados.comparacao) return ''; const v = variacao(a, b); return `<span class="${v.cls}">${v.txt}</span> vs comparação`; };
+
+  function renderGeral(analise) {
+    const itens = aplicarFiltrosDeItem(analise.atual.lista);
+    const soma = (k) => itens.reduce((s, x) => s + x[k], 0);
+    const valido = soma('valido'), bruto = soma('bruto'), cancel = soma('cancel'), devol = soma('devol'), unid = soma('unid_validas');
+    const antValido = soma('ant_valido') + (filtroDeItemAtivo() ? 0 : analise.perdidos.reduce((s, x) => s + x.ant_valido, 0));
+    const antUnid = soma('ant_unid') + (filtroDeItemAtivo() ? 0 : analise.perdidos.reduce((s, x) => s + x.ant_unid, 0));
+    const pa = totaisPedidos('a'), pc = totaisPedidos('c');
+    const semFiltroItem = !filtroDeItemAtivo();
+    const ticket = pa.validos ? valido / pa.validos : null;
+    const ticketAnt = pc.validos ? antValido / pc.validos : null;
+    const html = [];
+    html.push(`<div class="kpi-row seis">
+      ${kpi('Faturamento válido', fmtMoeda0(valido), varHtml(valido, antValido))}
+      ${kpi('Faturamento bruto', fmtMoeda0(bruto), `Cancelado ${fmtMoeda0(cancel)} · Devolvido ${fmtMoeda0(devol)}`, 'tone-muted')}
+      ${kpi('Pedidos válidos', semFiltroItem ? fmtNum(pa.validos) : '—', semFiltroItem ? varHtml(pa.validos, pc.validos) : 'não se aplica ao filtro de produto', 'tone-info')}
+      ${kpi('Ticket médio', semFiltroItem ? fmtMoeda(ticket) : '—', semFiltroItem ? varHtml(ticket || 0, ticketAnt) : 'não se aplica ao filtro de produto', 'tone-info')}
+      ${kpi('Unidades vendidas', fmtNum(unid), varHtml(unid, antUnid), 'tone-info')}
+      ${kpi('Cancelado + devolvido', fmtPct(bruto ? ((cancel + devol) / bruto) * 100 : null), `${fmtPct(bruto ? (cancel / bruto) * 100 : null)} cancelado · ${fmtPct(bruto ? (devol / bruto) * 100 : null)} devolvido`, (bruto && (cancel + devol) / bruto > 0.1) ? 'tone-warn' : 'tone-muted')}
+    </div>`);
+
+    // distribuição A/B/C (metodologia)
+    const porClasse = { A: { n: 0, v: 0 }, B: { n: 0, v: 0 }, C: { n: 0, v: 0 } };
+    analise.atual.lista.forEach((x) => { if (porClasse[x.classe]) { porClasse[x.classe].n++; porClasse[x.classe].v += Math.max(0, x.valido); } });
+    const nTot = analise.atual.lista.length || 1; const vTot = analise.atual.total || 1;
+    const dist = ['A', 'B', 'C'].map((k) => `<div class="abc-linha"><span class="classe classe-${k}">${k}</span><div class="abc-barras">
+        <div class="abc-barra"><span>% do catálogo</span><div class="abc-trilho cat"><i style="width:${(porClasse[k].n / nTot * 100).toFixed(1)}%"></i></div><b>${fmtPct(porClasse[k].n / nTot * 100, 0)}</b></div>
+        <div class="abc-barra"><span>% do faturamento</span><div class="abc-trilho"><i style="width:${(porClasse[k].v / vTot * 100).toFixed(1)}%"></i></div><b>${fmtPct(porClasse[k].v / vTot * 100, 0)}</b></div>
+      </div></div>`).join('');
+    html.push(`<div class="grid-2">
+      <div class="card"><div class="card-head"><h3>Curva ABC — quanto cada classe representa</h3><span class="hint">${fmtNum(analise.atual.lista.length)} itens (${esc(rotuloNivel())})</span></div>
+        <div class="abc-dist">${dist}</div>
+        <div class="card-note">A = até 80% do faturamento acumulado · B = até 95% · C = o restante. Detalhe na aba Curva ABC.</div></div>
+      <div class="card"><div class="card-head"><h3>Faturamento válido por mês</h3><span class="hint">por canal e conta</span></div>
+        <div class="grafico"><canvas id="g-mes" role="img" aria-label="Faturamento válido por mês, por canal e conta"></canvas></div></div>
+    </div>`);
+
+    // oportunidades e problemas
+    const comVar = itens.filter((x) => x.ant_valido > 0).map((x) => ({ ...x, delta: x.valido - x.ant_valido }));
+    const altas = comVar.filter((x) => x.delta > 0).sort((a, b) => b.delta - a.delta).slice(0, 6);
+    const quedas = comVar.filter((x) => x.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, 6);
+    const novos = itens.filter((x) => x.ant_valido <= 0 && x.valido > 0).sort((a, b) => b.valido - a.valido).slice(0, 6);
+    const perdidos = (filtroDeItemAtivo() ? [] : analise.perdidos).sort((a, b) => b.ant_valido - a.ant_valido).slice(0, 6);
+    const devolucao = itens.filter((x) => x.bruto >= 300).map((x) => ({ ...x, taxa: (x.cancel + x.devol) / x.bruto * 100 })).filter((x) => x.taxa > 0).sort((a, b) => b.taxa - a.taxa).slice(0, 6);
+    const lista = (arr, valFn, vazio) => arr.length ? `<ul class="lista-mini">${arr.map((x) => `<li><span class="nome" title="${esc(x.nome + (x.sub ? ' — ' + x.sub : ''))}">${esc(x.nome)}${x.sub ? ` <span class="muted">· ${esc(x.sub)}</span>` : ''}</span><span class="val">${valFn(x)}</span></li>`).join('')}</ul>` : `<div class="empty-state">${vazio}</div>`;
+    if (dados.comparacao) {
+      html.push(`<div class="grid-4">
+        <div class="card"><div class="card-head"><h3>▲ Maiores altas</h3></div>${lista(altas, (x) => `<span class="var-pos">+${fmtMoeda0(x.delta)}</span>`, 'Nenhum item cresceu.')}</div>
+        <div class="card"><div class="card-head"><h3>▼ Maiores quedas</h3></div>${lista(quedas, (x) => `<span class="var-neg">−${fmtMoeda0(-x.delta)}</span>`, 'Nenhum item caiu.')}</div>
+        <div class="card"><div class="card-head"><h3>Novos no período</h3></div>${lista(novos, (x) => fmtMoeda0(x.valido), 'Nenhum item novo.')}</div>
+        <div class="card"><div class="card-head"><h3>Pararam de vender</h3></div>${lista(perdidos, (x) => `antes ${fmtMoeda0(x.ant_valido)}`, filtroDeItemAtivo() ? 'Não se aplica ao filtro de produto.' : 'Nenhum item parou de vender.')}</div>
+      </div>`);
+    }
+    html.push(`<div class="card"><div class="card-head"><h3>Maior % de cancelamento + devolução</h3><span class="hint">itens com pelo menos R$ 300 de faturamento bruto</span></div>
+      ${lista(devolucao, (x) => `<span class="${x.taxa >= 10 ? 'var-neg' : ''}">${fmtPct(x.taxa)}</span> de ${fmtMoeda0(x.bruto)}`, 'Nenhum cancelamento ou devolução relevante.')}</div>`);
+    elConteudo.innerHTML = html.join('');
+    desenharMensal('g-mes', false);
+  }
+
+  function rotuloNivel() { return { produto: 'por produto', variacao: 'por variação', sku: 'por SKU' }[f.nivel]; }
+
+  function serieMensal() {
+    const meses = [...new Set(dados.mensal.map((m) => m.mes))].sort();
+    const grupos = [...new Set(dados.mensal.map((m) => m.marketplace + '|' + m.conta))].sort();
+    return { meses, grupos };
+  }
+  function desenharMensal(id, detalhado) {
+    const { meses, grupos } = serieMensal();
+    const c = cores();
+    const valor = (m, g) => { const r = dados.mensal.find((x) => x.mes === m && x.marketplace + '|' + x.conta === g); return r ? r.fat_bruto - r.fat_cancel - r.fat_devol : 0; };
+    const datasets = grupos.map((g, i) => { const [mk, ct] = g.split('|'); return { label: `${nomeCanal(mk)} ${nomeConta(ct)}`, data: meses.map((m) => valor(m, g)), backgroundColor: c.s[i % c.s.length], stack: 's' }; });
+    if (detalhado) {
+      datasets.push({ type: 'line', label: 'Cancelado + devolvido', data: meses.map((m) => dados.mensal.filter((x) => x.mes === m).reduce((s, x) => s + x.fat_cancel + x.fat_devol, 0)), borderColor: c.danger, backgroundColor: c.danger, borderDash: [5, 4], pointRadius: 2, tension: 0.2 });
+    }
+    grafico(id, { type: 'bar', data: { labels: meses.map(rotuloMes), datasets }, options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: c.texto, boxWidth: 12 } }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmtMoeda(ctx.parsed.y)}` } } },
+      scales: { ...eixos(c, true), x: { ...eixos(c, true).x, stacked: true }, y: { ...eixos(c, true).y, stacked: true } } } });
+  }
+
+  // ---------- Curva ABC
+  function renderABC(analise) {
+    const lista = aplicarFiltrosDeItem(analise.atual.lista);
+    const total = analise.atual.total;
+    const resumo = ['A', 'B', 'C'].map((k) => {
+      const itensK = analise.atual.lista.filter((x) => x.classe === k);
+      const v = itensK.reduce((s, x) => s + Math.max(0, x.valido), 0);
+      return `<tr><td><span class="classe classe-${k}">${k}</span></td><td class="num">${fmtNum(itensK.length)}</td><td class="num">${fmtPct(analise.atual.lista.length ? itensK.length / analise.atual.lista.length * 100 : null)}</td><td class="num">${fmtMoeda0(v)}</td><td class="num">${fmtPct(total ? v / total * 100 : null)}</td><td>${esc(ACAO_CLASSE[k])}</td></tr>`;
+    }).join('');
+    const nBarras = Math.min(analise.atual.lista.length, 60);
+    elConteudo.innerHTML = `
+      <div class="card"><div class="card-head"><h3>Curva ABC (Pareto) — faturamento válido ${esc(rotuloNivel())}</h3><span class="hint">${nBarras < analise.atual.lista.length ? `mostrando os ${nBarras} maiores de ${analise.atual.lista.length}` : `${analise.atual.lista.length} itens`} · linhas tracejadas em 80% e 95%</span></div>
+        <div class="grafico alto"><canvas id="g-pareto" role="img" aria-label="Curva ABC: faturamento por item em barras e percentual acumulado em linha"></canvas></div>
+        <div class="card-note">Ordem do maior para o menor faturamento válido. Classe A até 80% acumulado, B até 95%, C acima de 95% (cortes exatos da metodologia).</div></div>
+      <div class="table-card"><div class="table-card-head"><h3>Resumo por classe</h3><p>Ação recomendada pela metodologia para cada grupo.</p></div>
+        <div class="table-scroll"><table><thead><tr><th>Classe</th><th class="num">Itens</th><th class="num">% do catálogo</th><th class="num">Faturamento válido</th><th class="num">% do faturamento</th><th>Ação recomendada</th></tr></thead><tbody>${resumo}</tbody></table></div></div>
+      ${tabelaItens(lista, 'abc')}`;
+    desenharPareto(analise.atual.lista.slice(0, nBarras));
+    ligarTabela('abc', lista);
+  }
+  function desenharPareto(itens) {
+    const c = cores();
+    const corClasse = { A: cssVar('--success'), B: cssVar('--warning'), C: cssVar('--danger') };
+    grafico('g-pareto', { type: 'bar', data: { labels: itens.map((x) => x.nome.length > 18 ? x.nome.slice(0, 17) + '…' : x.nome), datasets: [
+      { type: 'line', label: '% acumulado', data: itens.map((x) => x.acum), yAxisID: 'y2', borderColor: c.s[1], backgroundColor: c.s[1], pointRadius: 0, tension: 0.15 },
+      { type: 'line', label: 'Corte 80%', data: itens.map(() => 80), yAxisID: 'y2', borderColor: c.texto, borderDash: [4, 4], borderWidth: 1, pointRadius: 0 },
+      { type: 'line', label: 'Corte 95%', data: itens.map(() => 95), yAxisID: 'y2', borderColor: c.texto, borderDash: [2, 4], borderWidth: 1, pointRadius: 0 },
+      { label: 'Faturamento válido', data: itens.map((x) => x.valido), backgroundColor: itens.map((x) => corClasse[x.classe] || c.s[0]), yAxisID: 'y' },
+    ] }, options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { left: 28 } },
+      plugins: { legend: { labels: { color: c.texto, boxWidth: 12 } }, tooltip: { callbacks: {
+        title: (ctx) => { const x = itens[ctx[0].dataIndex]; return `${x.rank}º ${x.nome}${x.sub ? ' — ' + x.sub : ''} (classe ${x.classe})`; },
+        label: (ctx) => ctx.dataset.yAxisID === 'y2' ? `${ctx.dataset.label}: ${fmtPct(ctx.parsed.y)}` : `${ctx.dataset.label}: ${fmtMoeda(ctx.parsed.y)}` } } },
+      scales: { x: { grid: { display: false }, ticks: { color: c.texto, autoSkip: true, maxRotation: 60, minRotation: 45, font: { size: 10 } } },
+        y: { grid: { color: c.grade }, ticks: { color: c.texto, callback: (v) => fmtCompacto(v) } },
+        y2: { position: 'right', min: 0, max: 100, grid: { display: false }, ticks: { color: c.texto, callback: (v) => v + '%' } } } } });
+  }
+
+  // ---------- tabela de itens (Curva ABC e Produtos)
+  const COLUNAS = {
+    abc: [
+      ['rank', 'Nº', 'num'], ['nome', 'Item', ''], ['unid_validas', 'Unidades', 'num'], ['valido', 'Faturamento válido', 'num'],
+      ['part', '% fat.', 'num'], ['acum', '% acum.', 'num'], ['classe', 'Classe', ''], ['var', 'Variação', 'num'], ['acao', 'Ação recomendada', ''],
+    ],
+    produtos: [
+      ['nome', 'Item', ''], ['classe', 'Classe', ''], ['valido', 'Fat. válido', 'num'], ['ant_valido', 'Comparação', 'num'], ['delta', 'Diferença', 'num'],
+      ['var', 'Variação', 'num'], ['unid_validas', 'Unidades', 'num'], ['ticket', 'Preço médio', 'num'], ['taxa', 'Canc.+dev.', 'num'],
+    ],
+  };
+  function valorColuna(x, k) {
+    if (k === 'var') { const v = variacao(x.valido, dados.comparacao ? x.ant_valido : null); return v.pct == null ? -Infinity : v.pct; }
+    if (k === 'delta') return x.valido - x.ant_valido;
+    if (k === 'ticket') return x.unid_validas ? x.valido / x.unid_validas : 0;
+    if (k === 'taxa') return x.bruto ? (x.cancel + x.devol) / x.bruto * 100 : 0;
+    if (k === 'acao') return x.classe;
+    return x[k];
+  }
+  function tabelaItens(lista, tipo) {
+    const cols = COLUNAS[tipo].filter(([k]) => dados.comparacao || !['var', 'ant_valido', 'delta'].includes(k));
+    const o = ui.ordem[tipo];
+    const ordenada = o ? lista.slice().sort((a, b) => { const va = valorColuna(a, o.k), vb = valorColuna(b, o.k); const r = typeof va === 'string' ? String(va).localeCompare(String(vb), 'pt-BR') : (va - vb); return o.dir === 'asc' ? r : -r; }) : lista;
+    const linhas = ordenada.slice(0, 500).map((x) => `<tr class="clicavel" data-chave="${esc(x.chave)}" title="Ver detalhe por canal, conta e SKU">${cols.map(([k, , cls]) => {
+      const v = variacao(x.valido, dados.comparacao ? x.ant_valido : null);
+      switch (k) {
+        case 'rank': return `<td class="num">${x.rank}</td>`;
+        case 'nome': return `<td class="name">${esc(x.nome)}${x.sub ? `<span class="sub">${esc(x.sub)}</span>` : ''}</td>`;
+        case 'classe': return `<td><span class="classe classe-${x.classe === '—' ? 'x' : x.classe}">${x.classe}</span>${x.classe_ant && x.classe_ant !== x.classe ? ` <span class="muted" title="Classe no período de comparação">era ${x.classe_ant}</span>` : ''}</td>`;
+        case 'valido': case 'ant_valido': return `<td class="num">${fmtMoeda(x[k])}</td>`;
+        case 'delta': { const d = x.valido - x.ant_valido; return `<td class="num ${d > 0 ? 'var-pos' : d < 0 ? 'var-neg' : ''}">${d > 0 ? '+' : d < 0 ? '−' : ''}${fmtMoeda(Math.abs(d))}</td>`; }
+        case 'part': case 'acum': return `<td class="num">${fmtPct(x[k], 2)}</td>`;
+        case 'var': return `<td class="num ${v.cls}">${v.txt}</td>`;
+        case 'unid_validas': return `<td class="num">${fmtNum(x.unid_validas)}</td>`;
+        case 'ticket': return `<td class="num">${x.unid_validas ? fmtMoeda(x.valido / x.unid_validas) : '—'}</td>`;
+        case 'taxa': return `<td class="num">${x.bruto ? fmtPct((x.cancel + x.devol) / x.bruto * 100) : '—'}</td>`;
+        case 'acao': return `<td>${esc(ACAO_CLASSE[x.classe] || '—')}</td>`;
+        default: return '<td></td>';
+      }
+    }).join('')}</tr>`).join('');
+    const titulo = tipo === 'abc' ? 'Tabela analítica — Curva ABC' : 'Produtos — comparação entre períodos';
+    return `<div class="table-card"><div class="table-card-head"><div class="acoes-tabela" style="justify-content:space-between;width:100%">
+        <div><h3>${titulo}</h3><p>${fmtNum(lista.length)} itens ${esc(rotuloNivel())}${lista.length > 500 ? ' (mostrando 500; use a busca)' : ''}. Clique numa linha para ver o detalhe; clique no título da coluna para ordenar.</p></div>
+        <button type="button" class="btn" data-exportar="${tipo}">Exportar CSV</button></div></div>
+      ${lista.length ? `<div class="table-scroll"><table id="tab-${tipo}"><thead><tr>${cols.map(([k, r, cls]) => `<th class="ordenavel ${cls}" data-col="${k}" ${o && o.k === k ? `aria-sort="${o.dir === 'asc' ? 'ascending' : 'descending'}"` : ''}>${r}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table></div>` : '<div class="empty-state">Nenhum item com esses filtros.</div>'}</div>`;
+  }
+  function ligarTabela(tipo, lista) {
+    const tab = $('tab-' + tipo);
+    if (tab) {
+      tab.querySelectorAll('th.ordenavel').forEach((th) => th.addEventListener('click', () => {
+        const k = th.dataset.col; const o = ui.ordem[tipo];
+        ui.ordem[tipo] = { k, dir: o && o.k === k && o.dir === 'desc' ? 'asc' : 'desc' };
+        render();
+      }));
+      tab.querySelectorAll('tr.clicavel').forEach((tr) => tr.addEventListener('click', () => abrirDetalhe(lista.find((x) => x.chave === tr.dataset.chave))));
+    }
+    const btn = document.querySelector(`[data-exportar="${tipo}"]`);
+    if (btn) btn.addEventListener('click', () => exportarCSV(lista, tipo));
+  }
+  function exportarCSV(lista, tipo) {
+    const num = (v) => (v == null || !isFinite(v) ? '' : String(Math.round(v * 100) / 100).replace('.', ','));
+    const cab = ['Posição', 'Item', 'Detalhe', 'SKUs', 'Classe', 'Classe na comparação', 'Unidades válidas', 'Faturamento bruto', 'Cancelado', 'Devolvido', 'Faturamento válido', '% faturamento', '% acumulado', 'Faturamento comparação', 'Variação %', 'Ação recomendada'];
+    const linhas = lista.map((x) => { const v = variacao(x.valido, dados.comparacao ? x.ant_valido : null); return [x.rank, x.nome, x.sub, [...x.skus].join(' '), x.classe, x.classe_ant || '', num(x.unid_validas), num(x.bruto), num(x.cancel), num(x.devol), num(x.valido), num(x.part), num(x.acum), dados.comparacao ? num(x.ant_valido) : '', v.pct == null || !isFinite(v.pct) ? v.txt : num(v.pct), ACAO_CLASSE[x.classe] || '']; });
+    const csv = [cab, ...linhas].map((l) => l.map((c) => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `bi_${tipo}_${dados.periodo.de}_a_${dados.periodo.ate}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  // ---------- Canais e contas
+  function renderCanais() {
+    const grupos = new Map();
+    const pegar = (mk, ct) => { const k = mk + '|' + ct; if (!grupos.has(k)) grupos.set(k, { mk, ct, a: { valido: 0, bruto: 0, cancel: 0, devol: 0, unid: 0 }, c: { valido: 0, bruto: 0, unid: 0 }, pa: null, pc: null }); return grupos.get(k); };
+    dados.linhas.forEach((l) => {
+      const g = pegar(l.marketplace, l.conta); const v = l.fat_bruto - l.fat_cancel - l.fat_devol;
+      if (l.per === 'a') { g.a.valido += v; g.a.bruto += l.fat_bruto; g.a.cancel += l.fat_cancel; g.a.devol += l.fat_devol; g.a.unid += l.unidades - l.unid_cancel - l.unid_devol; }
+      else { g.c.valido += v; g.c.bruto += l.fat_bruto; g.c.unid += l.unidades - l.unid_cancel - l.unid_devol; }
+    });
+    dados.pedidos.forEach((p) => { const g = pegar(p.marketplace, p.conta); if (p.per === 'a') g.pa = p; else g.pc = p; });
+    const lista = [...grupos.values()].sort((x, y) => y.a.valido - x.a.valido);
+    const total = lista.reduce((s, g) => s + g.a.valido, 0);
+    const validos = (p) => (p ? p.pedidos - p.ped_cancel - p.ped_devol : 0);
+    const linhas = lista.map((g) => { const v = variacao(g.a.valido, dados.comparacao ? g.c.valido : null); const pv = validos(g.pa); return `<tr>
+      <td class="name">${esc(nomeCanal(g.mk))}<span class="sub">${esc(nomeConta(g.ct))}</span></td>
+      <td class="num">${fmtMoeda(g.a.valido)}</td><td class="num">${fmtPct(total ? g.a.valido / total * 100 : null)}</td>
+      ${dados.comparacao ? `<td class="num">${fmtMoeda(g.c.valido)}</td><td class="num ${v.cls}">${v.txt}</td>` : ''}
+      <td class="num">${fmtNum(pv)}</td><td class="num">${pv ? fmtMoeda(g.a.valido / pv) : '—'}</td><td class="num">${fmtNum(g.a.unid)}</td>
+      <td class="num">${fmtMoeda(g.a.bruto)}</td><td class="num">${g.a.bruto ? fmtPct(g.a.cancel / g.a.bruto * 100) : '—'}</td><td class="num">${g.a.bruto ? fmtPct(g.a.devol / g.a.bruto * 100) : '—'}</td></tr>`; }).join('');
+    elConteudo.innerHTML = `
+      <div class="grid-2">
+        <div class="card"><div class="card-head"><h3>Faturamento válido por canal e conta</h3><span class="hint">${dados.comparacao ? 'atual × comparação' : 'período atual'}</span></div>
+          <div class="grafico"><canvas id="g-canais" role="img" aria-label="Faturamento válido por canal e conta"></canvas></div></div>
+        <div class="card"><div class="card-head"><h3>Evolução mensal por canal e conta</h3></div>
+          <div class="grafico"><canvas id="g-mes" role="img" aria-label="Faturamento válido por mês, por canal e conta"></canvas></div></div>
+      </div>
+      <div class="table-card"><div class="table-card-head"><h3>Comparativo entre canais e contas</h3><p>Pedidos válidos = pedidos − cancelados − devolvidos. Ticket médio = faturamento válido ÷ pedidos válidos.</p></div>
+        ${lista.length ? `<div class="table-scroll"><table><thead><tr><th>Canal / conta</th><th class="num">Fat. válido</th><th class="num">Participação</th>${dados.comparacao ? '<th class="num">Comparação</th><th class="num">Variação</th>' : ''}<th class="num">Pedidos válidos</th><th class="num">Ticket médio</th><th class="num">Unidades</th><th class="num">Fat. bruto</th><th class="num">% cancelado</th><th class="num">% devolvido</th></tr></thead><tbody>${linhas}</tbody></table></div>` : '<div class="empty-state">Sem vendas neste período.</div>'}</div>`;
+    const c = cores();
+    const datasets = [{ label: 'Período atual', data: lista.map((g) => g.a.valido), backgroundColor: c.s[0] }];
+    if (dados.comparacao) datasets.push({ label: 'Comparação', data: lista.map((g) => g.c.valido), backgroundColor: c.s[1] });
+    grafico('g-canais', { type: 'bar', data: { labels: lista.map((g) => `${nomeCanal(g.mk)} ${nomeConta(g.ct)}`), datasets }, options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: c.texto, boxWidth: 12 } }, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmtMoeda(ctx.parsed.y)}` } } }, scales: eixos(c, true) } });
+    desenharMensal('g-mes', false);
+  }
+
+  // ---------- Produtos
+  function renderProdutos(analise) {
+    let lista = aplicarFiltrosDeItem(analise.atual.lista);
+    const perdidos = filtroDeItemAtivo() ? [] : analise.perdidos.map((x) => ({ ...x, classe: '—', rank: null }));
+    const chips = dados.comparacao ? [['todos', 'Todos'], ['crescendo', '▲ Crescendo'], ['caindo', '▼ Caindo'], ['novos', 'Novos'], ['perdidos', 'Pararam de vender']] : [['todos', 'Todos']];
+    if (!dados.comparacao) ui.prodFiltro = 'todos';
+    if (ui.prodFiltro === 'crescendo') lista = lista.filter((x) => x.ant_valido > 0 && x.valido > x.ant_valido);
+    else if (ui.prodFiltro === 'caindo') lista = lista.filter((x) => x.ant_valido > 0 && x.valido < x.ant_valido);
+    else if (ui.prodFiltro === 'novos') lista = lista.filter((x) => x.ant_valido <= 0 && x.valido > 0);
+    else if (ui.prodFiltro === 'perdidos') lista = perdidos;
+    if (!ui.ordem.produtos) ui.ordem.produtos = { k: 'valido', dir: 'desc' };
+    elConteudo.innerHTML = `<div class="card"><div class="acoes-tabela"><span class="hint">Mostrar:</span><div class="chips-rapidos">${chips.map(([k, r]) => `<button type="button" class="chip" data-prod="${k}" aria-pressed="${ui.prodFiltro === k}">${r}</button>`).join('')}</div></div></div>
+      ${tabelaItens(lista, 'produtos')}`;
+    elConteudo.querySelectorAll('[data-prod]').forEach((b) => b.addEventListener('click', () => { ui.prodFiltro = b.dataset.prod; render(); }));
+    ligarTabela('produtos', lista);
+  }
+
+  // ---------- detalhe de um item
+  function abrirDetalhe(x) {
+    if (!x) return;
+    const doItem = dados.linhas.filter((l) => chaveItem(l).chave === x.chave);
+    const porGrupo = new Map();
+    doItem.forEach((l) => {
+      const k = `${l.marketplace}|${l.conta}|${l.sku}`;
+      if (!porGrupo.has(k)) porGrupo.set(k, { l, a: 0, c: 0, unid: 0, bruto: 0, cd: 0 });
+      const g = porGrupo.get(k); const v = l.fat_bruto - l.fat_cancel - l.fat_devol;
+      if (l.per === 'a') { g.a += v; g.unid += l.unidades - l.unid_cancel - l.unid_devol; g.bruto += l.fat_bruto; g.cd += l.fat_cancel + l.fat_devol; } else g.c += v;
+    });
+    const linhas = [...porGrupo.values()].sort((p, q) => q.a - p.a).map((g) => { const v = variacao(g.a, dados.comparacao ? g.c : null); return `<tr><td class="name">${esc(nomeCanal(g.l.marketplace))} ${esc(nomeConta(g.l.conta))}<span class="sub">${esc(g.l.sku || '(sem SKU)')}${g.l.titulo ? ' · ' + esc(g.l.titulo) : ''}</span></td><td class="num">${fmtNum(g.unid)}</td><td class="num">${fmtMoeda(g.a)}</td>${dados.comparacao ? `<td class="num">${fmtMoeda(g.c)}</td><td class="num ${v.cls}">${v.txt}</td>` : ''}<td class="num">${g.bruto ? fmtPct(g.cd / g.bruto * 100) : '—'}</td></tr>`; }).join('');
+    $('det-titulo').textContent = x.nome + (x.sub ? ' — ' + x.sub : '');
+    $('det-corpo').innerHTML = `<p class="hint">Classe <b>${esc(x.classe)}</b>${x.rank ? ` · ${x.rank}º lugar · ${fmtPct(x.part, 2)} do faturamento válido` : ''}. ${esc(ACAO_CLASSE[x.classe] || '')}</p>
+      <div class="table-scroll"><table><thead><tr><th>Canal / conta / SKU</th><th class="num">Unidades</th><th class="num">Fat. válido</th>${dados.comparacao ? '<th class="num">Comparação</th><th class="num">Variação</th>' : ''}<th class="num">Canc.+dev.</th></tr></thead><tbody>${linhas || '<tr><td colspan="6" class="muted">Sem dados.</td></tr>'}</tbody></table></div>`;
+    $('det-fundo').classList.add('aberto'); $('det-modal').classList.add('aberto');
+    $('det-fechar').focus();
+  }
+  const fecharDetalhe = () => { $('det-fundo').classList.remove('aberto'); $('det-modal').classList.remove('aberto'); };
+  $('det-fechar').addEventListener('click', fecharDetalhe);
+  $('det-fundo').addEventListener('click', fecharDetalhe);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharDetalhe(); });
+
+  // ---------- Histórico
+  function renderHistorico() {
+    const { meses } = serieMensal();
+    const porMes = meses.map((m) => { const rs = dados.mensal.filter((x) => x.mes === m); const t = (k) => rs.reduce((s, x) => s + x[k], 0); return { m, bruto: t('fat_bruto'), cancel: t('fat_cancel'), devol: t('fat_devol'), unid: t('unidades') }; });
+    const porChave = new Map(porMes.map((x) => [x.m, x]));
+    const mesAnoAnt = (m) => { const [a, mm] = m.split('-'); return `${Number(a) - 1}-${mm}`; };
+    const linhas = porMes.slice().reverse().map((x) => {
+      const valido = x.bruto - x.cancel - x.devol;
+      const ant = porChave.get(mesAnoAnt(x.m)); const v = ant ? variacao(valido, ant.bruto - ant.cancel - ant.devol) : { txt: '—', cls: 'var-zero' };
+      const parcial = x.m === hojeSP().slice(0, 7);
+      return `<tr><td class="name">${rotuloMes(x.m)}${parcial ? '<span class="sub">mês em andamento</span>' : ''}</td><td class="num">${fmtMoeda(valido)}</td><td class="num">${fmtMoeda(x.bruto)}</td><td class="num">${fmtMoeda(x.cancel)}</td><td class="num">${fmtMoeda(x.devol)}</td><td class="num">${x.bruto ? fmtPct((x.cancel + x.devol) / x.bruto * 100) : '—'}</td><td class="num ${v.cls}">${v.txt}</td></tr>`;
+    }).join('');
+    elConteudo.innerHTML = `
+      <div class="card"><div class="card-head"><h3>Evolução mensal — faturamento válido por canal e conta</h3><span class="hint">${dados.comparacao ? 'inclui os meses do período de comparação' : 'meses do período escolhido'} · linha tracejada = cancelado + devolvido</span></div>
+        <div class="grafico alto"><canvas id="g-hist" role="img" aria-label="Faturamento válido por mês, com cancelado e devolvido em linha"></canvas></div></div>
+      <div class="table-card"><div class="table-card-head"><h3>Mês a mês</h3><p>"Vs. ano anterior" compara com o mesmo mês do ano anterior, quando ele estiver no intervalo carregado (use "Mesmo período do ano passado" em Comparar com).</p></div>
+        ${porMes.length ? `<div class="table-scroll"><table><thead><tr><th>Mês</th><th class="num">Fat. válido</th><th class="num">Fat. bruto</th><th class="num">Cancelado</th><th class="num">Devolvido</th><th class="num">% canc.+dev.</th><th class="num">Vs. ano anterior</th></tr></thead><tbody>${linhas}</tbody></table></div>` : '<div class="empty-state">Sem vendas no intervalo.</div>'}</div>`;
+    desenharMensal('g-hist', true);
+  }
+
+  // ---------- Qualidade dos dados + como é calculado
+  function renderQualidade(analise) {
+    const at = dados.atualizacao || {};
+    const naoMapeados = analise.atual.lista.filter((x) => x.naoMapeado || (f.nivel === 'sku' && x.sub === 'SKU não mapeado'));
+    const totNm = dados.linhas.filter((l) => l.per === 'a' && l.produto === 'Não mapeado').reduce((s, l) => s + l.fat_bruto - l.fat_cancel - l.fat_devol, 0);
+    const semPreco = dados.linhas.filter((l) => l.per === 'a').reduce((s, l) => s + l.itens_sem_preco, 0);
+    const pa = totaisPedidos('a');
+    const cob = (dados.cobertura || []).map((c) => `<tr><td class="name">${esc(nomeCanal(c.marketplace))}<span class="sub">${esc(nomeConta(c.conta))}</span></td><td class="num">${fmtDia(c.primeiro_dia)}</td><td class="num">${fmtDia(c.ultimo_dia)}</td><td class="num">${fmtNum(c.dias)}</td></tr>`).join('');
+    const nmLinhas = naoMapeados.sort((a, b) => b.valido - a.valido).slice(0, 100).map((x) => `<tr><td class="name">${esc([...x.skus].join(', ') || '(sem SKU)')}<span class="sub">${esc(x.nome)}</span></td><td class="num">${fmtNum(x.unid_validas)}</td><td class="num">${fmtMoeda(x.valido)}</td></tr>`).join('');
+    const hoje = hojeSP();
+    const reproc = at.reprocessamento;
+    elConteudo.innerHTML = `
+      <div class="kpi-row seis">
+        ${kpi('Coleta Mercado Livre', at.mercado_livre ? fmtDataHora(at.mercado_livre) : '—', 'pedidos novos e status', 'tone-info')}
+        ${kpi('Coleta Shopee', at.shopee ? fmtDataHora(at.shopee) : '—', 'pedidos novos e status', 'tone-info')}
+        ${kpi('Agregação do BI', at.agregacao_bi ? fmtDataHora(at.agregacao_bi) : '—', 'a cada hora, últimos 35 dias', 'tone-info')}
+        ${kpi('SKUs não mapeados', fmtMoeda0(totNm), 'faturamento válido sem produto', totNm > 0 ? 'tone-warn' : 'tone-good')}
+        ${kpi('Itens sem preço', fmtNum(semPreco), 'contam unidades, não faturamento', semPreco > 0 ? 'tone-warn' : 'tone-good')}
+        ${kpi('Pedidos sem itens', fmtNum(pa.sem_itens), 'no período', pa.sem_itens > 0 ? 'tone-warn' : 'tone-good')}
+      </div>
+      <div class="grid-2">
+        <div class="table-card"><div class="table-card-head"><h3>Histórico disponível por canal e conta</h3><p>Dias com pedidos agregados. O BI só enxerga o que a coleta já gravou.</p></div>
+          ${cob ? `<div class="table-scroll"><table><thead><tr><th>Canal / conta</th><th class="num">Primeiro dia</th><th class="num">Último dia</th><th class="num">Dias</th></tr></thead><tbody>${cob}</tbody></table></div>` : '<div class="empty-state">Nada agregado ainda.</div>'}
+        </div>
+        <div class="card"><div class="card-head"><h3>Reprocessar histórico</h3></div>
+          <p class="hint">Monta (ou refaz) as tabelas do BI a partir dos pedidos já gravados no sistema. Não chama Mercado Livre nem Shopee. Pode demorar alguns minutos para 12 meses; deixe a página aberta.</p>
+          ${reproc ? `<p class="hint">Último reprocessamento: ${fmtDia(reproc.de)} a ${fmtDia(reproc.ate)}, em ${fmtDataHora(reproc.em)}${reproc.por ? ' por ' + esc(reproc.por) : ''}.</p>` : ''}
+          ${dados.pode_reprocessar ? `<div class="reproc">
+            <label class="campo"><span>De</span><input type="date" id="rp-de" class="ds-input" value="${addAnos(hoje, -2)}"></label>
+            <label class="campo"><span>Até</span><input type="date" id="rp-ate" class="ds-input" value="${hoje}"></label>
+            <button type="button" class="btn primary" id="rp-btn">Reprocessar</button>
+          </div><p class="progresso-texto" id="rp-status" aria-live="polite"></p>` : '<div class="inline-note">Só o Ricardo pode reprocessar o histórico.</div>'}
+        </div>
+      </div>
+      <div class="table-card"><div class="table-card-head"><h3>SKUs não mapeados no período</h3><p>Vendas cujo SKU não está na TABELA_AUXILIAR — aparecem separadas na Curva ABC. Para corrigir: incluir o SKU na planilha e atualizar a tabela do sistema.</p></div>
+        ${nmLinhas ? `<div class="table-scroll"><table><thead><tr><th>SKU / anúncio</th><th class="num">Unidades</th><th class="num">Fat. válido</th></tr></thead><tbody>${nmLinhas}</tbody></table></div>` : '<div class="empty-state">Todos os SKUs vendidos no período estão mapeados.</div>'}</div>
+      <div class="card"><div class="card-head"><h3>Como cada número é calculado</h3></div>
+        <dl class="definicoes">
+          <dt>Origem dos dados</dt><dd>Pedidos do Mercado Livre e da Shopee (Ricapet e Thapets) já coletados pelo sistema pelas APIs oficiais. Agregados por dia, canal, conta e SKU a cada hora (últimos 35 dias); histórico mais antigo pelo botão Reprocessar. Amazon, Magalu, Shein e Site não têm itens por produto no sistema e ficam de fora desta análise.</dd>
+          <dt>Dia da venda</dt><dd>Data de criação do pedido no fuso de São Paulo.</dd>
+          <dt>Faturamento bruto</dt><dd>Σ preço unitário × quantidade de todos os itens de todos os pedidos do período.</dd>
+          <dt>Cancelado</dt><dd>Parte do bruto de pedidos cancelados de forma definitiva (pedido em "cancelamento solicitado" ainda não conta).</dd>
+          <dt>Devolvido</dt><dd>Parte do bruto de pedidos com devolução registrada (quando o pedido não está cancelado). Sai inteiro do faturamento válido.</dd>
+          <dt>Faturamento válido</dt><dd>Bruto − cancelado − devolvido. É a base da Curva ABC e das comparações. Não é o valor recebido (repasse, no Fluxo de Caixa) nem lucro (no Fechamento Mensal).</dd>
+          <dt>Pedidos válidos e ticket médio</dt><dd>Pedidos − cancelados − devolvidos; ticket = faturamento válido ÷ pedidos válidos.</dd>
+          <dt>Curva ABC</dt><dd>Itens ordenados do maior para o menor faturamento válido; participação = item ÷ total; acumulado = soma progressiva. A até 80%, B até 95%, C acima de 95% (cortes exatos). Recalculada a cada filtro de canal, conta e período.</dd>
+          <dt>Produto, variação e SKU</dt><dd>Produto, cor e tamanho vêm da TABELA_AUXILIAR (tabela de SKUs do sistema). SKU fora da tabela aparece como "não mapeado".</dd>
+          <dt>Variação %</dt><dd>(atual − comparação) ÷ comparação. "Novo" quando não havia venda na comparação.</dd>
+          <dt>Ainda não incluído</dt><dd>Margem de contribuição e Curva ABC por margem (fase 2) e estoque, cobertura e Calculadora SAI (fase 3).</dd>
+        </dl></div>`;
+    const btn = $('rp-btn');
+    if (btn) btn.addEventListener('click', reprocessar);
+  }
+
+  async function reprocessar() {
+    const de = $('rp-de').value, ate = $('rp-ate').value;
+    const st = $('rp-status'); const btn = $('rp-btn');
+    if (!de || !ate || de > ate) { st.textContent = 'Escolha um intervalo válido.'; return; }
+    btn.disabled = true;
+    let atual = de; let lidos = 0; const total = diasEntre(de, ate) + 1;
+    try {
+      while (atual) {
+        st.textContent = `Processando a partir de ${fmtDia(atual)}… (${Math.min(100, Math.round((diasEntre(de, atual)) / total * 100))}%)`;
+        const params = new URLSearchParams({ visao: 'bi', acao: 'reprocessar', de: atual, ate, inicio: de });
+        if (sessaoAtual) params.set('sessao', sessaoAtual.token);
+        const resp = await fetch('/api/analytics-todos-data?' + params.toString(), { method: 'POST' });
+        const json = await resp.json().catch(() => ({}));
+        if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+        lidos += json.pedidos_lidos || 0;
+        atual = json.proximo_de;
+      }
+      st.textContent = `Pronto: ${fmtNum(lidos)} pedidos reprocessados de ${fmtDia(de)} a ${fmtDia(ate)}.`;
+      chaveCarregada = null; await carregar();
+    } catch (e) {
+      st.textContent = 'Erro: ' + e.message + '. Pode clicar de novo para continuar.';
+    } finally { const b = $('rp-btn'); if (b) b.disabled = false; }
+  }
+
+  aplicarEstadoNosControles();
+  carregar();
+})();
+</script>
+<script>
+// Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma
+// chave de localStorage usada nas outras páginas (ricapet_ordem_menu_sidebar).
+(function () {
+  const CHAVE_ORDEM = 'ricapet_ordem_menu_sidebar';
+  const nav = document.querySelector('.sidebar');
+  const titulo = document.getElementById('tituloPaineis');
+  if (!nav || !titulo) return;
+
+  function coletarUnidades() {
+    const unidades = [];
+    let el = titulo.nextElementSibling;
+    while (el && !el.classList.contains('sidebar-separador') && !el.classList.contains('sidebar-footer')) {
+      if (el.dataset && el.dataset.menuKey) {
+        const unidade = [el];
+        if (el.nextElementSibling && el.nextElementSibling.classList.contains('sidebar-submenu')) {
+          unidade.push(el.nextElementSibling);
+        }
+        unidades.push(unidade);
+        el = unidade[unidade.length - 1].nextElementSibling;
+      } else {
+        el = el.nextElementSibling;
+      }
+    }
+    return unidades;
+  }
+
+  function salvarOrdemAtual() {
+    const chaves = coletarUnidades().map((u) => u[0].dataset.menuKey);
+    localStorage.setItem(CHAVE_ORDEM, JSON.stringify(chaves));
+  }
+
+  function aplicarOrdemSalva() {
+    let ordem;
+    try { ordem = JSON.parse(localStorage.getItem(CHAVE_ORDEM) || '[]'); } catch (e) { ordem = []; }
+    if (!ordem.length) return;
+    const unidades = coletarUnidades();
+    const mapa = new Map(unidades.map((u) => [u[0].dataset.menuKey, u]));
+    const usadas = new Set();
+    let ancora = titulo;
+    ordem.forEach((chave) => {
+      const u = mapa.get(chave);
+      if (!u) return;
+      usadas.add(chave);
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+    unidades.forEach((u) => {
+      if (usadas.has(u[0].dataset.menuKey)) return;
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+  }
+
+  let arrastando = null;
+
+  function configurarArrasto(u) {
+    const link = u[0];
+    link.addEventListener('dragstart', (e) => {
+      arrastando = u;
+      link.classList.add('arrastando');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    link.addEventListener('dragend', () => {
+      link.classList.remove('arrastando');
+      document.querySelectorAll('.alvo-antes, .alvo-depois').forEach((el) => el.classList.remove('alvo-antes', 'alvo-depois'));
+      arrastando = null;
+    });
+    link.addEventListener('dragover', (e) => {
+      if (!arrastando || arrastando[0] === link) return;
+      e.preventDefault();
+      const rect = link.getBoundingClientRect();
+      const depois = (e.clientY - rect.top) > rect.height / 2;
+      link.classList.toggle('alvo-antes', !depois);
+      link.classList.toggle('alvo-depois', depois);
+    });
+    link.addEventListener('dragleave', () => link.classList.remove('alvo-antes', 'alvo-depois'));
+    link.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const eraDepois = link.classList.contains('alvo-depois');
+      link.classList.remove('alvo-antes', 'alvo-depois');
+      if (!arrastando || arrastando[0] === link) return;
+      const ref = eraDepois ? u[u.length - 1].nextElementSibling : link;
+      arrastando.forEach((elemento) => link.parentNode.insertBefore(elemento, ref));
+      salvarOrdemAtual();
+    });
+  }
+
+  nav.addEventListener('click', (e) => {
+    if (!nav.classList.contains('modo-edicao')) return;
+    if (e.target.closest('.sidebar-link[data-menu-key]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  window.alternarEdicaoMenu = function () {
+    const btn = document.getElementById('btnEditarMenu');
+    const emEdicao = nav.classList.toggle('modo-edicao');
+    btn.textContent = emEdicao ? '✓' : '✎';
+    btn.classList.toggle('ativo', emEdicao);
+    btn.title = emEdicao ? 'Concluir edição do menu' : 'Reordenar menu';
+    coletarUnidades().forEach((u) => { u[0].draggable = emEdicao; });
+  };
+
+  aplicarOrdemSalva();
+  coletarUnidades().forEach(configurarArrasto);
+})();
+</script>
+</body>
+</html>
