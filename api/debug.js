@@ -3240,7 +3240,8 @@ async function debugFluxoCaixaConfigGet(req, res) {
   const saldoManual = (await kvGet('entrega_turbo:fluxo_caixa_saldo_manual')) || { ricapet: 0, thapets: 0, mpRicapet: 0, mpThapets: 0, site: 0, atualizado_em: null };
   const siteManual = (await kvGet('entrega_turbo:fluxo_caixa_site_manual')) || { por_dia: {} };
   const avulsoManual = (await kvGet('entrega_turbo:fluxo_caixa_avulso_manual')) || { por_dia: {} };
-  res.status(200).json({ ok: true, tipo: 'fluxo-caixa-config', saldoManual, siteManual, avulsoManual });
+  const omieAjuste = (await kvGet('entrega_turbo:fluxo_caixa_omie_ajuste')) || { por_dia: {} };
+  res.status(200).json({ ok: true, tipo: 'fluxo-caixa-config', saldoManual, siteManual, avulsoManual, omieAjuste });
 }
 
 const EMPRESA_PARA_CONTA = { Ricapet: 'ricapet', Thapets: 'thapets' };
@@ -3325,12 +3326,12 @@ async function debugBipagemResolverPendentes(req, res) {
 }
 
 async function debugFluxoCaixaConfigSet(req, res) {
-  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, saldoRicapet?, saldoThapets?, saldoMpRicapet?, saldoMpThapets?, saldoSite?, siteData?, siteValor?, avulsoData?, avulsoValor? }' }); return; }
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, saldoRicapet?, saldoThapets?, saldoMpRicapet?, saldoMpThapets?, saldoSite?, siteData?, siteValor?, avulsoData?, avulsoValor?, omieAjusteData?, omieAjusteConta?, omieAjusteValor? }' }); return; }
   const db = getDb();
   const admin = await exigirAdmin(req, res, db, 'projecao-financeira');
   if (!admin) return;
 
-  const { saldoRicapet, saldoThapets, saldoMpRicapet, saldoMpThapets, saldoSite, siteData, siteValor, avulsoData, avulsoValor } = req.body || {};
+  const { saldoRicapet, saldoThapets, saldoMpRicapet, saldoMpThapets, saldoSite, siteData, siteValor, avulsoData, avulsoValor, omieAjusteData, omieAjusteConta, omieAjusteValor } = req.body || {};
 
   // Saldo Mercado Pago/Site continuam manuais (mercado_pago_account/balance
   // devolve 403 ForbiddenApiError pra este app -- ver ?tipo=mp-balance-test
@@ -3365,6 +3366,29 @@ async function debugFluxoCaixaConfigSet(req, res) {
     if (valor > 0) atual.por_dia[avulsoData] = valor;
     else delete atual.por_dia[avulsoData];
     await kvSet('entrega_turbo:fluxo_caixa_avulso_manual', atual);
+  }
+
+  // Ajuste manual do valor "Contas a pagar (Omie)" de um dia (a tela só
+  // oferece o dia de hoje): o título pode já ter sido pago e a Omie ainda
+  // não ter baixado. omieAjusteValor = número (0 vale: "já paguei tudo")
+  // grava o ajuste; null/'' apaga e volta a valer o valor da Omie. Ajustes
+  // com mais de 30 dias são descartados na mesma gravação (nunca aparecem
+  // mais na tela, que só mostra de hoje em diante).
+  if (omieAjusteData !== undefined) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(omieAjusteData))) { res.status(400).json({ error: 'omieAjusteData precisa ser AAAA-MM-DD.' }); return; }
+    if (omieAjusteConta !== 'ricapet' && omieAjusteConta !== 'thapets') { res.status(400).json({ error: 'omieAjusteConta precisa ser ricapet ou thapets.' }); return; }
+    const limpar = omieAjusteValor === null || omieAjusteValor === '' || omieAjusteValor === undefined;
+    const valor = Number(omieAjusteValor);
+    if (!limpar && (!Number.isFinite(valor) || valor < 0)) { res.status(400).json({ error: 'omieAjusteValor precisa ser um número maior ou igual a zero.' }); return; }
+    const atual = (await kvGet('entrega_turbo:fluxo_caixa_omie_ajuste')) || { por_dia: {} };
+    const dia = atual.por_dia[omieAjusteData] || {};
+    if (limpar) delete dia[omieAjusteConta];
+    else dia[omieAjusteConta] = Math.round(valor * 100) / 100;
+    if (Object.keys(dia).length) atual.por_dia[omieAjusteData] = dia;
+    else delete atual.por_dia[omieAjusteData];
+    const corte = new Date(new Date(omieAjusteData + 'T12:00:00Z').getTime() - 30 * 86400000).toISOString().slice(0, 10);
+    Object.keys(atual.por_dia).forEach((d) => { if (d < corte) delete atual.por_dia[d]; });
+    await kvSet('entrega_turbo:fluxo_caixa_omie_ajuste', atual);
   }
 
   res.status(200).json({ ok: true, tipo: 'fluxo-caixa-config-set' });

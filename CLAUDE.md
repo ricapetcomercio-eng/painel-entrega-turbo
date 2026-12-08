@@ -849,6 +849,15 @@ categorias nas linhas, saldo acumulado embaixo). Peças do modelo:
       cache é engolida — cai pro comportamento antigo (resolve tudo pela
       API), não derruba a coleta. Pra forçar re-resolução de tudo, apagar
       a chave em `kv_simples`.
+- **Ajuste manual do Omie de hoje (dez/2026)**: pedido do dono do projeto —
+  a coluna de hoje das linhas "Contas a pagar Ricapet/Thapets (Omie)" é um
+  campo editável, porque um título pode já ter sido pago e a Omie ainda não
+  ter baixado. O valor digitado (0 vale: "já paguei tudo") substitui o da Omie
+  só naquele dia e entra no TOTAL A PAGAR e no SALDO. Campo vazio ou "voltar"
+  devolve o valor da Omie. Guardado em `entrega_turbo:fluxo_caixa_omie_ajuste`
+  (`{ por_dia: { "AAAA-MM-DD": { ricapet, thapets } } }`), via
+  `fluxo-caixa-config-set` (`omieAjusteData`/`omieAjusteConta`/`omieAjusteValor`);
+  ajustes com mais de 30 dias são descartados na próxima gravação.
 - **Saldo acumulado**: calculado no frontend (não vem pronto do backend) —
   `saldo do dia anterior + total de entradas do dia − total a pagar do
   dia`, começando do saldo bancário manual somado (Ricapet + Thapets).
