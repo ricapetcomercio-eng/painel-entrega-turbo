@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transparência Financeira — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  /* Transparência Financeira: lê o resumo do Fechamento Mensal
+     (api/debug.js?tipo=transparencia-dados) e faz TODA a conta em
+     assets/transparencia-calc.js. Card, KPI, tabela, badge, alerta e
+     skeleton vêm de assets/tokens-admin.css; aqui fica só o layout. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--page-bg); color: var(--ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  .shell { max-width: 1360px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--page-bg); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 0 24px; min-height: 64px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hrow h1 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; margin: 0; margin-right: auto; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--ink-muted); }
+  .atualizado { font-size: 11.5px; color: var(--text-secondary); }
+
+  .filtros { padding: 14px 16px; }
+  .filtros-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 12px; align-items: end; }
+  .campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .campo > span { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); }
+  .campo select, .campo input { width: 100%; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--text-soft); min-height: 38px; }
+  .filtros-rodape { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .resumo-filtro { font-size: 11.5px; color: var(--text-secondary); margin-right: auto; }
+
+  .abas { display: flex; gap: 6px; flex-wrap: wrap; }
+  .aba { font: inherit; font-size: 12.5px; font-weight: 700; padding: 8px 14px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-soft); cursor: pointer; }
+  .aba:hover { border-color: var(--brand-primary); }
+  .aba[aria-selected="true"] { background: var(--brand-primary-light); color: var(--brand-primary-dark); border-color: var(--brand-primary); }
+  .aba:focus-visible, .chip:focus-visible, .info:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .aba.so-admin { border-style: dashed; }
+
+  #conteudo { display: flex; flex-direction: column; gap: 18px; }
+  #avisos { display: flex; flex-direction: column; gap: 10px; }
+  #avisos:empty { display: none; }
+
+  .kpi-row.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 1080px) { .kpi-row.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .kpi-row.quatro { grid-template-columns: minmax(0, 1fr); } }
+  .kpi .kpi-value { font-size: 1.55rem; }
+  .kpi-sub b { font-weight: 700; }
+  .sobe-ruim, .desce-ruim { color: var(--danger-text); font-weight: 700; }
+  .sobe-bom, .desce-bom { color: var(--success-text); font-weight: 700; }
+  .neutro { color: var(--text-secondary); }
+
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 1100px) { .grid-3 { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1000px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
+
+  .card { padding: 16px 18px; }
+  .card-head { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; }
+  .card-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .hint { font-size: 11.5px; color: var(--text-secondary); }
+  .grafico { position: relative; height: 300px; }
+  .grafico.alto { height: 360px; }
+  .grafico.baixo { height: 240px; }
+
+  /* Tooltip simples de linguagem clara (hover e foco pelo teclado) */
+  .info { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--bg-card-2); color: var(--text-secondary); font-size: 10.5px; font-weight: 800; cursor: help; border: 1px solid var(--border); flex: none; }
+  .info::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 260px; white-space: normal; text-align: left; background: var(--text-primary); color: var(--bg-card); font-size: 12px; font-weight: 500; line-height: 1.4; padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 20px var(--shadow); display: none; pointer-events: none; z-index: 30; text-transform: none; letter-spacing: 0; }
+  .info:hover::after, .info:focus::after { display: block; }
+  .kpi-top .info::after, .card-head h3 .info::after { max-width: min(260px, 70vw); }
+
+  .selo-projecao { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--warning-text); background: var(--warning-bg); border: 1px dashed var(--warning); border-radius: var(--radius-pill); padding: 3px 10px; }
+  .faixa-projecao { border: 2px dashed var(--warning); border-radius: var(--radius); padding: 2px; }
+  .indisp { color: var(--text-secondary); font-style: italic; font-size: 12.5px; }
+
+  .tabela-num td.num, .tabela-num th.num { text-align: right; white-space: nowrap; }
+  td.ruim { background: var(--danger-bg); color: var(--danger-text); font-weight: 700; }
+  td.bom { background: var(--success-bg); color: var(--success-text); font-weight: 700; }
+
+  .cenarios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 1100px) { .cenarios { grid-template-columns: minmax(0, 1fr); } }
+  .cenario h4 { margin: 0 0 4px; font-size: 14px; }
+  .cenario .tag { font-size: 11px; color: var(--text-secondary); margin-bottom: 10px; display: block; }
+  .linhas-valor { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+  .linhas-valor li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border-soft); padding-bottom: 6px; }
+  .linhas-valor li:last-child { border-bottom: none; }
+  .linhas-valor li b { white-space: nowrap; }
+  .linhas-valor li.total { font-size: 14.5px; }
+
+  /* tokens-admin.css só estiliza text/date/search: number, month e textarea seguem o mesmo visual */
+  input[type="number"].ds-input, input[type="month"].ds-input, textarea.ds-input { height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-page); color: var(--text-primary); padding: 0 10px; font-size: 12.5px; font-family: var(--font-body); }
+  textarea.ds-input { height: auto; padding: 8px 10px; line-height: 1.45; resize: vertical; width: 100%; }
+  .ds-input:focus-visible, .ds-select:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+  .form-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; }
+  .form-grade .campo span { text-transform: none; letter-spacing: 0; font-size: 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .chip { font: inherit; font-size: 12.5px; font-weight: 700; padding: 7px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--bg-card); color: var(--text-soft); cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--brand-primary-light); color: var(--brand-primary-dark); border-color: var(--brand-primary); }
+
+  .cobertura { display: grid; grid-template-columns: 52px repeat(12, minmax(0, 1fr)); gap: 4px; font-size: 11px; }
+  .cobertura .c { height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .cobertura .c.tem { background: var(--success-bg); color: var(--success-text); }
+  .cobertura .c.erro { background: var(--warning-bg); color: var(--warning-text); }
+  .cobertura .c.falta { background: var(--bg-card-2); color: var(--text-secondary); }
+  .cobertura .r { font-weight: 700; display: flex; align-items: center; }
+
+  td .sub { display: block; font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+  .fonte-sug { font-size: 10.5px; font-weight: 700; color: var(--warning-text); }
+  .fonte-conf { font-size: 10.5px; font-weight: 700; color: var(--success-text); }
+  .table-card .table-scroll { max-height: 560px; }
+  .definicoes { display: grid; grid-template-columns: minmax(160px, 240px) 1fr; gap: 8px 16px; font-size: 12.5px; margin: 0; }
+  .definicoes dt { font-weight: 700; }
+  .definicoes dd { margin: 0; color: var(--text-soft); }
+  @media (max-width: 620px) { .definicoes { grid-template-columns: 1fr; } }
+
+  /* Conclusão: visual limpo, grande, para a reunião */
+  .conclusao { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .conclusao h2 { font-size: clamp(1.4rem, 2.6vw, 2.1rem); line-height: 1.2; margin: 8px 0 4px; text-align: center; }
+  .msg { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; padding: 16px 18px; }
+  .msg .n { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-primary-light); color: var(--brand-primary-dark); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; }
+  .msg p { margin: 0; font-size: 1.02rem; line-height: 1.45; }
+  .msg .evid { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+  .msg .conf { margin-top: 6px; font-size: 11.5px; font-weight: 700; }
+  .bloco-final { padding: 20px 22px; font-size: 1.02rem; line-height: 1.55; }
+  .bloco-final p { margin: 0 0 10px; }
+  .destaque-final { text-align: center; font-size: 1.2rem; font-weight: 700; color: var(--brand-primary-dark); padding: 18px; border-radius: var(--radius); background: var(--brand-primary-light); }
+  .meta-gatilho { padding: 18px 20px; border-left: 5px solid var(--success); }
+
+  .objetivos { margin: 0; padding-left: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; font-size: 13.5px; }
+  @media (max-width: 760px) { .objetivos { grid-template-columns: 1fr; } }
+
+  /* Modo apresentação (reunião): sem menu, sem filtros, sem área administrativa */
+  .nav-apres { display: none; }
+  body.apresentacao .sidebar, body.apresentacao .filtros, body.apresentacao .so-admin, body.apresentacao header .btn-adm, body.apresentacao #btn-apresentar, body.apresentacao .menu-mobile-toggle { display: none !important; }
+  body.apresentacao .conteudo-principal { margin-left: 0 !important; width: 100% !important; }
+  body.apresentacao .shell { max-width: 1500px; padding-bottom: 90px; }
+  body.apresentacao .kpi .kpi-value { font-size: 1.9rem; }
+  body.apresentacao .grafico { height: 360px; }
+  body.apresentacao .grafico.alto { height: 430px; }
+  body.apresentacao .nav-apres { display: flex; position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 40; gap: 10px; align-items: center; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 6px 10px; box-shadow: 0 8px 26px var(--shadow); }
+  .nav-apres span { font-size: 12.5px; font-weight: 700; color: var(--text-soft); min-width: 170px; text-align: center; }
+  @media print { .sidebar, .filtros, .abas, header, .nav-apres { display: none !important; } }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+  <a class="sidebar-link" href="/?painel=concorrencia" data-menu-key="concorrencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-6 3 3 5-7"/></svg>
+    Análise de Concorrência
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Expedição
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link ativo" href="/transparencia.html" data-menu-key="transparencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 006 0L5 7z"/><path d="M19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>
+    Transparência Financeira
+  </a>
+
+  <a class="sidebar-link" href="/tv.html?token=8IZtk2mmDv2dBiLV8T7kiLHfSzkoMjsD" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>Transparência Financeira<span class="h-sub">Faturamento, custos e resultado dos últimos 3 anos — fonte: Fechamento Mensal (Ricapet + Thapets)</span></h1>
+    <span class="atualizado" id="atualizado"></span>
+    <button type="button" class="btn btn-adm" id="btn-atualizar" title="Busca de novo os dados do Fechamento">Atualizar dados</button>
+    <button type="button" class="btn primary" id="btn-apresentar">▶ Modo apresentação</button>
+  </div>
+</header>
+
+<div class="shell">
+  <section class="card filtros" aria-label="Filtros">
+    <div class="filtros-grade">
+      <label class="campo"><span>Período</span>
+        <select id="f-periodo" class="ds-select"></select>
+      </label>
+      <label class="campo campo-mes" hidden><span>De (mês)</span><input type="month" id="f-de" class="ds-input"></label>
+      <label class="campo campo-mes" hidden><span>Até (mês)</span><input type="month" id="f-ate" class="ds-input"></label>
+      <label class="campo"><span>Canal (faturamento por canal)</span>
+        <select id="f-canal" class="ds-select"><option value="todos">Todos</option></select>
+      </label>
+      <label class="campo"><span>Empresa</span>
+        <select id="f-empresa" class="ds-select" disabled title="O Fechamento Mensal é consolidado: Ricapet e Thapets juntas."><option>Ricapet + Thapets (consolidado)</option></select>
+      </label>
+      <label class="check"><input type="checkbox" id="f-equivalente"> Comparar só os mesmos meses de cada ano</label>
+      <label class="check"><input type="checkbox" id="f-inflacao"> Mostrar faturamento corrigido pela inflação</label>
+    </div>
+    <div class="filtros-rodape">
+      <span id="f-resumo" class="resumo-filtro"></span>
+    </div>
+  </section>
+
+  <nav class="abas" role="tablist" aria-label="Seções do painel">
+    <button type="button" role="tab" class="aba" data-aba="geral">1. Visão geral</button>
+    <button type="button" role="tab" class="aba" data-aba="faturamento">2. Faturamento</button>
+    <button type="button" role="tab" class="aba" data-aba="custos">3. Custos</button>
+    <button type="button" role="tab" class="aba" data-aba="rentabilidade">4. Rentabilidade e caixa</button>
+    <button type="button" role="tab" class="aba" data-aba="jornada">5. Nova jornada</button>
+    <button type="button" role="tab" class="aba" data-aba="aumento">6. Simulador de aumento</button>
+    <button type="button" role="tab" class="aba" data-aba="galpao">7. Novo galpão</button>
+    <button type="button" role="tab" class="aba" data-aba="conclusao">Conclusão</button>
+    <button type="button" role="tab" class="aba so-admin" data-aba="premissas">⚙ Dados e premissas</button>
+  </nav>
+
+  <div id="avisos" aria-live="polite"></div>
+  <div id="conteudo"><div class="skeleton" style="height:120px"></div><div class="skeleton" style="height:320px;margin-top:18px"></div></div>
+</div>
+</div>
+</div>
+
+<div class="nav-apres" role="navigation" aria-label="Navegação da apresentação">
+  <button type="button" class="btn" id="apres-ant" aria-label="Seção anterior">◀</button>
+  <span id="apres-titulo"></span>
+  <button type="button" class="btn" id="apres-prox" aria-label="Próxima seção">▶</button>
+  <button type="button" class="btn" id="apres-sair">Sair</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="assets/transparencia-calc.js"></script>
+<script>
+(function () {
+  const C = window.TransparenciaCalc;
+  const sessaoAtual = window.RicapetAuth.sessao;
+  const elNomeUsuario = document.getElementById('sidebarNomeUsuario');
+  const elAvatarUsuario = document.getElementById('sidebarAvatarInicial');
+  if (sessaoAtual && elNomeUsuario && elAvatarUsuario) {
+    elNomeUsuario.textContent = sessaoAtual.nome;
+    elAvatarUsuario.textContent = sessaoAtual.nome.charAt(0).toUpperCase();
+  }
+  const elLinkSair = document.getElementById('linkSair');
+  if (elLinkSair) elLinkSair.addEventListener('click', (ev) => { ev.preventDefault(); window.RicapetAuth.sair(); });
+  window.RicapetAuth.aplicarVisibilidadeMenu();
+
+  // ---------- formatação
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ok = (v) => v != null && isFinite(v);
+  const fmtMoeda0 = (v) => (ok(v) ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : '—');
+  const fmtNum = (v, c = 0) => (ok(v) ? v.toLocaleString('pt-BR', { maximumFractionDigits: c }) : '—');
+  const fmtPct = (v, casas = 1) => (ok(v) ? v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + '%' : '—');
+  const fmtSinalPct = (v) => (ok(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—');
+  const fmtPP = (v) => (ok(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' p.p.' : '—');
+  function fmtCompacto(v) {
+    if (!ok(v)) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e6) return 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi';
+    if (a >= 1e3) return 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
+    return 'R$ ' + v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+  }
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const rotuloMes = (m) => { const [a, mm] = m.split('-').map(Number); return `${MESES[mm - 1]}/${String(a).slice(2)}`; };
+  const fmtDataHora = (iso) => { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const info = (txt) => `<span class="info" tabindex="0" role="img" aria-label="${esc(txt)}" data-tip="${esc(txt)}">?</span>`;
+  const INDISP = (motivo) => `<span class="indisp">indisponível${motivo ? ' — ' + esc(motivo) : ''}</span>`;
+  // Variação com cor pelo SIGNIFICADO: custo subindo = vermelho; resultado subindo = verde.
+  function varHtml(atual, anterior, custo) {
+    const p = C.variacaoPct(atual, anterior);
+    if (!ok(p)) return '<span class="neutro">sem comparação</span>';
+    const cls = Math.abs(p) < 0.05 ? 'neutro' : (p > 0) === !!custo ? 'sobe-ruim' : 'sobe-bom';
+    return `<span class="${cls}">${fmtSinalPct(p)}</span>`;
+  }
+  function ppHtml(atual, anterior, custo) {
+    if (!ok(atual) || !ok(anterior)) return '<span class="neutro">sem comparação</span>';
+    const d = atual - anterior;
+    const cls = Math.abs(d) < 0.05 ? 'neutro' : (d > 0) === !!custo ? 'sobe-ruim' : 'sobe-bom';
+    return `<span class="${cls}">${fmtPP(d)}</span>`;
+  }
+
+  // ---------- estado
+  const CHAVE_ESTADO = 'ricapet_transparencia_filtros';
+  const PADRAO = { periodo: 'padrao', de: '', ate: '', canal: 'todos', equivalente: null, inflacao: false, aba: 'geral' };
+  let f = { ...PADRAO };
+  try { f = { ...PADRAO, ...(JSON.parse(localStorage.getItem(CHAVE_ESTADO) || '{}')) }; } catch (e) {}
+  const salvarEstado = () => { try { localStorage.setItem(CHAVE_ESTADO, JSON.stringify(f)); } catch (e) {} };
+  let dados = null; let premissas = null; let mesesCalc = []; let alterado = false;
+  const sim = { pct: null, combAumento: true, combJornada: true, combContratacao: false, opcaoJornada: 'horas_extras' };
+  const ui = { custosSo: 'todos', custosBusca: '' };
+  const graficos = {};
+  const $ = (id) => document.getElementById(id);
+  const elConteudo = $('conteudo'); const elAvisos = $('avisos');
+  const ABAS = ['geral', 'faturamento', 'custos', 'rentabilidade', 'jornada', 'aumento', 'galpao', 'conclusao', 'premissas'];
+  const TITULO_ABA = { geral: 'Visão geral', faturamento: 'Evolução do faturamento', custos: 'Evolução dos custos', rentabilidade: 'Rentabilidade e caixa', jornada: 'Nova jornada de trabalho', aumento: 'Simulador de aumento', galpao: 'Novo galpão e crescimento', conclusao: 'Conclusão', premissas: 'Dados e premissas' };
+
+  // ---------- carga
+  async function carregar() {
+    const params = new URLSearchParams({ tipo: 'transparencia-dados' });
+    if (sessaoAtual) params.set('token', sessaoAtual.token);
+    if (dados) elConteudo.style.opacity = '0.55';
+    try {
+      const resp = await fetch('/api/debug?' + params.toString());
+      if (resp.status === 401) { window.RicapetAuth.sair(); return; }
+      const json = await resp.json().catch(() => ({}));
+      if (resp.status === 403) { window.RicapetAuth.mostrarAcessoNegado(json.error); return; }
+      if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+      dados = json;
+      premissas = JSON.parse(JSON.stringify(json.premissas || {}));
+      alterado = false;
+      if (sim.pct == null) sim.pct = (premissas.aumento && premissas.aumento.pct) || 5;
+      recalcular();
+      montarFiltros();
+      render();
+    } catch (e) {
+      elConteudo.innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar os dados</b><p>${esc(e.message)}. Tente de novo em instantes.</p></div></div>`;
+    } finally { elConteudo.style.opacity = ''; }
+  }
+  function recalcular() { mesesCalc = (dados.meses || []).map((m) => C.calcularMes(m, premissas)); }
+
+  // ---------- filtros
+  function anosDisponiveis() { return [...new Set(mesesCalc.map((m) => m.ano))].sort(); }
+  function montarFiltros() {
+    const anos = anosDisponiveis();
+    const anoAtual = Number(hojeSP().slice(0, 4));
+    const sel = $('f-periodo');
+    sel.innerHTML = [`<option value="padrao">Últimos 3 anos completos + ${anoAtual}</option>`, '<option value="tudo">Todo o histórico enviado</option>']
+      .concat(anos.slice().reverse().map((a) => `<option value="ano-${a}">Só ${a}</option>`))
+      .concat(['<option value="custom">Personalizado…</option>']).join('');
+    const canais = new Set();
+    mesesCalc.forEach((m) => m.canais.forEach((c) => canais.add(c.canal)));
+    $('f-canal').innerHTML = '<option value="todos">Todos</option>' + [...canais].sort().map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    aplicarFiltrosNosControles();
+  }
+  function aplicarFiltrosNosControles() {
+    $('f-periodo').value = f.periodo; if (!$('f-periodo').value) { f.periodo = 'padrao'; $('f-periodo').value = 'padrao'; }
+    $('f-de').value = f.de; $('f-ate').value = f.ate;
+    $('f-canal').value = f.canal; if (!$('f-canal').value) { f.canal = 'todos'; $('f-canal').value = 'todos'; }
+    document.querySelectorAll('.campo-mes').forEach((el) => { el.hidden = f.periodo !== 'custom'; });
+    $('f-inflacao').checked = !!f.inflacao;
+    document.querySelectorAll('.aba').forEach((b) => b.setAttribute('aria-selected', b.dataset.aba === f.aba ? 'true' : 'false'));
+  }
+  ['f-periodo', 'f-de', 'f-ate', 'f-canal'].forEach((id) => $(id).addEventListener('change', () => {
+    f.periodo = $('f-periodo').value; f.de = $('f-de').value; f.ate = $('f-ate').value; f.canal = $('f-canal').value;
+    f.equivalente = null; salvarEstado(); aplicarFiltrosNosControles(); render();
+  }));
+  $('f-equivalente').addEventListener('change', () => { f.equivalente = $('f-equivalente').checked; salvarEstado(); render(); });
+  $('f-inflacao').addEventListener('change', () => { f.inflacao = $('f-inflacao').checked; salvarEstado(); render(); });
+  document.querySelectorAll('.aba').forEach((b) => b.addEventListener('click', () => irPara(b.dataset.aba)));
+  function irPara(aba) { f.aba = aba; salvarEstado(); aplicarFiltrosNosControles(); render(); window.scrollTo({ top: 0 }); }
+  $('btn-atualizar').addEventListener('click', () => carregar());
+
+  // Meses escolhidos no filtro + recorte de "períodos equivalentes".
+  function recorte() {
+    const anoAtual = Number(hojeSP().slice(0, 4));
+    let sel = mesesCalc;
+    if (f.periodo === 'padrao') sel = mesesCalc.filter((m) => m.ano >= anoAtual - 3);
+    else if (f.periodo.startsWith('ano-')) sel = mesesCalc.filter((m) => m.ano === Number(f.periodo.slice(4)));
+    else if (f.periodo === 'custom' && f.de && f.ate) sel = mesesCalc.filter((m) => m.mes >= f.de && m.mes <= f.ate);
+    const anos = [...new Set(sel.map((m) => m.ano))].sort();
+    const ultimoAno = anos[anos.length - 1];
+    const mesesUltimo = sel.filter((m) => m.ano === ultimoAno).map((m) => m.mesNum);
+    const incompleto = anos.length > 1 && mesesUltimo.length < 12;
+    const equivalente = f.equivalente == null ? incompleto : f.equivalente;
+    $('f-equivalente').checked = equivalente;
+    const filtroMeses = equivalente && anos.length > 1 ? mesesUltimo : null;
+    const porAno = C.porAno(sel, filtroMeses);
+    const faixa = filtroMeses ? `${MESES[Math.min(...filtroMeses) - 1]}–${MESES[Math.max(...filtroMeses) - 1]}` : '';
+    return { sel, anos, porAno, filtroMeses, faixa, incompleto };
+  }
+  const rotAno = (a, r) => (r.filtroMeses && r.filtroMeses.length < 12 ? `${a.ano} (${r.faixa})` : String(a.ano)) + (!r.filtroMeses && a.meses < 12 ? ` (${a.meses} meses)` : '');
+
+  // ---------- gráficos
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function cores() {
+    return {
+      azul: cssVar('--info'), vermelho: cssVar('--danger'), laranja: cssVar('--warning'), verde: cssVar('--success'),
+      roxo: cssVar('--chart-5'), rosa: cssVar('--chart-4'), ouro: cssVar('--chart-3'), teal: cssVar('--chart-1'), teal2: cssVar('--chart-2'),
+      grade: cssVar('--border'), texto: cssVar('--text-secondary'), neutro: cssVar('--text-secondary'),
+    };
+  }
+  const PALETA_ANOS = (c) => [c.neutro, c.ouro, c.roxo, c.teal, c.azul];
+  function destruirGraficos() { Object.keys(graficos).forEach((k) => { graficos[k].destroy(); delete graficos[k]; }); }
+  function eixos(c, tipo) {
+    const fmt = tipo === 'pct' ? (v) => fmtNum(v, 1) + '%' : tipo === 'num' ? (v) => fmtNum(v) : fmtCompacto;
+    return {
+      x: { grid: { display: false }, ticks: { color: c.texto, maxRotation: 0, autoSkip: true } },
+      y: { grid: { color: c.grade }, ticks: { color: c.texto, callback: fmt } },
+    };
+  }
+  function tooltipMoeda(tipo) {
+    return { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${tipo === 'pct' ? fmtPct(ctx.parsed.y) : tipo === 'num' ? fmtNum(ctx.parsed.y) : fmtMoeda0(ctx.parsed.y)}` } };
+  }
+  function grafico(id, config) {
+    const el = $(id); if (!el || !window.Chart) return;
+    config.options = config.options || {};
+    config.options.responsive = true; config.options.maintainAspectRatio = false;
+    config.options.plugins = { legend: { labels: { color: cores().texto, usePointStyle: true, boxWidth: 8 } }, ...(config.options.plugins || {}) };
+    graficos[id] = new Chart(el, config);
+  }
+  new MutationObserver(() => { if (dados) render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const canvas = (id, rotulo, classe) => `<div class="grafico ${classe || ''}"><canvas id="${id}" role="img" aria-label="${esc(rotulo)}"></canvas></div>`;
+  const cardGrafico = (titulo, dica, corpo, extra) => `<section class="card"><div class="card-head"><h3>${titulo}${dica ? ' ' + info(dica) : ''}</h3>${extra || ''}</div>${corpo}</section>`;
+  function kpi(rotulo, valor, sub, dica, tom) {
+    return `<div class="kpi${tom ? ' ' + tom : ''}"><div class="kpi-top"><span class="kpi-label">${rotulo}</span>${dica ? info(dica) : ''}</div><div class="kpi-value">${valor}</div><div class="kpi-sub">${sub || '&nbsp;'}</div></div>`;
+  }
+
+  // ---------- avisos gerais
+  function renderAvisos(r) {
+    const av = [];
+    if (!mesesCalc.length) {
+      av.push('<div class="alert warning" role="alert"><div><b>Nenhum Fechamento Mensal enviado ainda</b><p>Este painel usa os meses enviados pelo Fechamento Mensal. No seu computador, rode <b>99_enviar_painel.bat --todos</b> para enviar todos os meses de uma vez.</p></div></div>');
+    } else if (!document.body.classList.contains('apresentacao')) {
+      const anoAtual = Number(hojeSP().slice(0, 4));
+      const faltando = [];
+      for (let a = anoAtual - 3; a <= anoAtual; a += 1) {
+        for (let m = 1; m <= 12; m += 1) {
+          const k = `${a}-${String(m).padStart(2, '0')}`;
+          if (k >= hojeSP().slice(0, 7)) break;
+          if (!mesesCalc.some((x) => x.mes === k)) faltando.push(rotuloMes(k));
+        }
+      }
+      if (faltando.length) av.push(`<div class="alert warning" role="alert"><div><b>Faltam ${faltando.length} meses do Fechamento nos últimos 3 anos</b><p>${esc(faltando.slice(0, 18).join(', '))}${faltando.length > 18 ? '…' : ''}. Sem eles, os totais anuais ficam menores e a comparação fica distorcida. Rode <b>99_enviar_painel.bat --todos</b> no seu computador.</p></div></div>`);
+      const semCmv = r.sel.filter((m) => m.cmv == null);
+      if (semCmv.length) av.push(`<div class="alert warning" role="alert"><div><b>${semCmv.length} ${semCmv.length > 1 ? 'meses' : 'mês'} sem o quadro de metas (CMV e taxas separados)</b><p>${esc(semCmv.slice(0, 12).map((m) => rotuloMes(m.mes)).join(', '))}. Nesses meses só existe CMV + taxas juntos, então o CMV do ano aparece como indisponível.</p></div></div>`);
+      const sug = r.sel.reduce((s, m) => s + m.porSugestao + m.naoClassificado, 0);
+      const tot = r.sel.reduce((s, m) => s + m.lancamentosTotal, 0);
+      if (tot > 0 && sug / tot > 0.02) av.push(`<div class="alert" role="status"><div><b>${fmtPct((sug / tot) * 100, 0)} dos custos estão classificados por sugestão automática</b><p>Confira e confirme a classificação em <b>⚙ Dados e premissas</b> antes da reunião — é ela que separa despesa fixa, variável, retirada e financiamento.</p></div></div>`);
+    }
+    elAvisos.innerHTML = av.join('');
+    $('atualizado').textContent = dados.base_gerada_em ? `Fechamento lido em ${fmtDataHora(dados.base_gerada_em)}` : '';
+    $('f-resumo').textContent = r.sel.length ? `Período: ${rotuloMes(r.sel[0].mes)} a ${rotuloMes(r.sel[r.sel.length - 1].mes)} · ${r.sel.length} meses` + (r.filtroMeses ? ` · anos comparados só de ${r.faixa}` : '') : 'Sem meses no período escolhido.';
+  }
+
+  // ---------- render
+  function render() {
+    if (!dados) return;
+    destruirGraficos();
+    const r = recorte();
+    renderAvisos(r);
+    $('apres-titulo').textContent = TITULO_ABA[f.aba] || '';
+    if (!r.sel.length && !['jornada', 'aumento', 'premissas', 'galpao'].includes(f.aba)) {
+      elConteudo.innerHTML = '<div class="empty-state"><b>Sem dados no período</b><p>Escolha outro período ou envie os meses do Fechamento.</p></div>';
+      return;
+    }
+    const fn = { geral: renderGeral, faturamento: renderFaturamento, custos: renderCustos, rentabilidade: renderRentabilidade, jornada: renderJornada, aumento: renderAumento, galpao: renderGalpao, conclusao: renderConclusao, premissas: renderPremissas }[f.aba] || renderGeral;
+    fn(r);
+  }
+
+  // Despesas variáveis "do painel" = taxas dos marketplaces + variáveis dos lançamentos.
+  const despVar = (a) => (a.taxas != null && a.variaveis != null ? a.taxas + a.variaveis : null);
+
+  // =================== ABA 1 — VISÃO GERAL ===================
+  function renderGeral(r) {
+    const A = r.porAno; const u = A[A.length - 1]; const p = A.length > 1 ? A[A.length - 2] : null;
+    const cmpTxt = p ? `vs ${rotAno(p, r)}` : '';
+    const sub = (atual, ant, custo, extra) => `${p ? varHtml(atual, ant, custo) + ' ' + cmpTxt : ''}${extra ? (p ? ' · ' : '') + extra : ''}`;
+    const html = [];
+    html.push(`<div class="hint">Números de <b>${esc(rotAno(u, r))}</b>${p ? ', comparados com o ano anterior no mesmo período' : ''}.</div>`);
+    html.push(`<div class="kpi-row quatro">
+      ${kpi('Faturamento total', fmtMoeda0(u.faturamento), sub(u.faturamento, p && p.faturamento, false), 'Tudo o que vendemos em todos os canais, antes de descontar qualquer custo.', 'tone-info')}
+      ${kpi('CMV — custo das mercadorias', u.cmv != null ? fmtMoeda0(u.cmv) : INDISP('sem quadro de metas'), sub(u.cmv, p && p.cmv, true, u.pctCmv != null ? fmtPct(u.pctCmv) + ' do faturamento' : ''), 'Quanto pagamos pelos produtos que vendemos. Sobe quando o fornecedor aumenta o preço ou quando vendemos mais.', 'tone-bad')}
+      ${kpi('Despesas fixas', fmtMoeda0(u.fixas), sub(u.fixas, p && p.fixas, true, fmtPct(u.pctFixas) + ' do faturamento'), 'Contas que chegam todo mês, vendendo muito ou pouco: folha, encargos, aluguel, sistemas, contas da casa.', 'tone-warn')}
+      ${kpi('Despesas variáveis', fmtMoeda0(despVar(u)), sub(despVar(u), p && despVar(p), true, u.faturamento ? fmtPct((despVar(u) / u.faturamento) * 100) + ' do faturamento' : ''), 'Crescem junto com as vendas: taxas e comissões dos marketplaces, publicidade, frete e impostos sobre a venda.', 'tone-warn')}
+    </div>`);
+    html.push(`<div class="kpi-row quatro">
+      ${kpi('Margem de contribuição', fmtPct(u.margemContribuicaoPct), `${fmtMoeda0(u.contribuicao)} · ${p ? ppHtml(u.margemContribuicaoPct, p.margemContribuicaoPct, false) : ''}`, 'De cada R$ 100 vendidos, quanto sobra depois de pagar a mercadoria e as despesas variáveis. É com isso que pagamos as despesas fixas.', 'tone-good')}
+      ${kpi('Resultado operacional', fmtMoeda0(u.resultadoOperacional), sub(u.resultadoOperacional, p && p.resultadoOperacional, false, fmtPct(u.margemOperacionalPct) + ' do faturamento'), 'O que sobra depois de pagar mercadoria, despesas variáveis e despesas fixas. Antes de empréstimos, investimentos e retiradas.', u.resultadoOperacional < 0 ? 'tone-bad' : 'tone-good')}
+      ${kpi('Margem líquida', fmtPct(u.margemLiquidaPct), `${fmtMoeda0(u.resultadoLiquido)} · ${p ? ppHtml(u.margemLiquidaPct, p.margemLiquidaPct, false) : ''}`, 'Resultado operacional menos parcelas de empréstimos e financiamentos, em % do faturamento.', u.resultadoLiquido < 0 ? 'tone-bad' : 'tone-good')}
+      ${kpi('Custo total da operação', fmtMoeda0(u.custoTotal), sub(u.custoTotal, p && p.custoTotal, true, fmtPct(u.pctCustoTotal) + ' do faturamento'), 'Mercadoria + despesas variáveis + despesas fixas: tudo o que custa para a empresa funcionar.', 'tone-bad')}
+    </div>`);
+    html.push(cardGrafico('Faturamento, CMV, despesas fixas e resultado por ano', 'Cada cor é um indicador. Compare a altura das barras de um ano para o outro.', canvas('g-anual', 'Barras anuais de faturamento, CMV, despesas fixas e resultado operacional', 'alto')));
+    html.push(`<div class="grid-2">
+      ${cardGrafico(`Quanto cada item cresceu desde ${A[0].ano}`, `Todos começam em 100 no primeiro ano. Se a linha do custo sobe mais que a do faturamento, o custo cresceu mais rápido que as vendas.`, canvas('g-indice', 'Índice de crescimento, base 100'))}
+      ${cardGrafico('Mês a mês', 'Faturamento, CMV, despesas fixas e resultado operacional de cada mês do período.', canvas('g-mensal', 'Linhas mensais'))}
+    </div>`);
+    elConteudo.innerHTML = html.join('');
+    const c = cores();
+    const lab = A.map((a) => rotAno(a, r));
+    grafico('g-anual', { type: 'bar', data: { labels: lab, datasets: [
+      { label: 'Faturamento', data: A.map((a) => a.faturamento), backgroundColor: c.azul, borderRadius: 4 },
+      { label: 'CMV', data: A.map((a) => a.cmv), backgroundColor: c.vermelho, borderRadius: 4 },
+      { label: 'Despesas fixas', data: A.map((a) => a.fixas), backgroundColor: c.laranja, borderRadius: 4 },
+      { label: 'Resultado operacional', data: A.map((a) => a.resultadoOperacional), backgroundColor: c.verde, borderRadius: 4 },
+    ] }, options: { scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+    const base = A[0];
+    const idx = (campo) => A.map((a) => (a[campo] != null && base[campo] ? (a[campo] / base[campo]) * 100 : null));
+    grafico('g-indice', { type: 'line', data: { labels: lab, datasets: [
+      { label: 'Faturamento', data: idx('faturamento'), borderColor: c.azul, backgroundColor: c.azul, borderWidth: 3, tension: 0.25 },
+      { label: 'CMV', data: idx('cmv'), borderColor: c.vermelho, backgroundColor: c.vermelho, tension: 0.25 },
+      { label: 'Despesas fixas', data: idx('fixas'), borderColor: c.laranja, backgroundColor: c.laranja, tension: 0.25 },
+      { label: 'Custo total', data: idx('custoTotal'), borderColor: c.rosa, backgroundColor: c.rosa, borderDash: [6, 4], tension: 0.25 },
+    ] }, options: { scales: eixos(c, 'num'), plugins: { tooltip: { callbacks: { label: (x) => `${x.dataset.label}: ${fmtNum(x.parsed.y, 1)} (${fmtSinalPct(x.parsed.y - 100)} desde ${base.ano})` } } } } });
+    const M = r.sel;
+    grafico('g-mensal', { type: 'line', data: { labels: M.map((m) => rotuloMes(m.mes)), datasets: [
+      { label: 'Faturamento', data: M.map((m) => m.faturamento), borderColor: c.azul, backgroundColor: c.azul, pointRadius: 0, tension: 0.2 },
+      { label: 'CMV', data: M.map((m) => m.cmv), borderColor: c.vermelho, backgroundColor: c.vermelho, pointRadius: 0, tension: 0.2 },
+      { label: 'Despesas fixas', data: M.map((m) => m.fixas), borderColor: c.laranja, backgroundColor: c.laranja, pointRadius: 0, tension: 0.2 },
+      { label: 'Resultado operacional', data: M.map((m) => m.resultadoOperacional), borderColor: c.verde, backgroundColor: c.verde, pointRadius: 0, tension: 0.2 },
+    ] }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+  }
+
+  // =================== ABA 2 — FATURAMENTO ===================
+  function pedidosPorAno(r) {
+    const lista = dados.pedidos || [];
+    const out = {};
+    lista.forEach((p) => {
+      const ano = Number(p.mes.slice(0, 4)); const mm = Number(p.mes.slice(5, 7));
+      if (!r.sel.some((m) => m.mes === p.mes)) return;
+      if (r.filtroMeses && !r.filtroMeses.includes(mm)) return;
+      const o = out[ano] || (out[ano] = { pedidos: 0, valor: 0, meses: new Set() });
+      o.pedidos += p.pedidos - p.ped_cancel - p.ped_devol;
+      o.valor += p.valor - p.valor_cancel - p.valor_devol;
+      o.meses.add(p.mes);
+    });
+    return out;
+  }
+  function fatCanal(m) {
+    if (f.canal === 'todos') return m.faturamento;
+    const c = m.canais.find((x) => x.canal === f.canal);
+    return c ? c.total : 0;
+  }
+  function renderFaturamento(r) {
+    const A = r.porAno; const c = cores();
+    const ipca = premissas.ipca || {};
+    const anoBase = A[A.length - 1].ano;
+    const ped = pedidosPorAno(r);
+    const primeiroPedido = (dados.pedidos || []).length ? dados.pedidos[0].mes : null;
+    const html = [];
+    html.push(`<div class="kpi-row quatro">${A.slice(-4).map((a, i, arr) => {
+      const ant = i > 0 ? arr[i - 1] : A[A.indexOf(a) - 1];
+      const fat = f.canal === 'todos' ? a.faturamento : a.lista.reduce((s, m) => s + fatCanal(m), 0);
+      const fatAnt = ant ? (f.canal === 'todos' ? ant.faturamento : ant.lista.reduce((s, m) => s + fatCanal(m), 0)) : null;
+      const fator = C.fatorInflacao(a.ano, anoBase, ipca);
+      const fatorAnt = ant ? C.fatorInflacao(ant.ano, anoBase, ipca) : null;
+      const real = f.inflacao && fator && fatorAnt && ant ? `<br>Descontada a inflação: ${varHtml(fat * fator, fatAnt * fatorAnt, false)}` : '';
+      const pa = ped[a.ano];
+      return kpi(`Faturamento ${esc(rotAno(a, r))}${f.canal !== 'todos' ? ' · ' + esc(f.canal) : ''}`, fmtMoeda0(fat),
+        `${ant ? varHtml(fat, fatAnt, false) + ' vs ano anterior' : 'primeiro ano'}${real}<br>Média por mês: <b>${fmtMoeda0(fat / a.meses)}</b>` +
+        (pa && f.canal === 'todos' ? `<br>Pedidos ML+Shopee: <b>${fmtNum(pa.pedidos)}</b> · ticket <b>${fmtMoeda0(pa.pedidos ? pa.valor / pa.pedidos : null)}</b>` : ''),
+        'Total vendido no ano. A variação compara com o ano anterior no mesmo período.', 'tone-info');
+    }).join('')}</div>`);
+    html.push(cardGrafico('Faturamento mês a mês — um ano por linha', 'Cada linha é um ano. Pontos vermelhos: meses que venderam menos que o mesmo mês do ano anterior.', canvas('g-anos', 'Faturamento mensal por ano', 'alto')));
+    html.push(`<div class="grid-2">
+      ${cardGrafico('Faturamento anual' + (f.inflacao ? ' — com e sem inflação' : ''), f.inflacao ? `A barra clara mostra o faturamento de cada ano em dinheiro de ${anoBase} (corrigido pelo IPCA). Assim dá para comparar o poder de compra.` : 'Total vendido em cada ano.', canvas('g-fat-ano', 'Faturamento anual'))}
+      ${cardGrafico('Faturamento por canal', 'Participação de cada canal de venda (fonte: Fechamento Mensal).', canvas('g-canais', 'Faturamento por canal por ano'))}
+    </div>`);
+    // Tabela de variação mês a mês vs mesmo mês do ano anterior
+    const anos = A.map((a) => a.ano);
+    const porMes = {}; r.sel.forEach((m) => { porMes[m.mes] = fatCanal(m); });
+    const linhas = anos.slice(1).map((ano) => {
+      const ipcaAno = ipca[String(ano)];
+      const cels = MESES.map((_, i) => {
+        const k = `${ano}-${String(i + 1).padStart(2, '0')}`; const k0 = `${ano - 1}-${String(i + 1).padStart(2, '0')}`;
+        if (porMes[k] == null || porMes[k0] == null || !porMes[k0]) return '<td class="num neutro">—</td>';
+        const v = ((porMes[k] - porMes[k0]) / porMes[k0]) * 100;
+        const cls = v < 0 ? 'ruim' : (ipcaAno != null && v < ipcaAno ? 'ruim' : 'bom');
+        return `<td class="num ${cls}">${fmtSinalPct(v)}</td>`;
+      }).join('');
+      return `<tr><th scope="row">${ano}</th>${cels}</tr>`;
+    }).join('');
+    html.push(`<section class="card table-card"><div class="card-head"><h3>Crescimento de cada mês contra o mesmo mês do ano anterior ${info('Vermelho: o mês vendeu menos que no ano anterior' + ' ou cresceu menos que a inflação do ano (quando o IPCA está informado). Verde: cresceu acima disso.')}</h3></div>
+      <div class="table-scroll"><table class="table tabela-num"><thead><tr><th>Ano</th>${MESES.map((m) => `<th class="num">${m}</th>`).join('')}</tr></thead><tbody>${linhas || '<tr><td colspan="13" class="indisp">Precisa de pelo menos 2 anos no período.</td></tr>'}</tbody></table></div></section>`);
+    if (f.canal === 'todos') html.push(`<div class="hint">Pedidos e ticket médio vêm do BI (só Mercado Livre e Shopee)${primeiroPedido ? `, com dados desde ${rotuloMes(primeiroPedido)}` : ' — ainda sem dados: rode "Reprocessar histórico" no BI'}. Amazon, Site e outros canais não têm pedidos no sistema.</div>`);
+    elConteudo.innerHTML = html.join('');
+    const pal = PALETA_ANOS(c);
+    grafico('g-anos', { type: 'line', data: { labels: MESES, datasets: A.map((a, i) => {
+      const serie = MESES.map((_, mi) => { const k = `${a.ano}-${String(mi + 1).padStart(2, '0')}`; return porMes[k] != null ? porMes[k] : null; });
+      const ant = MESES.map((_, mi) => porMes[`${a.ano - 1}-${String(mi + 1).padStart(2, '0')}`]);
+      const cor = i === A.length - 1 ? c.azul : pal[i % pal.length];
+      return { label: String(a.ano), data: serie, borderColor: cor, backgroundColor: cor, borderWidth: i === A.length - 1 ? 3.5 : 2, tension: 0.25, spanGaps: false,
+        pointRadius: serie.map((v, mi) => (v != null && ant[mi] != null && v < ant[mi] ? 5 : 2)),
+        pointBackgroundColor: serie.map((v, mi) => (v != null && ant[mi] != null && v < ant[mi] ? c.vermelho : cor)) };
+    }) }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+    const fatAno = A.map((a) => a.lista.reduce((s, m) => s + fatCanal(m), 0));
+    const ds = [{ label: 'Faturamento', data: fatAno, backgroundColor: c.azul, borderRadius: 4 }];
+    if (f.inflacao) ds.push({ label: `Em dinheiro de ${anoBase}`, data: A.map((a, i) => { const fa = C.fatorInflacao(a.ano, anoBase, ipca); return fa ? fatAno[i] * fa : null; }), backgroundColor: c.azul + '55', borderColor: c.azul, borderWidth: 1, borderRadius: 4 });
+    grafico('g-fat-ano', { type: 'bar', data: { labels: A.map((a) => rotAno(a, r)), datasets: ds }, options: { scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+    const canais = new Set(); A.forEach((a) => a.lista.forEach((m) => m.canais.forEach((x) => canais.add(x.canal))));
+    const corCanal = [c.teal, c.ouro, c.roxo, c.rosa, c.azul, c.teal2, c.laranja, c.neutro];
+    grafico('g-canais', { type: 'bar', data: { labels: A.map((a) => rotAno(a, r)), datasets: [...canais].filter((cn) => f.canal === 'todos' || cn === f.canal).map((cn, i) => ({
+      label: cn, data: A.map((a) => a.lista.reduce((s, m) => s + ((m.canais.find((x) => x.canal === cn) || {}).total || 0), 0)), backgroundColor: corCanal[i % corCanal.length], borderRadius: 3,
+    })) }, options: { scales: { ...eixos(c), x: { ...eixos(c).x, stacked: true }, y: { ...eixos(c).y, stacked: true } }, plugins: { tooltip: tooltipMoeda() } } });
+  }
+
+  // =================== ABA 3 — CUSTOS ===================
+  const LINHAS_CUSTO = [
+    { k: 'cmv', rot: 'CMV — custo das mercadorias', tipo: 'Mercadoria', v: (a) => a.cmv },
+    { k: 'taxas', rot: 'Taxas e comissões dos marketplaces', tipo: 'Variável', v: (a) => a.taxas },
+    { k: 'publicidade', rot: C.GRUPOS.publicidade.rotulo, tipo: 'Variável', v: (a) => a.grupos.publicidade },
+    { k: 'logistica', rot: C.GRUPOS.logistica.rotulo, tipo: 'Variável', v: (a) => a.grupos.logistica },
+    { k: 'impostos', rot: C.GRUPOS.impostos.rotulo, tipo: 'Variável', v: (a) => a.grupos.impostos },
+    { k: 'comissoes', rot: 'Outras comissões e tarifas de venda', tipo: 'Variável', v: (a) => a.grupos.comissoes },
+    { k: 'folha', rot: C.GRUPOS.folha.rotulo, tipo: 'Fixa', v: (a) => a.grupos.folha },
+    { k: 'encargos', rot: C.GRUPOS.encargos.rotulo, tipo: 'Fixa', v: (a) => a.grupos.encargos },
+    { k: 'aluguel', rot: C.GRUPOS.aluguel.rotulo, tipo: 'Fixa', v: (a) => a.grupos.aluguel },
+    { k: 'administrativo', rot: C.GRUPOS.administrativo.rotulo, tipo: 'Fixa', v: (a) => a.grupos.administrativo },
+    { k: 'outras_fixas', rot: C.GRUPOS.outras_fixas.rotulo, tipo: 'Fixa', v: (a) => a.grupos.outras_fixas },
+  ];
+  function renderCustos(r) {
+    const A = r.porAno; const u = A[A.length - 1]; const p0 = A[0]; const c = cores();
+    const html = [];
+    const dv = (a) => (despVar(a) != null && a.faturamento ? (despVar(a) / a.faturamento) * 100 : null);
+    html.push(`<div class="kpi-row quatro">
+      ${kpi('Custo total / faturamento', fmtPct(u.pctCustoTotal), `${rotAno(p0, r)}: ${fmtPct(p0.pctCustoTotal)} · ${ppHtml(u.pctCustoTotal, p0.pctCustoTotal, true)}`, 'De cada R$ 100 vendidos, quanto foi gasto para a empresa funcionar. Quanto maior, menos sobra.', 'tone-bad')}
+      ${kpi('CMV / faturamento', fmtPct(u.pctCmv), `${rotAno(p0, r)}: ${fmtPct(p0.pctCmv)} · ${ppHtml(u.pctCmv, p0.pctCmv, true)}`, 'Peso do custo das mercadorias nas vendas.', 'tone-bad')}
+      ${kpi('Despesas fixas / faturamento', fmtPct(u.pctFixas), `${rotAno(p0, r)}: ${fmtPct(p0.pctFixas)} · ${ppHtml(u.pctFixas, p0.pctFixas, true)}`, 'Peso das contas fixas (folha, aluguel, sistemas...) nas vendas.', 'tone-warn')}
+      ${kpi('Despesas variáveis / faturamento', fmtPct(dv(u)), `${rotAno(p0, r)}: ${fmtPct(dv(p0))} · ${ppHtml(dv(u), dv(p0), true)}`, 'Peso de taxas, comissões, publicidade, frete e impostos sobre a venda.', 'tone-warn')}
+    </div>`);
+    html.push(`<div class="grid-2">
+      ${cardGrafico(`Para onde vai o dinheiro — ${esc(rotAno(u, r))}`, 'Divisão de todos os custos do ano. CMV é a mercadoria; o resto são despesas.', canvas('g-composicao', 'Composição dos custos'))}
+      ${cardGrafico('Faturamento × custos × resultado', 'Mesmo quando a venda se mantém, se o custo sobe, o resultado (verde) diminui.', canvas('g-fcr', 'Faturamento, custo total e resultado por ano'))}
+    </div>`);
+    html.push(cardGrafico('Evolução dos custos por tipo', 'Cada cor é um tipo de custo, empilhados por ano.', canvas('g-custos-ano', 'Custos por tipo por ano', 'alto')));
+    const cab = A.map((a) => `<th class="num">${esc(rotAno(a, r))}</th>`).join('');
+    const linhas = LINHAS_CUSTO.map((l) => {
+      const vals = A.map((a) => l.v(a)); const pcts = A.map((a, i) => (vals[i] != null && a.faturamento ? (vals[i] / a.faturamento) * 100 : null));
+      if (vals.every((v) => !v)) return '';
+      const d = ok(pcts[pcts.length - 1]) && ok(pcts[0]) ? pcts[pcts.length - 1] - pcts[0] : null;
+      return `<tr><td>${esc(l.rot)}<span class="sub">${l.tipo}</span></td>${vals.map((v, i) => `<td class="num">${v != null ? fmtMoeda0(v) : '—'}<span class="sub">${fmtPct(pcts[i])}</span></td>`).join('')}<td class="num ${d == null ? '' : d > 0.05 ? 'ruim' : d < -0.05 ? 'bom' : ''}">${fmtPP(d)}</td></tr>`;
+    }).join('');
+    const abaixo = [['financiamento', 'Empréstimos e financiamentos (parcelas)'], ['investimentos', 'Investimentos'], ['retirada', 'Retirada dos sócios']]
+      .filter(([k]) => !(k === 'retirada' && (premissas.retirada || {}).tratar !== 'separado'))
+      .map(([k, rot]) => `<tr><td>${rot}<span class="sub">Fora do resultado operacional</span></td>${A.map((a) => `<td class="num">${fmtMoeda0(a[k])}</td>`).join('')}<td></td></tr>`).join('');
+    html.push(`<section class="card table-card"><div class="card-head"><h3>Custos ano a ano — valor e % do faturamento ${info('A última coluna mostra quanto o peso de cada custo mudou, em pontos percentuais, do primeiro ao último ano. Vermelho = passou a pesar mais.')}</h3></div>
+      <div class="table-scroll"><table class="table tabela-num"><thead><tr><th>Custo</th>${cab}<th class="num">Mudança no peso</th></tr></thead><tbody>${linhas}<tr><td colspan="${A.length + 2}" class="hint" style="padding-top:14px">Abaixo do resultado operacional:</td></tr>${abaixo}</tbody></table></div></section>`);
+    elConteudo.innerHTML = html.join('');
+    const corTipo = [c.vermelho, c.rosa, c.roxo, c.teal2, c.ouro, c.teal, c.laranja, c.azul, c.neutro, c.verde, '#8d99ae'];
+    const comp = LINHAS_CUSTO.map((l, i) => ({ rot: l.rot, v: l.v(u) || 0, cor: corTipo[i] })).filter((x) => x.v > 0);
+    grafico('g-composicao', { type: 'doughnut', data: { labels: comp.map((x) => x.rot), datasets: [{ data: comp.map((x) => x.v), backgroundColor: comp.map((x) => x.cor), borderWidth: 1 }] },
+      options: { plugins: { legend: { position: 'right', labels: { color: c.texto, boxWidth: 10 } }, tooltip: { callbacks: { label: (x) => `${x.label}: ${fmtMoeda0(x.parsed)} (${fmtPct(u.faturamento ? (x.parsed / u.faturamento) * 100 : null)} do faturamento)` } } } } });
+    grafico('g-fcr', { type: 'bar', data: { labels: A.map((a) => rotAno(a, r)), datasets: [
+      { label: 'Faturamento', data: A.map((a) => a.faturamento), backgroundColor: c.azul, borderRadius: 4 },
+      { label: 'Custo total', data: A.map((a) => a.custoTotal), backgroundColor: c.vermelho, borderRadius: 4 },
+      { label: 'Resultado operacional', data: A.map((a) => a.resultadoOperacional), backgroundColor: c.verde, borderRadius: 4 },
+    ] }, options: { scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+    grafico('g-custos-ano', { type: 'bar', data: { labels: A.map((a) => rotAno(a, r)), datasets: LINHAS_CUSTO.map((l, i) => ({ label: l.rot, data: A.map((a) => l.v(a)), backgroundColor: corTipo[i] })).filter((d) => d.data.some((v) => v)) },
+      options: { scales: { ...eixos(c), x: { ...eixos(c).x, stacked: true }, y: { ...eixos(c).y, stacked: true } }, plugins: { tooltip: tooltipMoeda() } } });
+  }
+
+  // =================== ABA 4 — RENTABILIDADE ===================
+  function renderRentabilidade(r) {
+    const A = r.porAno; const u = A[A.length - 1]; const c = cores();
+    const fatMedio = u.faturamento / u.meses;
+    const peMensal = u.pontoEquilibrio != null ? u.pontoEquilibrio / u.meses : null;
+    const folga = peMensal ? ((fatMedio - peMensal) / fatMedio) * 100 : null;
+    const html = [];
+    html.push(`<div class="kpi-row quatro">
+      ${kpi('Margem bruta', fmtPct(u.margemBrutaPct), 'faturamento menos CMV', 'De cada R$ 100 vendidos, quanto sobra depois de pagar só a mercadoria.', 'tone-info')}
+      ${kpi('Margem de contribuição', fmtPct(u.margemContribuicaoPct), 'depois das despesas variáveis', 'Quanto sobra depois da mercadoria, taxas, frete, publicidade e impostos. Paga as despesas fixas.', 'tone-info')}
+      ${kpi('Ponto de equilíbrio', fmtMoeda0(peMensal) + '<small style="font-size:.55em;font-weight:600"> /mês</small>', ok(folga) ? `faturamos em média ${fmtMoeda0(fatMedio)}/mês · folga de ${fmtPct(folga)}` : '', 'Quanto precisamos vender por mês só para pagar todas as contas, sem lucro nem prejuízo.', folga != null && folga < 10 ? 'tone-bad' : 'tone-warn')}
+      ${kpi('Geração de caixa', fmtMoeda0(u.geracaoCaixa), 'depois de empréstimos, investimentos' + ((premissas.retirada || {}).tratar === 'separado' ? ' e retiradas' : ''), 'Quanto dinheiro sobrou de verdade no período, depois de pagar tudo, inclusive parcelas de empréstimo e investimentos.', u.geracaoCaixa < 0 ? 'tone-bad' : 'tone-good')}
+    </div>`);
+    html.push(`<div class="grid-2">
+      ${cardGrafico('Margens ao longo dos anos', 'Quanto sobra de cada R$ 100 vendidos em cada etapa. Linhas descendo = rentabilidade pressionada.', canvas('g-margens', 'Margens por ano'))}
+      ${cardGrafico('Quanto sobra para a empresa', 'Resultado operacional, resultado líquido (depois dos empréstimos) e geração de caixa de cada ano.', canvas('g-sobra', 'Resultado por ano'))}
+    </div>`);
+    html.push(cardGrafico('Resultado operacional de cada mês', 'Verde: o mês pagou todas as contas e sobrou. Vermelho: faltou.', canvas('g-ro-mes', 'Resultado operacional mensal')));
+    html.push(`<div class="alert" role="note"><div><b>Lucro contábil × geração de caixa</b><p>Os números aqui são <b>gerenciais</b>, do Fechamento Mensal. O <b>lucro contábil</b> (DRE da contabilidade) não está no sistema e por isso aparece como indisponível. <b>Geração de caixa</b> é o dinheiro que realmente sobrou: resultado operacional menos parcelas de empréstimos, investimentos${(premissas.retirada || {}).tratar === 'separado' ? ' e retiradas dos sócios' : ''}.</p></div></div>`);
+    elConteudo.innerHTML = html.join('');
+    const lab = A.map((a) => rotAno(a, r));
+    grafico('g-margens', { type: 'line', data: { labels: lab, datasets: [
+      { label: 'Margem bruta', data: A.map((a) => a.margemBrutaPct), borderColor: c.azul, backgroundColor: c.azul, tension: 0.25 },
+      { label: 'Margem de contribuição', data: A.map((a) => a.margemContribuicaoPct), borderColor: c.teal, backgroundColor: c.teal, tension: 0.25, borderWidth: 3 },
+      { label: 'Margem operacional', data: A.map((a) => a.margemOperacionalPct), borderColor: c.verde, backgroundColor: c.verde, tension: 0.25 },
+      { label: 'Margem líquida', data: A.map((a) => a.margemLiquidaPct), borderColor: c.roxo, backgroundColor: c.roxo, borderDash: [6, 4], tension: 0.25 },
+    ] }, options: { scales: eixos(c, 'pct'), plugins: { tooltip: tooltipMoeda('pct') } } });
+    grafico('g-sobra', { type: 'bar', data: { labels: lab, datasets: [
+      { label: 'Resultado operacional', data: A.map((a) => a.resultadoOperacional), backgroundColor: c.verde, borderRadius: 4 },
+      { label: 'Resultado líquido', data: A.map((a) => a.resultadoLiquido), backgroundColor: c.teal, borderRadius: 4 },
+      { label: 'Geração de caixa', data: A.map((a) => a.geracaoCaixa), backgroundColor: A.map((a) => (a.geracaoCaixa < 0 ? c.vermelho : c.azul)), borderRadius: 4 },
+    ] }, options: { scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+    grafico('g-ro-mes', { type: 'bar', data: { labels: r.sel.map((m) => rotuloMes(m.mes)), datasets: [
+      { label: 'Resultado operacional', data: r.sel.map((m) => m.resultadoOperacional), backgroundColor: r.sel.map((m) => (m.resultadoOperacional < 0 ? c.vermelho : c.verde)), borderRadius: 3 },
+    ] }, options: { scales: eixos(c), plugins: { legend: { display: false }, tooltip: tooltipMoeda() } } });
+  }
+
+  // =================== SIMULADORES (abas 5 e 6) ===================
+  const eq = () => premissas.equipe;
+  function base12() { return C.baseRecente(mesesCalc, 12); }
+  function faltandoEquipe() {
+    const e = eq(); const f2 = [];
+    if (e.folha_salarios == null) f2.push('folha mensal de salários (soma dos salários brutos da equipe)');
+    if (e.inss_patronal_pct == null) f2.push('INSS patronal (%) — no Simples Nacional costuma ser 0%; confirme com o contador');
+    return f2;
+  }
+  // Campos editáveis direto na aba (mudam as premissas em memória; "Salvar" grava).
+  function campoNum(caminho, rotulo, dica, passo) {
+    const [g, k] = caminho.split('.');
+    const v = premissas[g][k];
+    return `<label class="campo"><span>${rotulo} ${dica ? info(dica) : ''}</span><input type="number" class="ds-input" step="${passo || 'any'}" data-premissa="${caminho}" value="${v == null ? '' : v}" placeholder="informe"></label>`;
+  }
+  function ligarCamposPremissa() {
+    elConteudo.querySelectorAll('[data-premissa]').forEach((el) => el.addEventListener('change', () => {
+      const [g, k] = el.dataset.premissa.split('.');
+      let v = el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value;
+      if (el.type === 'checkbox') v = el.checked;
+      if (el.dataset.premissa === 'equipe.colaboradores' && !(v >= 1)) v = 6;
+      premissas[g][k] = v; alterado = true;
+      recalcular(); render();
+    }));
+    const b = $('btn-salvar-premissas'); if (b) b.addEventListener('click', salvarPremissas);
+  }
+  const barraSalvar = () => `<div class="so-admin" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn primary" id="btn-salvar-premissas">Salvar premissas</button><span class="hint">${alterado ? '<b style="color:var(--warning-text)">Há mudanças não salvas</b> — sem salvar, valem só nesta tela.' : (premissas.salvo_em ? `Salvas em ${fmtDataHora(premissas.salvo_em)}${premissas.salvo_por ? ' por ' + esc(premissas.salvo_por) : ''}.` : 'Premissas ainda não salvas.')}</span></div>`;
+  async function salvarPremissas() {
+    const b = $('btn-salvar-premissas'); if (b) { b.disabled = true; b.textContent = 'Salvando…'; }
+    try {
+      const resp = await fetch('/api/debug?tipo=transparencia-premissas-set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: sessaoAtual && sessaoAtual.token, premissas }) });
+      const json = await resp.json().catch(() => ({}));
+      if (resp.status === 401) { window.RicapetAuth.sair(); return; }
+      if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+      premissas = json.premissas; alterado = false; recalcular(); render();
+    } catch (e) {
+      if (b) { b.disabled = false; b.textContent = 'Salvar premissas'; }
+      alert('Não foi possível salvar: ' + e.message);
+    }
+  }
+  function linhasValor(itens) { return `<ul class="linhas-valor">${itens.map(([k, v, cls]) => `<li class="${cls || ''}"><span>${k}</span><b>${v}</b></li>`).join('')}</ul>`; }
+  function impactoHtml(deltaMensal, b) {
+    if (deltaMensal == null) return '';
+    const nec = C.faturamentoNecessario(deltaMensal, b && b.mcPct, b && b.faturamento);
+    return linhasValor([
+      ['Diferença por mês', fmtMoeda0(deltaMensal)],
+      ['Diferença por ano', fmtMoeda0(deltaMensal * 12)],
+      ['Peso sobre o faturamento médio', b ? fmtPct((deltaMensal / b.faturamento) * 100) : '—'],
+      ['Resultado operacional médio passaria de', b ? `${fmtMoeda0(b.resultado)} → ${fmtMoeda0(b.resultado - deltaMensal)}` : '—'],
+      ['Faturamento a mais necessário por mês', nec ? fmtMoeda0(nec.mensal) : '—', 'total'],
+    ]);
+  }
+
+  function renderJornada() {
+    const e = eq(); const b = base12(); const html = [];
+    html.push(`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="selo-projecao">Projeção — simulação, não é resultado realizado</span><span class="hint">Base de comparação: média de ${b ? `${b.meses} meses (${rotuloMes(b.de)} a ${rotuloMes(b.ate)}) — faturamento ${fmtMoeda0(b.faturamento)}/mês, margem de contribuição ${fmtPct(b.mcPct)}` : '— sem meses completos'}.</span></div>`);
+    html.push(`<section class="card so-admin"><div class="card-head"><h3>Premissas da equipe ${info('Valores da equipe inteira, nunca por pessoa. Mudar aqui não altera nenhum dado histórico.')}</h3></div><div class="form-grade">
+      ${campoNum('equipe.colaboradores', 'Colaboradores hoje', '', 1)}
+      ${campoNum('equipe.folha_salarios', 'Folha mensal de salários (R$)', 'Soma dos salários brutos de todos, sem encargos.' + (b && b.folhaSalariosLancada ? ` Referência: os lançamentos de Folha somaram ${fmtMoeda0(b.folhaSalariosLancada)}/mês em média nos últimos meses.` : ''))}
+      ${campoNum('equipe.beneficios_pessoa', 'Benefícios por pessoa/mês (R$)', 'Vale-transporte, vale-refeição, plano etc. (parte paga pela empresa).')}
+      ${campoNum('equipe.fgts_pct', 'FGTS (%)', '8% por lei.')}
+      ${campoNum('equipe.inss_patronal_pct', 'INSS patronal (%)', 'No Simples Nacional (comércio) costuma ser 0%. Confirme com o contador.')}
+      ${campoNum('equipe.outros_encargos_pct', 'Outros encargos (%)', 'RAT, terceiros etc., se houver.')}
+      ${campoNum('equipe.jornada_atual_h', 'Jornada atual (h/semana)', '', 1)}
+      ${campoNum('equipe.jornada_nova_h', 'Nova jornada (h/semana)', 'Regra informada: 42h a partir de 16/12/2026.', 1)}
+      ${campoNum('equipe.jornada_2027_h', 'Jornada a partir de dez/2027', 'Regra informada: 40h em dezembro de 2027.', 1)}
+      ${campoNum('equipe.he_adicional_pct', 'Adicional de hora extra (%)', '50% é o mínimo da lei.')}
+      ${campoNum('equipe.novo_salario', 'Salário do novo colaborador (R$)', 'Só para o cenário C.')}
+      ${campoNum('equipe.novo_beneficios', 'Benefícios do novo colaborador (R$/mês)', '')}
+    </div><div style="margin-top:12px">${barraSalvar()}</div></section>`);
+    const falta = faltandoEquipe();
+    if (falta.length) {
+      html.push(`<div class="alert warning" role="alert"><div><b>Faltam dados para simular</b><p>Informe: ${falta.map(esc).join('; ')}. Nada é estimado sem esses números.</p></div></div>`);
+      elConteudo.innerHTML = html.join(''); ligarCamposPremissa(); return;
+    }
+    const A = C.cenarioJornada(e, e.jornada_atual_h, 'reorganizar');
+    const B = C.cenarioJornada(e, e.jornada_nova_h, 'reorganizar');
+    const BH = C.cenarioJornada(e, e.jornada_nova_h, 'horas_extras');
+    const Cc = C.cenarioJornada(e, e.jornada_nova_h, 'contratacao');
+    const cartao = (titulo, tag, itens, extra) => `<section class="card cenario"><h4>${titulo}</h4><span class="tag">${tag}</span>${linhasValor(itens)}${extra || ''}</section>`;
+    html.push(`<div class="cenarios">
+      ${cartao('A — Como é hoje', `${e.colaboradores} colaboradores · ${e.jornada_atual_h}h/semana`, [
+        ['Salários', fmtMoeda0(e.folha_salarios)], ['Custo total da equipe/mês', fmtMoeda0(A.atual), 'total'],
+        ['Horas de trabalho por semana', fmtNum(A.horasSemanaAntes) + ' h'], ['Inclui', '13º, férias + 1/3, encargos, benefícios'],
+      ])}
+      ${cartao('B — Nova jornada', `${e.colaboradores} colaboradores · ${e.jornada_nova_h}h/semana · salários mantidos`, [
+        ['Horas perdidas por semana', fmtNum(B.horasPerdidasSemana) + ' h'], ['Custo de cada hora trabalhada', fmtSinalPct(B.custoHoraAumentoPct)],
+        ['Se reorganizar os horários', `+ ${fmtMoeda0(0)}/mês`], ['Se cobrir com horas extras', `+ ${fmtMoeda0(BH.diferencaMensal)}/mês`, 'total'],
+      ], `<p class="hint" style="margin:10px 0 0">Mesmo sem custo extra, cada hora fica mais cara: pagamos o mesmo salário por menos horas.</p>`)}
+      ${cartao('C — Nova jornada + 1 contratação', `${e.colaboradores + 1} colaboradores · possibilidade a avaliar, não obrigatória`, Cc.indisponivel ? [['Situação', esc(Cc.indisponivel)]] : [
+        ['Custo do novo colaborador/mês', fmtMoeda0(Cc.diferencaMensal)], ['Custo total da equipe/mês', fmtMoeda0(Cc.projetado), 'total'],
+        ['Custo adicional por ano', fmtMoeda0(Cc.diferencaAnual)],
+      ])}
+    </div>`);
+    html.push(`<div class="grid-2">
+      ${cardGrafico('Impacto se cobrirmos com horas extras (cenário B)', 'Quanto isso pesa no faturamento e no resultado.', impactoHtml(BH.diferencaMensal, b))}
+      ${cardGrafico('Impacto se contratarmos (cenário C)', 'Quanto isso pesa no faturamento e no resultado.', Cc.indisponivel ? `<p class="indisp">${esc(Cc.indisponivel)}</p>` : impactoHtml(Cc.diferencaMensal, b))}
+    </div>`);
+    const B27 = C.cenarioJornada(e, e.jornada_2027_h, 'horas_extras');
+    html.push(cardGrafico(`E em ${esc(e.mes_jornada_2027.split('-').reverse().join('/'))} (${e.jornada_2027_h}h/semana)`, 'A segunda etapa da redução de jornada.', linhasValor([
+      ['Horas perdidas por semana (vs hoje)', fmtNum(B27.horasPerdidasSemana) + ' h'], ['Custo de cada hora trabalhada', fmtSinalPct(B27.custoHoraAumentoPct)],
+      ['Se cobrir com horas extras', `+ ${fmtMoeda0(B27.diferencaMensal)}/mês · ${fmtMoeda0(B27.diferencaAnual)}/ano`, 'total'],
+    ])));
+    html.push('<p class="hint">Cálculo: custo do empregador = salário × (1 + 1/12 de 13º + 1/12 × 4/3 de férias com 1/3) × (1 + FGTS + INSS patronal + outros) + benefícios. Hora extra: valor-hora da nova jornada × (1 + adicional), com os mesmos reflexos. Regras de jornada conforme informado pela empresa; confirme com o contador.</p>');
+    elConteudo.innerHTML = html.join('');
+    ligarCamposPremissa();
+  }
+
+  function renderAumento() {
+    const e = eq(); const b = base12(); const html = [];
+    html.push(`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="selo-projecao">Projeção — simulação, não é resultado realizado</span><span class="hint">Usa a margem de contribuição real dos últimos ${b ? b.meses : 0} meses: ${fmtPct(b && b.mcPct)}.</span></div>`);
+    const falta = faltandoEquipe();
+    if (falta.length) {
+      html.push(`<div class="alert warning" role="alert"><div><b>Faltam dados para simular</b><p>Informe na aba <b>5. Nova jornada</b> (ou em Dados e premissas): ${falta.map(esc).join('; ')}.</p></div></div>`);
+      elConteudo.innerHTML = html.join(''); return;
+    }
+    const pcts = [3, 5, 8, 10, 15];
+    html.push(`<section class="card"><div class="card-head"><h3>Simular aumento para os ${e.colaboradores} colaboradores</h3></div>
+      <div class="chips">${pcts.map((p) => `<button type="button" class="chip" data-pct="${p}" aria-pressed="${sim.pct === p}">${p}%</button>`).join('')}
+      <label class="check" style="min-height:0">Outro: <input type="number" class="ds-input" id="pct-custom" min="0" max="100" step="0.5" style="width:90px" value="${pcts.includes(sim.pct) ? '' : sim.pct}"> %</label></div></section>`);
+    const a = C.aumentoSalarial(e, sim.pct);
+    const nec = C.faturamentoNecessario(a.mensal, b && b.mcPct, b && b.faturamento);
+    html.push(`<div class="grid-2">
+      ${cardGrafico(`O que custa um aumento de ${fmtNum(sim.pct, 1)}%`, 'O custo de um aumento é maior que o valor no contracheque: incide FGTS (e INSS, se houver), e reflete no 13º e nas férias.', linhasValor([
+        ['Aumento nos salários (mês)', fmtMoeda0(a.salario)], ['Encargos sobre o aumento', fmtMoeda0(a.encargos)], ['Reflexo no 13º (por mês)', fmtMoeda0(a.decimo)],
+        ['Reflexo nas férias + 1/3 (por mês)', fmtMoeda0(a.ferias)], ['Custo a mais por mês', fmtMoeda0(a.mensal), 'total'], ['Custo a mais por ano', fmtMoeda0(a.anual), 'total'],
+      ]))}
+      ${cardGrafico('Quanto precisaríamos vender a mais', 'Como só uma parte de cada venda sobra (margem de contribuição), para pagar R$ 1 de custo novo é preciso vender bem mais que R$ 1.', nec ? linhasValor([
+        ['Margem de contribuição real', fmtPct(b.mcPct)], ['Faturamento a mais por mês', fmtMoeda0(nec.mensal), 'total'], ['Faturamento a mais por ano', fmtMoeda0(nec.anual)],
+        ['Crescimento necessário nas vendas', fmtPct(nec.pctCrescimento), 'total'], ['Faturamento médio hoje', fmtMoeda0(b.faturamento) + '/mês'],
+      ]) : `<p class="indisp">Precisa de meses com margem de contribuição completa.</p>`)}
+    </div>`);
+    const tab = [3, 5, 8, 10, 15].map((p) => { const x = C.aumentoSalarial(e, p); const n = C.faturamentoNecessario(x.mensal, b && b.mcPct, b && b.faturamento); return `<tr><td>${p}%</td><td class="num">${fmtMoeda0(x.mensal)}</td><td class="num">${fmtMoeda0(x.anual)}</td><td class="num">${n ? fmtMoeda0(n.mensal) : '—'}</td><td class="num">${n ? fmtPct(n.pctCrescimento) : '—'}</td></tr>`; }).join('');
+    html.push(`<section class="card table-card"><div class="card-head"><h3>Comparando os percentuais</h3></div><div class="table-scroll"><table class="table tabela-num"><thead><tr><th>Aumento</th><th class="num">Custo a mais/mês</th><th class="num">Custo a mais/ano</th><th class="num">Vender a mais/mês</th><th class="num">Crescimento necessário</th></tr></thead><tbody>${tab}</tbody></table></div></section>`);
+    // Simulação combinada
+    const comb = combinado(e, b);
+    html.push(`<section class="card"><div class="card-head"><h3>Tudo junto: aumento + nova jornada + possível contratação ${info('Some os compromissos que podem acontecer ao mesmo tempo e veja quanto a empresa precisaria vender a mais para pagar tudo mantendo a margem atual.')}</h3></div>
+      <div class="chips" style="margin-bottom:12px">
+        <label class="check"><input type="checkbox" data-comb="combAumento" ${sim.combAumento ? 'checked' : ''}> Aumento de ${fmtNum(sim.pct, 1)}%</label>
+        <label class="check"><input type="checkbox" data-comb="combJornada" ${sim.combJornada ? 'checked' : ''}> Nova jornada (${e.jornada_nova_h}h) coberta com horas extras</label>
+        <label class="check"><input type="checkbox" data-comb="combContratacao" ${sim.combContratacao ? 'checked' : ''}> Contratar 1 colaborador${e.novo_salario == null ? ' (informe o salário na aba 5)' : ''}</label>
+      </div>${impactoHtml(comb.total, b)}
+      ${comb.partes.length ? `<p class="hint" style="margin-top:10px">Inclui: ${comb.partes.map(([n, v]) => `${n} ${fmtMoeda0(v)}/mês`).join(' · ')}</p>` : ''}</section>`);
+    html.push(metaGatilhoHtml(comb, b));
+    elConteudo.innerHTML = html.join('');
+    elConteudo.querySelectorAll('[data-pct]').forEach((el) => el.addEventListener('click', () => { sim.pct = Number(el.dataset.pct); render(); }));
+    const pc = $('pct-custom'); if (pc) pc.addEventListener('change', () => { const v = Number(pc.value); if (v > 0 && v <= 100) { sim.pct = v; render(); } });
+    elConteudo.querySelectorAll('[data-comb]').forEach((el) => el.addEventListener('change', () => { sim[el.dataset.comb] = el.checked; render(); }));
+  }
+  function combinado(e, b) {
+    const partes = [];
+    if (sim.combAumento) { const a = C.aumentoSalarial(e, sim.pct); if (a) partes.push([`aumento ${fmtNum(sim.pct, 1)}%`, a.mensal]); }
+    if (sim.combJornada) { const j = C.cenarioJornada(e, e.jornada_nova_h, 'horas_extras'); if (j) partes.push(['horas extras da nova jornada', j.diferencaMensal]); }
+    if (sim.combContratacao) { const c2 = C.cenarioJornada(e, e.jornada_nova_h, 'contratacao'); if (c2 && !c2.indisponivel) partes.push(['contratação', c2.diferencaMensal]); }
+    const total = partes.reduce((s, [, v]) => s + v, 0);
+    return { partes, total, necessario: C.faturamentoNecessario(total, b && b.mcPct, b && b.faturamento) };
+  }
+  // Sugestão 3 (aprovada): trocar "não" por "quando" — meta de faturamento.
+  function metaGatilhoHtml(comb, b) {
+    if (!b || !comb.necessario || !comb.total) return '';
+    const meta = b.faturamento + comb.necessario.mensal;
+    const texto = (premissas.gatilho && premissas.gatilho.texto) || '';
+    return `<section class="card meta-gatilho"><div class="card-head"><h3>O caminho: meta de faturamento ${info('Em vez de um "não", uma meta clara: quando o faturamento chegar a este patamar mantendo a margem, a empresa passa a ter condição de assumir esses compromissos.')}</h3><span class="selo-projecao">Meta</span></div>
+      <p style="margin:0;font-size:1.05rem">Para assumir esses compromissos sem piorar o resultado, o faturamento médio precisa passar de <b>${fmtMoeda0(b.faturamento)}</b> para <b>${fmtMoeda0(meta)}</b> por mês (<b>${fmtSinalPct(comb.necessario.pctCrescimento)}</b>), mantendo a margem de contribuição em ${fmtPct(b.mcPct)}.</p>
+      ${texto ? `<p style="margin:10px 0 0">${esc(texto)}</p>` : '<p class="hint so-admin" style="margin:10px 0 0">Escreva o compromisso da empresa para quando a meta for atingida em ⚙ Dados e premissas → "Compromisso da meta".</p>'}</section>`;
+  }
+
+  // =================== ABA 7 — GALPÃO ===================
+  function renderGalpao(r) {
+    const g = premissas.galpao; const c = cores(); const html = [];
+    html.push(`<section class="card"><div class="card-head"><h3>Por que mudamos de galpão</h3></div><ul class="objetivos">
+      <li>Aumentar a capacidade de armazenamento</li><li>Ampliar o número de produtos disponíveis</li><li>Melhorar a organização logística</li>
+      <li>Aumentar o catálogo</li><li>Crescer nos marketplaces</li><li>Criar condições para aumentar o faturamento</li></ul></section>`);
+    const desde = g.mes_mudanca;
+    const investFech = desde ? mesesCalc.filter((m) => m.mes >= desde).reduce((s, m) => s + m.investimentos, 0) : null;
+    const difAluguel = g.aluguel_atual != null && g.aluguel_anterior != null ? g.aluguel_atual - g.aluguel_anterior : null;
+    const ped = (v, u2) => (v != null ? fmtNum(v) + (u2 ? ' ' + esc(u2) : '') : INDISP('informe em premissas'));
+    html.push(`<div class="kpi-row quatro">
+      ${kpi('Aluguel antes → agora', g.aluguel_anterior != null && g.aluguel_atual != null ? `${fmtMoeda0(g.aluguel_anterior)} → ${fmtMoeda0(g.aluguel_atual)}` : INDISP('informe em premissas'), difAluguel != null ? `diferença de <b>${fmtMoeda0(difAluguel)}</b>/mês · ${fmtMoeda0(difAluguel * 12)}/ano` : '', 'Quanto pagávamos de aluguel no galpão antigo e quanto pagamos no novo.', 'tone-warn')}
+      ${kpi('Investimento na mudança', g.investimento_total != null ? fmtMoeda0(g.investimento_total) : INDISP('informe em premissas'), desde ? `investimentos lançados no Fechamento desde ${rotuloMes(desde)}: <b>${fmtMoeda0(investFech)}</b>` : 'informe o mês da mudança', 'Dinheiro colocado na estrutura: reforma, prateleiras, equipamentos, mudança.', 'tone-info')}
+      ${kpi('Capacidade de armazenagem', g.capacidade_anterior != null && g.capacidade_atual != null ? `${ped(g.capacidade_anterior)} → ${ped(g.capacidade_atual, g.unidade_capacidade)}` : INDISP('informe em premissas'), g.capacidade_anterior ? `${fmtSinalPct(C.variacaoPct(g.capacidade_atual, g.capacidade_anterior))} de espaço` : '', 'Espaço disponível antes e depois da mudança.', 'tone-good')}
+      ${kpi('Produtos no catálogo (SKUs)', g.skus_anterior != null && g.skus_atual != null ? `${ped(g.skus_anterior)} → ${ped(g.skus_atual)}` : INDISP('informe em premissas'), g.skus_anterior ? fmtSinalPct(C.variacaoPct(g.skus_atual, g.skus_anterior)) : '', 'Quantidade de produtos que temos para vender.', 'tone-good')}
+    </div>`);
+    // Antes x depois
+    let antesDepois = '<p class="indisp">Informe o mês da mudança em ⚙ Dados e premissas para comparar antes e depois.</p>';
+    if (desde) {
+      const antes = mesesCalc.filter((m) => m.mes < desde && m.faturamento != null).slice(-6);
+      const depois = mesesCalc.filter((m) => m.mes >= desde && m.faturamento != null);
+      const med = (l, k) => (l.length ? l.reduce((s, m) => s + (m[k] || 0), 0) / l.length : null);
+      antesDepois = depois.length ? linhasValor([
+        [`Faturamento médio — 6 meses antes`, fmtMoeda0(med(antes, 'faturamento'))], [`Faturamento médio — ${depois.length} ${depois.length > 1 ? 'meses' : 'mês'} depois`, fmtMoeda0(med(depois, 'faturamento')), 'total'],
+        ['Variação', fmtSinalPct(C.variacaoPct(med(depois, 'faturamento'), med(antes, 'faturamento')))],
+        ['Variações de produto vendidas/mês (antes → depois)', `${fmtNum(med(antes, 'variacoesVendidas'))} → ${fmtNum(med(depois, 'variacoesVendidas'))}`],
+      ]) + '<p class="hint" style="margin-top:8px">Pouco tempo depois da mudança ainda não mostra o efeito completo.</p>' : '<p class="indisp">Ainda não há meses do Fechamento depois da mudança.</p>';
+    }
+    html.push(`<div class="grid-2">
+      ${cardGrafico('Vendas antes e depois da mudança', 'Comparação simples das médias mensais.', antesDepois)}
+      ${cardGrafico('Faturamento e aluguel mês a mês', 'A linha laranja é o grupo "Aluguel, estrutura e contas da casa" dos lançamentos.', canvas('g-galpao', 'Faturamento e aluguel mensal'))}
+    </div>`);
+    // Projeção
+    const b = base12(); const e = eq();
+    const comb = faltandoEquipe().length ? { total: 0, partes: [] } : combinado(e, b);
+    const cres = premissas.projecao.crescimento_mensal_pct;
+    const ultimoMes = mesesCalc.length ? mesesCalc[mesesCalc.length - 1].mes : hojeSP().slice(0, 7);
+    const proj = b ? C.projetar(b, cres, premissas.projecao.meses, comb.total, ultimoMes) : null;
+    html.push(`<section class="card faixa-projecao"><div class="card-head"><h3>Projeção de crescimento <span class="selo-projecao">Projeção — não é resultado realizado</span></h3>
+      <label class="check so-admin">Crescimento ao mês: <input type="number" class="ds-input" data-premissa="projecao.crescimento_mensal_pct" step="0.5" style="width:90px" value="${cres == null ? '' : cres}" placeholder="%"> %</label></div>
+      ${proj ? canvas('g-proj', 'Faturamento realizado e projetado', 'alto') + `<p class="hint">Linha cheia: realizado. Tracejada: projeção com ${fmtPct(cres)} de crescimento ao mês, margem de contribuição de ${fmtPct(b.mcPct)} e despesas fixas atuais${comb.total ? ` + ${fmtMoeda0(comb.total)}/mês de compromissos novos (${comb.partes.map(([n]) => n).join(', ')})` : ''}.</p>` + resumoProjecao(proj, b) : '<p class="indisp">Informe um crescimento mensal (%) para ver a projeção.</p>'}</section>`);
+    html.push(barraSalvar());
+    elConteudo.innerHTML = html.join('');
+    ligarCamposPremissa();
+    const M = mesesCalc.slice(-24);
+    grafico('g-galpao', { type: 'line', data: { labels: M.map((m) => rotuloMes(m.mes)), datasets: [
+      { label: 'Faturamento', data: M.map((m) => m.faturamento), borderColor: c.azul, backgroundColor: c.azul, tension: 0.2, yAxisID: 'y',
+        segment: desde ? { borderDash: (ctx) => (M[ctx.p1DataIndex] && M[ctx.p1DataIndex].mes < desde ? [4, 4] : undefined) } : undefined,
+        pointRadius: M.map((m) => (m.mes === desde ? 7 : 2)), pointBackgroundColor: M.map((m) => (m.mes === desde ? c.verde : c.azul)) },
+      { label: 'Aluguel e estrutura', data: M.map((m) => m.grupos.aluguel), borderColor: c.laranja, backgroundColor: c.laranja, tension: 0.2, yAxisID: 'y1' },
+    ] }, options: { interaction: { mode: 'index', intersect: false }, scales: { x: eixos(c).x, y: eixos(c).y, y1: { position: 'right', grid: { display: false }, ticks: { color: c.texto, callback: fmtCompacto } } }, plugins: { tooltip: tooltipMoeda() } } });
+    if (proj) {
+      const real = mesesCalc.slice(-12);
+      const labels = real.map((m) => rotuloMes(m.mes)).concat(proj.map((p) => rotuloMes(p.mes)));
+      const n = real.length;
+      grafico('g-proj', { type: 'line', data: { labels, datasets: [
+        { label: 'Faturamento realizado', data: real.map((m) => m.faturamento).concat(proj.map(() => null)), borderColor: c.azul, backgroundColor: c.azul, tension: 0.2 },
+        { label: 'Faturamento projetado', data: real.map((m, i) => (i === n - 1 ? m.faturamento : null)).concat(proj.map((p) => p.faturamento)), borderColor: c.azul, backgroundColor: c.azul, borderDash: [7, 5], tension: 0.2 },
+        { label: 'Resultado realizado', data: real.map((m) => m.resultadoOperacional).concat(proj.map(() => null)), borderColor: c.verde, backgroundColor: c.verde, tension: 0.2 },
+        { label: 'Resultado projetado', data: real.map((m, i) => (i === n - 1 ? m.resultadoOperacional : null)).concat(proj.map((p) => p.resultado)), borderColor: c.verde, backgroundColor: c.verde, borderDash: [7, 5], tension: 0.2 },
+      ] }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+    }
+  }
+  function resumoProjecao(proj, b) {
+    const alvo = proj.find((p) => p.resultado >= b.resultado);
+    const fim = proj[proj.length - 1];
+    return linhasValor([
+      ['Resultado operacional médio hoje', fmtMoeda0(b.resultado) + '/mês'],
+      ['Resultado projetado no último mês', fmtMoeda0(fim.resultado) + '/mês'],
+      ['Mês em que o resultado volta ao patamar de hoje', alvo ? rotuloMes(alvo.mes) : 'não acontece no horizonte da projeção', 'total'],
+    ]);
+  }
+
+  // =================== CONCLUSÃO ===================
+  const CONCLUSAO_PADRAO = {
+    titulo: 'O crescimento da empresa precisa acompanhar o crescimento dos custos.',
+    mensagens: [
+      'Nos últimos três anos, nosso faturamento não apresentou o crescimento necessário para acompanhar a evolução dos custos.',
+      'O CMV, as despesas fixas e os custos operacionais pressionaram nossa rentabilidade.',
+      'Estamos investindo em estrutura e capacidade para ampliar nosso catálogo e buscar crescimento.',
+      'A nova jornada de trabalho exigirá reorganização operacional e poderá elevar nossos custos.',
+    ],
+    conclusao: 'Neste momento, entendemos que não é financeiramente responsável assumir aumentos salariais permanentes sem que a empresa tenha crescimento de faturamento e geração de caixa suficientes para sustentá-los.\n\nNosso objetivo não é deixar de valorizar as pessoas. É preservar a saúde financeira da empresa para que possamos continuar operando, crescer e criar condições reais para melhorar a remuneração de todos no futuro.',
+    final: 'Primeiro precisamos crescer de forma sustentável. Com uma empresa mais forte, teremos condições melhores de compartilhar os resultados desse crescimento.',
+  };
+  function textosConclusao() {
+    const c = premissas.conclusao || {};
+    return {
+      titulo: c.titulo || CONCLUSAO_PADRAO.titulo,
+      mensagens: CONCLUSAO_PADRAO.mensagens.map((m, i) => (c.mensagens && c.mensagens[i]) || m),
+      conclusao: c.conclusao || CONCLUSAO_PADRAO.conclusao,
+      final: c.final || CONCLUSAO_PADRAO.final,
+    };
+  }
+  // Sugestão 1 (aprovada): cada frase vem com o número que a sustenta, e a
+  // tela avisa o Ricardo (fora do modo apresentação) se o dado NÃO confirma.
+  function evidencias(r) {
+    const A = r.porAno; const p0 = A[0]; const u = A[A.length - 1]; const ipca = premissas.ipca || {};
+    const ev = [];
+    if (A.length < 2) return [0, 1, 2, 3].map(() => ({ txt: 'Precisa de pelo menos 2 anos no período para comparar.', ok: null }));
+    const cF = C.variacaoPct(u.faturamento, p0.faturamento); const cC = C.variacaoPct(u.custoTotal, p0.custoTotal);
+    const fa = C.fatorInflacao(p0.ano, u.ano, ipca);
+    const real = fa ? C.variacaoPct(u.faturamento, p0.faturamento * fa) : null;
+    ev.push({ txt: `Faturamento de ${rotAno(p0, r)} para ${rotAno(u, r)}: ${fmtSinalPct(cF)}${real != null ? ` (descontada a inflação: ${fmtSinalPct(real)})` : ''} · custo total: ${fmtSinalPct(cC)}.`,
+      ok: cF == null || cC == null ? null : (cF < cC || (real != null && real <= 0)) });
+    const pCmv = A.find((a) => ok(a.pctCmv) && a !== u) || p0;
+    const dCmv = ok(u.pctCmv) && ok(pCmv.pctCmv) ? u.pctCmv - pCmv.pctCmv : null; const dFix = ok(u.pctFixas) && ok(p0.pctFixas) ? u.pctFixas - p0.pctFixas : null;
+    const dMc = ok(u.margemOperacionalPct) && ok(p0.margemOperacionalPct) ? u.margemOperacionalPct - p0.margemOperacionalPct : null;
+    ev.push({ txt: `Peso do CMV${pCmv !== p0 ? ` (desde ${rotAno(pCmv, r)})` : ''}: ${dCmv == null ? 'indisponível' : fmtPP(dCmv)} · peso das despesas fixas: ${fmtPP(dFix)} · margem operacional: ${fmtPct(p0.margemOperacionalPct)} → ${fmtPct(u.margemOperacionalPct)}.`,
+      ok: dMc == null && dCmv == null ? null : ((dMc != null && dMc < 0) || (dCmv != null && dCmv > 0) || (dFix != null && dFix > 0)) });
+    const g = premissas.galpao; const desde = g.mes_mudanca;
+    const inv = g.investimento_total != null ? g.investimento_total : (desde ? mesesCalc.filter((m) => m.mes >= desde).reduce((s, m) => s + m.investimentos, 0) : r.sel.reduce((s, m) => s + m.investimentos, 0));
+    ev.push({ txt: inv ? `Investimento em estrutura: ${fmtMoeda0(inv)}${g.capacidade_anterior && g.capacidade_atual ? ` · capacidade ${fmtSinalPct(C.variacaoPct(g.capacidade_atual, g.capacidade_anterior))}` : ''}${g.aluguel_atual != null && g.aluguel_anterior != null ? ` · aluguel ${fmtMoeda0(g.aluguel_anterior)} → ${fmtMoeda0(g.aluguel_atual)}/mês` : ''}.` : 'Informe os dados do galpão em ⚙ Dados e premissas.', ok: inv ? true : null });
+    const e = eq();
+    const j = faltandoEquipe().length ? null : C.cenarioJornada(e, e.jornada_nova_h, 'horas_extras');
+    ev.push({ txt: `Jornada de ${e.jornada_atual_h}h para ${e.jornada_nova_h}h por semana: ${fmtNum(e.colaboradores * (e.jornada_atual_h - e.jornada_nova_h))} horas a menos por semana na equipe${j ? `; repor com horas extras custaria cerca de ${fmtMoeda0(j.diferencaMensal)}/mês` : ''}.`, ok: e.jornada_nova_h < e.jornada_atual_h });
+    return ev;
+  }
+  function renderConclusao(r) {
+    const t = textosConclusao(); const ev = evidencias(r);
+    const selo = (o) => (o === true ? '<div class="conf so-admin" style="color:var(--success-text)">✓ Os dados do período confirmam esta frase.</div>'
+      : o === false ? '<div class="conf so-admin" style="color:var(--danger-text)">⚠ Os dados do período NÃO confirmam esta frase. Revise o texto ou o período antes da reunião.</div>'
+        : '<div class="conf so-admin" style="color:var(--warning-text)">? Sem dados suficientes para conferir esta frase.</div>');
+    const b = base12(); const e = eq();
+    const comb = faltandoEquipe().length ? null : combinado(e, b);
+    elConteudo.innerHTML = `<div class="conclusao">
+      <h2>${esc(t.titulo)}</h2>
+      ${t.mensagens.map((m, i) => `<section class="card msg"><div class="n">${i + 1}</div><div><p>${esc(m)}</p><div class="evid">${esc(ev[i].txt)}</div>${selo(ev[i].ok)}</div></section>`).join('')}
+      <section class="card bloco-final">${t.conclusao.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}</section>
+      ${comb ? metaGatilhoHtml(comb, b) : ''}
+      <div class="destaque-final">${esc(t.final)}</div>
+    </div>`;
+  }
+
+  // =================== DADOS E PREMISSAS (só fora do modo apresentação) ===================
+  function renderPremissas() {
+    const html = []; const anoAtual = Number(hojeSP().slice(0, 4));
+    // Cobertura
+    const anos = []; for (let a = Math.min(anoAtual - 3, ...anosDisponiveis()); a <= anoAtual; a += 1) anos.push(a);
+    html.push(`<section class="card"><div class="card-head"><h3>Meses do Fechamento recebidos ${info('Verde: mês enviado. Amarelo: enviado com alguma conferência "Algo errado" na planilha. Cinza: falta enviar.')}</h3><span class="hint">${mesesCalc.length} meses no total</span></div>
+      <div class="cobertura"><div></div>${MESES.map((m) => `<div class="r" style="justify-content:center">${m}</div>`).join('')}
+      ${anos.map((a) => `<div class="r">${a}</div>` + MESES.map((_, i) => { const k = `${a}-${String(i + 1).padStart(2, '0')}`; const m = mesesCalc.find((x) => x.mes === k); return `<div class="c ${m ? (m.conferenciaErro ? 'erro' : 'tem') : 'falta'}" title="${rotuloMes(k)}">${m ? (m.conferenciaErro ? '!' : '✓') : ''}</div>`; }).join('')).join('')}</div>
+      <p class="hint" style="margin-top:10px">Para enviar meses que faltam: no seu computador, <b>99_enviar_painel.bat --todos</b>.</p></section>`);
+    // Conferência lançamentos x "Custos Mensais"
+    const div = mesesCalc.filter((m) => m.custosMensaisPlanilha != null && Math.abs(m.lancamentosTotal - m.custosMensaisPlanilha) > Math.max(10, Math.abs(m.custosMensaisPlanilha) * 0.01));
+    html.push(`<section class="card"><div class="card-head"><h3>Conferência: soma dos lançamentos × "Custos Mensais" da planilha ${info('Se a soma dos lançamentos lidos for diferente do total da planilha, algum custo pode estar faltando ou duplicado naquele mês.')}</h3></div>
+      ${div.length ? `<div class="table-scroll"><table class="table tabela-num"><thead><tr><th>Mês</th><th class="num">Lançamentos</th><th class="num">Custos Mensais</th><th class="num">Diferença</th></tr></thead><tbody>${div.map((m) => `<tr><td>${rotuloMes(m.mes)}</td><td class="num">${fmtMoeda0(m.lancamentosTotal)}</td><td class="num">${fmtMoeda0(m.custosMensaisPlanilha)}</td><td class="num ruim">${fmtMoeda0(m.lancamentosTotal - m.custosMensaisPlanilha)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">Todos os meses batem (diferença até 1%).</p>'}</section>`);
+    // Classificação de custos
+    const mapa = new Map();
+    (dados.meses || []).forEach((m) => (m.custos || []).forEach((c) => {
+      const x = mapa.get(c.chave) || { chave: c.chave, rotulo: c.rotulo, origem: c.origem, total: 0, meses: 0, ultimo: '' };
+      x.total += c.valor; x.meses += 1; if (m.mes > x.ultimo) x.ultimo = m.mes; mapa.set(c.chave, x);
+    }));
+    let lista = [...mapa.values()].map((x) => ({ ...x, ...C.grupoDe(x.chave, premissas.mapa_custos) })).sort((a, b) => b.total - a.total);
+    const nSug = lista.filter((x) => x.fonte !== 'confirmado').length;
+    if (ui.custosSo === 'pendentes') lista = lista.filter((x) => x.fonte !== 'confirmado');
+    if (ui.custosBusca) lista = lista.filter((x) => C.norm(x.rotulo).includes(C.norm(ui.custosBusca)));
+    const opcoes = (sel) => C.ORDEM_GRUPOS.map((g) => `<option value="${g}" ${g === sel ? 'selected' : ''}>${esc(C.GRUPOS[g].rotulo)}</option>`).join('');
+    const mostrados = lista.slice(0, 300);
+    html.push(`<section class="card table-card"><div class="card-head"><h3>Classificação dos custos ${info('Cada linha é um grupo de lançamento do Fechamento. A classificação define o que é despesa fixa, variável, empréstimo, retirada ou investimento. Classificar não altera o histórico.')}</h3>
+      <span class="hint">${nSug} de ${mapa.size} ainda não confirmados</span></div>
+      <div class="chips" style="margin-bottom:10px">
+        <select class="ds-select" id="cl-so" style="width:auto"><option value="todos" ${ui.custosSo === 'todos' ? 'selected' : ''}>Todos</option><option value="pendentes" ${ui.custosSo === 'pendentes' ? 'selected' : ''}>Só não confirmados</option></select>
+        <input type="search" class="ds-input" id="cl-busca" placeholder="Buscar" value="${esc(ui.custosBusca)}" style="width:200px">
+        <button type="button" class="btn" id="cl-confirmar">Confirmar as sugestões da lista</button>
+      </div>
+      <div class="table-scroll"><table class="table tabela-num"><thead><tr><th>Lançamento</th><th class="num">Total (todos os meses)</th><th class="num">Meses</th><th>Grupo</th></tr></thead><tbody>
+      ${mostrados.map((x) => `<tr><td>${esc(x.rotulo)}<span class="sub">${x.origem === 'descricao' ? 'descrição livre (planilhas antigas)' : x.origem === 'referencia' ? 'referência › categoria' : 'grupo da planilha'} · último: ${rotuloMes(x.ultimo)}</span></td><td class="num">${fmtMoeda0(x.total)}</td><td class="num">${x.meses}</td>
+        <td><select class="ds-select" data-mapa="${esc(x.chave)}">${opcoes(x.grupo)}</select><span class="${x.fonte === 'confirmado' ? 'fonte-conf' : 'fonte-sug'}">${x.fonte === 'confirmado' ? 'confirmado' : x.fonte === 'sugestao' ? 'sugestão automática' : 'sem sugestão'}</span></td></tr>`).join('')}
+      </tbody></table></div>${lista.length > 300 ? `<p class="hint">Mostrando 300 de ${lista.length}. Use a busca.</p>` : ''}</section>`);
+    // Outras premissas
+    const ipca = premissas.ipca || {};
+    const anosIpca = []; for (let a = Math.min(...anosDisponiveis(), anoAtual - 3) + 1; a <= anoAtual; a += 1) anosIpca.push(a);
+    const g = premissas.galpao;
+    const t = textosConclusao();
+    html.push(`<section class="card"><div class="card-head"><h3>Inflação (IPCA anual) ${info('Usada só para mostrar o faturamento "em dinheiro de hoje". Fonte: IBGE.')}</h3><span class="hint">IPCA oficial do IBGE: 2024 = 4,83%. Informe os demais anos (o de 2023 não é usado: ele é a base).</span></div>
+      <div class="form-grade">${anosIpca.map((a) => `<label class="campo"><span>${a} (%)</span><input type="number" step="0.01" class="ds-input" data-ipca="${a}" value="${ipca[a] == null ? '' : ipca[a]}" placeholder="informe"></label>`).join('')}</div></section>`);
+    html.push(`<section class="card"><div class="card-head"><h3>Retirada dos sócios</h3></div><label class="campo" style="max-width:520px"><span>Como tratar os lançamentos classificados como "Retirada dos sócios"</span>
+      <select class="ds-select" data-premissa="retirada.tratar">
+        <option value="separado" ${premissas.retirada.tratar === 'separado' ? 'selected' : ''}>Mostrar separado, fora do resultado operacional (desconta da geração de caixa)</option>
+        <option value="custo" ${premissas.retirada.tratar === 'custo' ? 'selected' : ''}>Tratar como despesa fixa (ex.: pró-labore)</option>
+        <option value="fora" ${premissas.retirada.tratar === 'fora' ? 'selected' : ''}>Não mostrar nem descontar</option>
+      </select></label></section>`);
+    html.push(`<section class="card"><div class="card-head"><h3>Novo galpão</h3></div><div class="form-grade">
+      <label class="campo"><span>Mês da mudança</span><input type="month" class="ds-input" data-premissa="galpao.mes_mudanca" value="${g.mes_mudanca || ''}"></label>
+      ${campoNum('galpao.aluguel_anterior', 'Aluguel do galpão antigo (R$/mês)')}${campoNum('galpao.aluguel_atual', 'Aluguel do galpão novo (R$/mês)')}
+      ${campoNum('galpao.investimento_total', 'Investimento total na mudança (R$)')}
+      ${campoNum('galpao.capacidade_anterior', 'Capacidade antes')}${campoNum('galpao.capacidade_atual', 'Capacidade agora')}
+      <label class="campo"><span>Unidade da capacidade</span><input type="text" class="ds-input" data-premissa="galpao.unidade_capacidade" value="${esc(g.unidade_capacidade || '')}" placeholder="m², posições de palete..."></label>
+      ${campoNum('galpao.skus_anterior', 'SKUs no catálogo antes', '', 1)}${campoNum('galpao.skus_atual', 'SKUs no catálogo agora', '', 1)}
+      ${campoNum('projecao.crescimento_mensal_pct', 'Crescimento projetado ao mês (%)')}${campoNum('projecao.meses', 'Meses de projeção', '', 1)}
+    </div></section>`);
+    html.push(`<section class="card"><div class="card-head"><h3>Textos da conclusão e compromisso da meta</h3><span class="hint">Em branco = texto padrão.</span></div>
+      <div class="form-grade" style="grid-template-columns:1fr">
+      <label class="campo"><span>Título</span><input type="text" class="ds-input" data-conc="titulo" value="${esc(premissas.conclusao && premissas.conclusao.titulo || '')}" placeholder="${esc(CONCLUSAO_PADRAO.titulo)}"></label>
+      ${t.mensagens.map((m, i) => `<label class="campo"><span>Mensagem ${i + 1}</span><textarea class="ds-input" rows="2" data-conc="m${i}" placeholder="${esc(CONCLUSAO_PADRAO.mensagens[i])}">${esc(premissas.conclusao && premissas.conclusao.mensagens && premissas.conclusao.mensagens[i] || '')}</textarea></label>`).join('')}
+      <label class="campo"><span>Conclusão</span><textarea class="ds-input" rows="4" data-conc="conclusao" placeholder="${esc(CONCLUSAO_PADRAO.conclusao)}">${esc(premissas.conclusao && premissas.conclusao.conclusao || '')}</textarea></label>
+      <label class="campo"><span>Mensagem final</span><textarea class="ds-input" rows="2" data-conc="final" placeholder="${esc(CONCLUSAO_PADRAO.final)}">${esc(premissas.conclusao && premissas.conclusao.final || '')}</textarea></label>
+      <label class="campo"><span>Compromisso da meta (aparece junto da meta de faturamento)</span><textarea class="ds-input" rows="2" data-premissa="gatilho.texto" placeholder="Ex.: Quando o faturamento médio ficar acima da meta por 3 meses seguidos, voltaremos a conversar sobre reajuste.">${esc(premissas.gatilho.texto || '')}</textarea></label>
+      </div></section>`);
+    html.push(`<section class="card"><div class="card-head"><h3>Como cada número é calculado</h3></div><dl class="definicoes">
+      <dt>Faturamento</dt><dd>"Faturamento Bruto" do Fechamento Mensal (todos os canais, Ricapet + Thapets). Fonte única: nenhuma venda é somada duas vezes.</dd>
+      <dt>CMV e taxas</dt><dd>Linhas "CMV" e "Taxas Mkt Place" do quadro de metas da planilha. Meses sem o quadro mostram só CMV + taxas juntos.</dd>
+      <dt>Despesas variáveis</dt><dd>Taxas dos marketplaces + lançamentos classificados como publicidade, frete/logística, impostos sobre vendas e outras comissões.</dd>
+      <dt>Despesas fixas</dt><dd>Lançamentos classificados como folha, encargos/benefícios, aluguel/estrutura, administrativo e outras fixas${premissas.retirada.tratar === 'custo' ? ' + retiradas dos sócios' : ''}. CMV nunca entra aqui.</dd>
+      <dt>Margem de contribuição</dt><dd>Faturamento − CMV − despesas variáveis.</dd>
+      <dt>Resultado operacional</dt><dd>Margem de contribuição − despesas fixas.</dd>
+      <dt>Resultado líquido / margem líquida</dt><dd>Resultado operacional − parcelas de empréstimos e financiamentos.</dd>
+      <dt>Geração de caixa</dt><dd>Resultado líquido − investimentos (lista de investimentos da planilha + lançamentos classificados como investimento)${premissas.retirada.tratar === 'separado' ? ' − retiradas dos sócios' : ''}.</dd>
+      <dt>Ponto de equilíbrio</dt><dd>Despesas fixas ÷ margem de contribuição (%).</dd>
+      <dt>Períodos equivalentes</dt><dd>Com o ano atual incompleto, cada ano é comparado só nos mesmos meses (ex.: jan–nov).</dd>
+      <dt>Pedidos e ticket médio</dt><dd>Do BI (Mercado Livre + Shopee), sem cancelados e devolvidos.</dd>
+      <dt>Lucro contábil</dt><dd>Indisponível: a DRE da contabilidade não está no sistema.</dd>
+    </dl></section>`);
+    html.push(barraSalvar());
+    elConteudo.innerHTML = html.join('');
+    ligarCamposPremissa();
+    elConteudo.querySelectorAll('[data-mapa]').forEach((el) => el.addEventListener('change', () => { premissas.mapa_custos[el.dataset.mapa] = el.value; alterado = true; recalcular(); render(); }));
+    $('cl-confirmar').addEventListener('click', () => { mostrados.forEach((x) => { premissas.mapa_custos[x.chave] = x.grupo; }); alterado = true; recalcular(); render(); });
+    $('cl-so').addEventListener('change', (ev) => { ui.custosSo = ev.target.value; render(); });
+    let tb = null; $('cl-busca').addEventListener('input', (ev) => { clearTimeout(tb); tb = setTimeout(() => { ui.custosBusca = ev.target.value; render(); const el = $('cl-busca'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 300); });
+    elConteudo.querySelectorAll('[data-ipca]').forEach((el) => el.addEventListener('change', () => { if (el.value === '') delete premissas.ipca[el.dataset.ipca]; else premissas.ipca[el.dataset.ipca] = Number(el.value); alterado = true; render(); }));
+    elConteudo.querySelectorAll('[data-conc]').forEach((el) => el.addEventListener('change', () => {
+      const c = premissas.conclusao || (premissas.conclusao = { titulo: '', mensagens: ['', '', '', ''], conclusao: '', final: '' });
+      c.mensagens = c.mensagens || ['', '', '', ''];
+      const k = el.dataset.conc; if (k.startsWith('m') && k.length === 2) c.mensagens[Number(k[1])] = el.value; else c[k] = el.value;
+      alterado = true;
+    }));
+  }
+
+  // =================== MODO APRESENTAÇÃO ===================
+  const ABAS_APRES = ABAS.filter((a) => a !== 'premissas');
+  function entrarApresentacao() {
+    document.body.classList.add('apresentacao');
+    if (f.aba === 'premissas') f.aba = 'geral';
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    aplicarFiltrosNosControles(); render();
+  }
+  function sairApresentacao() {
+    document.body.classList.remove('apresentacao');
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    render();
+  }
+  function passo(d) {
+    const i = ABAS_APRES.indexOf(f.aba);
+    const n = Math.max(0, Math.min(ABAS_APRES.length - 1, (i < 0 ? 0 : i) + d));
+    if (ABAS_APRES[n] !== f.aba) irPara(ABAS_APRES[n]);
+  }
+  $('btn-apresentar').addEventListener('click', entrarApresentacao);
+  $('apres-sair').addEventListener('click', sairApresentacao);
+  $('apres-ant').addEventListener('click', () => passo(-1));
+  $('apres-prox').addEventListener('click', () => passo(1));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('apresentacao')) sairApresentacao(); });
+  document.addEventListener('keydown', (ev) => {
+    if (!document.body.classList.contains('apresentacao')) return;
+    if (ev.target.closest && ev.target.closest('input, textarea, select')) return;
+    if (ev.key === 'ArrowRight' || ev.key === 'PageDown') { ev.preventDefault(); passo(1); }
+    if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); passo(-1); }
+    if (ev.key === 'Escape') sairApresentacao();
+  });
+  window.addEventListener('beforeunload', (ev) => { if (alterado) { ev.preventDefault(); ev.returnValue = ''; } });
+
+  window.TF_estado = () => ({ dados, premissas, mesesCalc, f, sim }); // usado nos testes automáticos
+  aplicarFiltrosNosControles();
+  carregar();
+})();
+</script>
+<script>
+// Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma
+// chave de localStorage usada nas outras páginas (ricapet_ordem_menu_sidebar).
+(function () {
+  const CHAVE_ORDEM = 'ricapet_ordem_menu_sidebar';
+  const nav = document.querySelector('.sidebar');
+  const titulo = document.getElementById('tituloPaineis');
+  if (!nav || !titulo) return;
+
+  function coletarUnidades() {
+    const unidades = [];
+    let el = titulo.nextElementSibling;
+    while (el && !el.classList.contains('sidebar-separador') && !el.classList.contains('sidebar-footer')) {
+      if (el.dataset && el.dataset.menuKey) {
+        const unidade = [el];
+        if (el.nextElementSibling && el.nextElementSibling.classList.contains('sidebar-submenu')) {
+          unidade.push(el.nextElementSibling);
+        }
+        unidades.push(unidade);
+        el = unidade[unidade.length - 1].nextElementSibling;
+      } else {
+        el = el.nextElementSibling;
+      }
+    }
+    return unidades;
+  }
+
+  function salvarOrdemAtual() {
+    const chaves = coletarUnidades().map((u) => u[0].dataset.menuKey);
+    localStorage.setItem(CHAVE_ORDEM, JSON.stringify(chaves));
+  }
+
+  function aplicarOrdemSalva() {
+    let ordem;
+    try { ordem = JSON.parse(localStorage.getItem(CHAVE_ORDEM) || '[]'); } catch (e) { ordem = []; }
+    if (!ordem.length) return;
+    const unidades = coletarUnidades();
+    const mapa = new Map(unidades.map((u) => [u[0].dataset.menuKey, u]));
+    const usadas = new Set();
+    let ancora = titulo;
+    ordem.forEach((chave) => {
+      const u = mapa.get(chave);
+      if (!u) return;
+      usadas.add(chave);
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+    unidades.forEach((u) => {
+      if (usadas.has(u[0].dataset.menuKey)) return;
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+  }
+
+  let arrastando = null;
+
+  function configurarArrasto(u) {
+    const link = u[0];
+    link.addEventListener('dragstart', (e) => {
+      arrastando = u;
+      link.classList.add('arrastando');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    link.addEventListener('dragend', () => {
+      link.classList.remove('arrastando');
+      document.querySelectorAll('.alvo-antes, .alvo-depois').forEach((el) => el.classList.remove('alvo-antes', 'alvo-depois'));
+      arrastando = null;
+    });
+    link.addEventListener('dragover', (e) => {
+      if (!arrastando || arrastando[0] === link) return;
+      e.preventDefault();
+      const rect = link.getBoundingClientRect();
+      const depois = (e.clientY - rect.top) > rect.height / 2;
+      link.classList.toggle('alvo-antes', !depois);
+      link.classList.toggle('alvo-depois', depois);
+    });
+    link.addEventListener('dragleave', () => link.classList.remove('alvo-antes', 'alvo-depois'));
+    link.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const eraDepois = link.classList.contains('alvo-depois');
+      link.classList.remove('alvo-antes', 'alvo-depois');
+      if (!arrastando || arrastando[0] === link) return;
+      const ref = eraDepois ? u[u.length - 1].nextElementSibling : link;
+      arrastando.forEach((elemento) => link.parentNode.insertBefore(elemento, ref));
+      salvarOrdemAtual();
+    });
+  }
+
+  nav.addEventListener('click', (e) => {
+    if (!nav.classList.contains('modo-edicao')) return;
+    if (e.target.closest('.sidebar-link[data-menu-key]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  window.alternarEdicaoMenu = function () {
+    const btn = document.getElementById('btnEditarMenu');
+    const emEdicao = nav.classList.toggle('modo-edicao');
+    btn.textContent = emEdicao ? '✓' : '✎';
+    btn.classList.toggle('ativo', emEdicao);
+    btn.title = emEdicao ? 'Concluir edição do menu' : 'Reordenar menu';
+    coletarUnidades().forEach((u) => { u[0].draggable = emEdicao; });
+  };
+
+  aplicarOrdemSalva();
+  coletarUnidades().forEach(configurarArrasto);
+})();
+</script>
+</body>
+</html>

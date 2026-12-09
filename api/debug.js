@@ -20,6 +20,7 @@ const { resumirClaimsPeriodo } = require('../lib/mlClaims');
 const { importarContagemFisica, importarSaldoDaPlanilha, completarCatalogoFaltante, corrigirCorArranhadorAdesivoBege, enviarBalancoAgora } = require('../lib/estoqueSaldo');
 const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/registrosPonto');
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
+const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
 
 const TABELAS_SQL = [
   `CREATE TABLE IF NOT EXISTS kv_simples (
@@ -3228,6 +3229,31 @@ async function debugFechamentoDados(req, res) {
   res.status(200).json({ ok: true, tipo: 'fechamento-dados', ...dados });
 }
 
+// Transparência Financeira (public/transparencia.html): resumo compacto
+// do Fechamento Mensal de todos os meses (com cache, ver lib/transparencia.js)
+// + pedidos mensais do BI + premissas dos simuladores. Só leitura.
+async function debugTransparenciaDados(req, res) {
+  const db = getDb();
+  const admin = await exigirAdmin(req, res, db, 'transparencia');
+  if (!admin) return;
+  const base = await lerBaseFechamento(db);
+  const desde = base.meses.length ? base.meses[0].mes : '2022-01';
+  const [pedidos, premissas] = await Promise.all([lerPedidosMensais(db, desde), lerPremissasTransparencia()]);
+  res.status(200).json({ ok: true, tipo: 'transparencia-dados', meses: base.meses, base_gerada_em: base.gerado_em || null, de_cache: base.de_cache, pedidos, premissas });
+}
+
+// Premissas dos simuladores/galpão/classificação de custos. Grava só o
+// objeto de premissas (lista de permissão em normalizarPremissas) — nunca
+// toca no histórico do fechamento.
+async function debugTransparenciaPremissasSet(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, premissas }' }); return; }
+  const db = getDb();
+  const admin = await exigirAdmin(req, res, db, 'transparencia');
+  if (!admin) return;
+  const premissas = await gravarPremissasTransparencia((req.body && req.body.premissas) || {}, admin.nome);
+  res.status(200).json({ ok: true, tipo: 'transparencia-premissas-set', premissas });
+}
+
 // Fluxo de Caixa: pedaços de dado mantidos manualmente (não vêm de nenhuma
 // API) — o saldo bancário atual de cada empresa (ponto de partida do saldo
 // acumulado projetado), a previsão diária de vendas do site próprio
@@ -3481,6 +3507,7 @@ const TIPOS_PUBLICOS_APPMAX = new Set(['appmax-webhook']);
 const TIPOS_SESSAO_ADMIN = new Set([
   'fluxo-caixa-config-get', 'fluxo-caixa-config-set', 'acessos-listar', 'acessos-definir',
   'bipagem-resolver-pendentes', 'ponto-renovar-sessao', 'acessos-historico', 'fechamento-dados',
+  'transparencia-dados', 'transparencia-premissas-set',
 ]);
 
 module.exports = async (req, res) => {
@@ -3494,6 +3521,8 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'bipagem-resolver-pendentes') return await debugBipagemResolverPendentes(req, res);
       if (req.query.tipo === 'ponto-renovar-sessao') return await debugPontoRenovarSessao(req, res);
       if (req.query.tipo === 'fechamento-dados') return await debugFechamentoDados(req, res);
+      if (req.query.tipo === 'transparencia-dados') return await debugTransparenciaDados(req, res);
+      if (req.query.tipo === 'transparencia-premissas-set') return await debugTransparenciaPremissasSet(req, res);
     } catch (err) {
       res.status(500).json({ error: err.message });
       return;
