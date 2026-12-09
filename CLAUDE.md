@@ -1076,6 +1076,41 @@ margem de contribuição, depois estoque/cobertura — "Calculadora SAI").
   Ricardo decidir excluir só reembolso total, a regra muda em
   `agregarLinhas`.
 
+## Transparência Financeira (`public/transparencia.html`, dez/2026)
+
+Dashboard para o Ricardo apresentar à equipe a situação financeira dos
+últimos 3 anos (faturamento, custos, rentabilidade, simuladores de nova
+jornada e de aumento salarial, novo galpão e tela de conclusão), com modo
+apresentação em tela cheia (setas ← → navegam; sem menu, filtros nem área
+administrativa).
+
+- **Fonte única: o Fechamento Mensal** (kv `entrega_turbo:fechamento:AAAA-MM`).
+  Cobre todos os canais e já é consolidado (Ricapet + Thapets); por isso a
+  tela NÃO soma API de marketplace/Omie (seria contar a mesma venda duas
+  vezes). Complemento: pedidos/ticket médio de `bi_pedidos_dia` (só ML+Shopee).
+- `lib/transparencia.js` monta um resumo compacto de todos os meses e guarda
+  em kv `entrega_turbo:transparencia_base`, com assinatura do índice do
+  fechamento: enquanto ninguém reenviar um mês, abrir a tela lê 2 linhas do
+  kv; reenviou, reconstrói uma vez. Rotas em `api/debug.js` (sessão de admin
+  + página `transparencia`, default-deny): `transparencia-dados` e
+  `transparencia-premissas-set` (POST).
+- **Todos os cálculos** ficam em `public/assets/transparencia-calc.js` (mesmo
+  arquivo usado nos testes). CMV e taxas vêm do quadro de metas da planilha;
+  os lançamentos de custo são classificados em grupos (fixa, variável,
+  empréstimo, retirada, investimento). Sem classificação confirmada, vale uma
+  sugestão automática por palavra-chave, sempre sinalizada na tela.
+- **Premissas** (kv `entrega_turbo:transparencia_premissas`): classificação
+  dos custos, IPCA, tratamento da retirada dos sócios, dados da equipe
+  (folha total, nunca por pessoa), jornada, galpão, projeção e textos da
+  conclusão. Nunca alteram o histórico. Simulações aparecem marcadas como
+  PROJEÇÃO; sem folha/INSS patronal informados, os simuladores ficam
+  indisponíveis em vez de estimar.
+- A tela de conclusão mostra, ao lado de cada frase, o número que a sustenta,
+  e avisa o Ricardo (fora do modo apresentação) quando o dado não confirma a
+  frase (decisão do Ricardo: os números decidem a mensagem).
+- As regras da nova jornada (42h a partir de 16/12/2026, 40h em dez/2027)
+  são premissas informadas pela empresa, não validadas aqui.
+
 ## Banco de dados
 
 Turso (libSQL/SQLite cloud) é o banco principal — `lib/db.js` + `lib/kv.js`
@@ -1144,7 +1179,7 @@ usa o `paginas`/`super_admin` que `debugPontoLogin` já devolve no login pra
 escolher o destino: super_admin ou quem tem `dashboard` continua caindo em
 `/` como antes; quem não tem, cai na primeira página que tiver, na ordem
 `bipagem` → `estoque` → `ponto` → `projecao-financeira` → `fechamento` → `bi` →
-`tv` → `concorrencia`. Sem
+`transparencia` → `tv` → `concorrencia`. Sem
 nenhuma página liberada, continua caindo no Dashboard (mesmo resultado de
 antes — a tela de "Acesso restrito" com a instrução de pedir liberação ao
 Ricardo). `?redirect=` explícito só tem prioridade quando aponta pra uma
@@ -1199,7 +1234,7 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `fechamento`, `bi`, `concorrencia`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `fechamento`, `bi`, `transparencia`, `concorrencia`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`
@@ -1352,6 +1387,7 @@ lib/
                    Fixie — variável FIXIE_URL — para IP fixo)
   shopeeOrders.js / shopeeReturns.js   pedidos e devoluções Shopee
   biVendas.js     tabelas pré-agregadas do BI Estratégico (public/bi.html)
+  transparencia.js resumo do Fechamento + premissas da Transparência Financeira
   historicoFlex.js / historicoTodos.js / historicoTurboLive.js
                    grava/lê histórico no Turso para as diferentes abas
   estoqueSaldo.js  balanço mensal de estoque (integra JSONBin + Google Sheets)
