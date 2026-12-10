@@ -9,7 +9,7 @@ Valores conferidos no código em out/2026. Antes de confiar num número, rode
 |---|---|---|---|
 | **FLEX** (ML) | `shipment.logistic_type === 'self_service'` sem tag `turbo` (`lib/mlFlexOrders.js`) | `historico_flex` | SLA do ML (`/shipments/{id}/sla`); sem SLA: 21h de Brasília do dia (ou do dia seguinte se criado depois das 21h) — `HORA_LIMITE_ENTREGA = 21` |
 | **TURBO** (ML) | `self_service` + tag `turbo` | `historico_flex` (`tipo: 'turbo'`) | criação + `HORAS_TURBO = 3` h |
-| **AGORA** (ML) | `logistic_type === 'cross_docking'` + tag `proximity` | `historico_flex` (`tipo: 'agora'`) | criação + `MINUTOS_ENVIOS_AGORA = 25` min |
+| **AGORA** (ML) | `logistic_type === 'cross_docking'` + tag `proximity` (confirmado com pedido real em 07/12/2026: shipment 48753946911, `tags: ["proximity"]`, gravado em `historico_flex`) | `historico_flex` (`tipo: 'agora'`) | criação + `MINUTOS_ENVIOS_AGORA = 25` min |
 | **TURBO** (Shopee "Entrega Turbo") | `shipping_carrier` em minúsculas `=== 'turbo'` (`NOME_TURBO_ENVIO`, `lib/shopeeOrders.js`) | `historico_turbo_live` (ao vivo) + `historico_turbo` (log permanente) | `create_time` + 4h |
 | **🛍️ SHOPEE** (geral) | qualquer pedido Shopee que não seja Full nem Turbo | `historico_todos` | `ship_by_date` (ou `create_time + days_to_ship`); sem prazo: sintético na TV |
 | **📦 ML** (geral) | qualquer pedido ML que não seja Full nem Flex | `historico_todos` | `estimated_delivery_limit`/`_final`; sem prazo: sintético na TV |
