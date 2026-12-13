@@ -676,7 +676,28 @@
     </div>`);
     const pedMes = (dados.pedidos || []).filter((p) => r.sel.some((m) => m.mes === p.mes));
     const porMes = {}; pedMes.forEach((p) => { porMes[p.mes] = (porMes[p.mes] || 0) + p.pedidos - p.ped_cancel - p.ped_devol; });
-    html.push(cardGrafico('Mês a mês', 'Pedidos do Mercado Livre e da Shopee (quando houver) e peças vendidas registradas no Fechamento, mês a mês.', canvas('g-vol-mensal', 'Linhas mensais de pedidos e peças')));
+    html.push(`<div class="grid-2">
+      ${cardGrafico('Pedidos e peças por mês', 'Pedidos do Mercado Livre e da Shopee (quando houver) e peças vendidas registradas no Fechamento, mês a mês.', canvas('g-vol-mensal', 'Pedidos e peças por mês'))}
+      ${cardGrafico('Faturamento e lucro por mês', 'Faturamento (todos os canais) e lucro (resultado líquido) de cada mês.', canvas('g-vol-mensal-fin', 'Faturamento e lucro por mês'))}
+    </div>`);
+    // Tabela mês a mês (mais recente primeiro), com comparação ao mesmo mês do ano anterior.
+    const volMes = (k) => (porMes[k] != null ? porMes[k] : null);
+    const porChave = {}; mesesCalc.forEach((m) => { porChave[m.mes] = m; });
+    const usaPed = pedMes.length > 0;
+    const linhasM = [...r.sel].reverse().map((m) => {
+      const k0 = `${m.ano - 1}-${String(m.mesNum).padStart(2, '0')}`; const m0 = porChave[k0];
+      const vol = usaPed ? volMes(m.mes) : m.unidades; const vol0 = usaPed ? volMes(k0) : (m0 ? m0.unidades : null);
+      const lpp = ok(vol) && vol > 0 && ok(m.resultadoLiquido) ? m.resultadoLiquido / vol : null;
+      return `<tr><td>${rotuloMes(m.mes)}</td><td class="num">${fmtNum(vol)}</td><td class="num">${varHtml(vol, vol0, false)}</td>
+        <td class="num">${fmtMoeda0(m.faturamento)}</td><td class="num">${varHtml(m.faturamento, m0 && m0.faturamento, false)}</td>
+        <td class="num">${fmtMoeda0(m.resultadoLiquido)}</td><td class="num">${varHtml(m.resultadoLiquido, m0 && m0.resultadoLiquido, false)}</td>
+        <td class="num">${lpp != null ? fmtMoeda0(lpp) : '—'}</td></tr>`;
+    });
+    const nomeVol = usaPed ? 'Pedidos' : 'Peças';
+    html.push(`<section class="card table-card"><div class="card-head"><h3>Mês a mês ${info('Cada mês comparado com o mesmo mês do ano anterior (ex.: mar/26 × mar/25), para não confundir com a sazonalidade.')}</h3></div>
+      <div class="table-scroll"><table class="ds-table tabela-num"><thead><tr><th>Mês</th><th class="num">${nomeVol}</th><th class="num">vs ano anterior</th><th class="num">Faturamento</th><th class="num">vs ano anterior</th><th class="num">Lucro</th><th class="num">vs ano anterior</th><th class="num">Lucro por ${usaPed ? 'pedido' : 'peça'}</th></tr></thead>
+      <tbody>${linhasM.join('')}</tbody></table></div>
+      ${usaPed ? '<p class="hint">Pedidos só do Mercado Livre e da Shopee. Meses sem pedidos no BI aparecem com —.</p>' : ''}</section>`);
     // Produtividade por pessoa (só com a equipe de cada ano informada).
     const linhasP = V.filter((v) => pp[v.ano]);
     const tabela = linhasP.length ? `<div class="table-scroll"><table class="ds-table tabela-num"><thead><tr><th>Ano</th><th class="num">Pessoas</th><th class="num">Pedidos por pessoa/mês</th><th class="num">Peças por pessoa/mês</th><th class="num">Faturamento por pessoa/mês</th><th class="num">Lucro por pessoa/mês</th></tr></thead><tbody>
@@ -717,6 +738,10 @@
     if (pedMes.length) dsM.push({ label: 'Pedidos ML + Shopee', data: M.map((m) => (porMes[m.mes] != null ? porMes[m.mes] : null)), borderColor: c.azul, backgroundColor: c.azul, pointRadius: 0, tension: 0.2, spanGaps: false });
     if (M.some((m) => m.unidades != null)) dsM.push({ label: 'Peças vendidas (Fechamento)', data: M.map((m) => m.unidades), borderColor: c.roxo, backgroundColor: c.roxo, pointRadius: 0, tension: 0.2 });
     grafico('g-vol-mensal', { type: 'line', data: { labels: M.map((m) => rotuloMes(m.mes)), datasets: dsM }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c, 'num'), plugins: { tooltip: tooltipMoeda('num') } } });
+    grafico('g-vol-mensal-fin', { type: 'line', data: { labels: M.map((m) => rotuloMes(m.mes)), datasets: [
+      { label: 'Faturamento', data: M.map((m) => m.faturamento), borderColor: c.teal, backgroundColor: c.teal, pointRadius: 0, tension: 0.2 },
+      { label: 'Lucro', data: M.map((m) => m.resultadoLiquido), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 3, pointRadius: 0, tension: 0.2 },
+    ] }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
   }
 
   // =================== ABA 2 — FATURAMENTO ===================
