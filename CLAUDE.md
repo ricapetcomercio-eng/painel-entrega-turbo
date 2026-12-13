@@ -1108,6 +1108,13 @@ administrativa).
 - A tela de conclusão mostra, ao lado de cada frase, o número que a sustenta,
   e avisa o Ricardo (fora do modo apresentação) quando o dado não confirma a
   frase (decisão do Ricardo: os números decidem a mensagem).
+- Aba **Pedidos × lucro**: compara volume (pedidos ML+Shopee do BI quando
+  há 2+ anos completos; senão peças vendidas do Fechamento), faturamento e
+  lucro (resultado líquido) por média mensal. "Se manteve" = variação dentro
+  de ±`produtividade.tolerancia_pct` (padrão 5%, editável). A frase só diz
+  "o lucro não aumentou" quando o dado confirma; se não confirma, o admin vê
+  aviso. Produtividade por pessoa usa `produtividade.pessoas_por_ano`
+  (informado na própria aba).
 - As regras da nova jornada (42h a partir de 16/12/2026, 40h em dez/2027)
   são premissas informadas pela empresa, não validadas aqui.
 

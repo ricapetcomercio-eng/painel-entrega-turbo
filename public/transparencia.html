@@ -129,6 +129,21 @@
   .msg .conf { margin-top: 6px; font-size: 11.5px; font-weight: 700; }
   .bloco-final { padding: 20px 22px; font-size: 1.02rem; line-height: 1.55; }
   .bloco-final p { margin: 0 0 10px; }
+  .veredito { padding: 20px 22px; border-left: 6px solid var(--info); }
+  .v-cab { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); margin-bottom: 12px; }
+  .v-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 760px) { .v-trio { grid-template-columns: minmax(0, 1fr); } }
+  .v-item { border-radius: var(--radius); padding: 14px 16px; background: var(--bg-card-2); border-top: 4px solid var(--border); }
+  .v-item.v-info { border-top-color: var(--info); } .v-item.v-bom { border-top-color: var(--success); } .v-item.v-ruim { border-top-color: var(--danger); }
+  .v-tit { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+  .v-res { font-size: clamp(1.3rem, 2.4vw, 1.9rem); font-weight: 800; margin: 4px 0 2px; }
+  .v-item.v-ruim .v-res { color: var(--danger-text); } .v-item.v-bom .v-res { color: var(--success-text); }
+  .v-seta { font-size: .8em; }
+  .v-pct { font-weight: 700; font-size: 13px; }
+  .v-de { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .v-msg { font-size: clamp(1rem, 1.6vw, 1.2rem); line-height: 1.5; margin: 16px 0 6px; }
+  .conf { margin-top: 6px; font-size: 11.5px; font-weight: 700; }
+  .sub-conc { margin: 6px 0 -8px; font-size: 14px; color: var(--text-secondary); }
   .destaque-final { text-align: center; font-size: 1.2rem; font-weight: 700; color: var(--brand-primary-dark); padding: 18px; border-radius: var(--radius); background: var(--brand-primary-light); }
   .meta-gatilho { padding: 18px 20px; border-left: 5px solid var(--success); }
 
@@ -269,12 +284,13 @@
 
   <nav class="abas" role="tablist" aria-label="Seções do painel">
     <button type="button" role="tab" class="aba" data-aba="geral">1. Visão geral</button>
-    <button type="button" role="tab" class="aba" data-aba="faturamento">2. Faturamento</button>
-    <button type="button" role="tab" class="aba" data-aba="custos">3. Custos</button>
-    <button type="button" role="tab" class="aba" data-aba="rentabilidade">4. Rentabilidade e caixa</button>
-    <button type="button" role="tab" class="aba" data-aba="jornada">5. Nova jornada</button>
-    <button type="button" role="tab" class="aba" data-aba="aumento">6. Simulador de aumento</button>
-    <button type="button" role="tab" class="aba" data-aba="galpao">7. Novo galpão</button>
+    <button type="button" role="tab" class="aba" data-aba="volume">2. Pedidos × lucro</button>
+    <button type="button" role="tab" class="aba" data-aba="faturamento">3. Faturamento</button>
+    <button type="button" role="tab" class="aba" data-aba="custos">4. Custos</button>
+    <button type="button" role="tab" class="aba" data-aba="rentabilidade">5. Rentabilidade e caixa</button>
+    <button type="button" role="tab" class="aba" data-aba="jornada">6. Nova jornada</button>
+    <button type="button" role="tab" class="aba" data-aba="aumento">7. Simulador de aumento</button>
+    <button type="button" role="tab" class="aba" data-aba="galpao">8. Novo galpão</button>
     <button type="button" role="tab" class="aba" data-aba="conclusao">Conclusão</button>
     <button type="button" role="tab" class="aba so-admin" data-aba="premissas">⚙ Dados e premissas</button>
   </nav>
@@ -354,8 +370,8 @@
   const graficos = {};
   const $ = (id) => document.getElementById(id);
   const elConteudo = $('conteudo'); const elAvisos = $('avisos');
-  const ABAS = ['geral', 'faturamento', 'custos', 'rentabilidade', 'jornada', 'aumento', 'galpao', 'conclusao', 'premissas'];
-  const TITULO_ABA = { geral: 'Visão geral', faturamento: 'Evolução do faturamento', custos: 'Evolução dos custos', rentabilidade: 'Rentabilidade e caixa', jornada: 'Nova jornada de trabalho', aumento: 'Simulador de aumento', galpao: 'Novo galpão e crescimento', conclusao: 'Conclusão', premissas: 'Dados e premissas' };
+  const ABAS = ['geral', 'volume', 'faturamento', 'custos', 'rentabilidade', 'jornada', 'aumento', 'galpao', 'conclusao', 'premissas'];
+  const TITULO_ABA = { geral: 'Visão geral', volume: 'Pedidos, faturamento e lucro', faturamento: 'Evolução do faturamento', custos: 'Evolução dos custos', rentabilidade: 'Rentabilidade e caixa', jornada: 'Nova jornada de trabalho', aumento: 'Simulador de aumento', galpao: 'Novo galpão e crescimento', conclusao: 'Conclusão', premissas: 'Dados e premissas' };
 
   // ---------- carga
   async function carregar() {
@@ -506,7 +522,7 @@
       elConteudo.innerHTML = '<div class="empty-state"><b>Sem dados no período</b><p>Escolha outro período ou envie os meses do Fechamento.</p></div>';
       return;
     }
-    const fn = { geral: renderGeral, faturamento: renderFaturamento, custos: renderCustos, rentabilidade: renderRentabilidade, jornada: renderJornada, aumento: renderAumento, galpao: renderGalpao, conclusao: renderConclusao, premissas: renderPremissas }[f.aba] || renderGeral;
+    const fn = { geral: renderGeral, volume: renderVolume, faturamento: renderFaturamento, custos: renderCustos, rentabilidade: renderRentabilidade, jornada: renderJornada, aumento: renderAumento, galpao: renderGalpao, conclusao: renderConclusao, premissas: renderPremissas }[f.aba] || renderGeral;
     fn(r);
   }
 
@@ -561,6 +577,146 @@
       { label: 'Despesas fixas', data: M.map((m) => m.fixas), borderColor: c.laranja, backgroundColor: c.laranja, pointRadius: 0, tension: 0.2 },
       { label: 'Resultado operacional', data: M.map((m) => m.resultadoOperacional), borderColor: c.verde, backgroundColor: c.verde, pointRadius: 0, tension: 0.2 },
     ] }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+  }
+
+  // =================== ABA 2 — PEDIDOS × LUCRO ===================
+  // Volume de trabalho (pedidos/peças) comparado com faturamento e lucro.
+  // A frase da tela é montada a partir dos números (decisão do Ricardo: os
+  // números decidem a mensagem); se o dado não confirma, o admin é avisado.
+  function volumePorAno(r) {
+    const ped = pedidosPorAno(r);
+    return r.porAno.map((a) => {
+      const p = ped[a.ano];
+      const completo = !!(p && p.meses.size === a.meses);
+      return { ano: a.ano, rot: rotAno(a, r), meses: a.meses, pedidos: completo ? p.pedidos : null, pedidosMesesBI: p ? p.meses.size : 0,
+        unidades: a.unidades, faturamento: a.faturamento, lucro: a.resultadoLiquido };
+    });
+  }
+  const CLS_TXT = { aumentou: 'aumentou', caiu: 'caiu', manteve: 'se manteve', nd: 'sem dado' };
+  function classe(v, tol) { return !ok(v) ? 'nd' : v > tol ? 'aumentou' : v < -tol ? 'caiu' : 'manteve'; }
+  function analiseVolume(r) {
+    const V = volumePorAno(r);
+    if (V.length < 2) return null;
+    const tol = premissas.produtividade.tolerancia_pct;
+    const comP = V.filter((v) => v.pedidos != null && v.pedidos > 0);
+    const comU = V.filter((v) => v.unidades != null && v.unidades > 0);
+    const medida = comP.length >= 2 ? 'pedidos' : comU.length >= 2 ? 'unidades' : null;
+    const lista = medida === 'pedidos' ? comP : medida === 'unidades' ? comU : V;
+    const v0 = lista[0]; const v1 = lista[lista.length - 1];
+    if (v0 === v1) return null;
+    const ipca = premissas.ipca || {};
+    const fat = C.variacaoPct(v1.faturamento, v0.faturamento);
+    const fa = C.fatorInflacao(v0.ano, v1.ano, ipca);
+    const fatReal = fa ? C.variacaoPct(v1.faturamento, v0.faturamento * fa) : null;
+    // Volume por mês (o último ano pode estar incompleto quando não há comparação equivalente).
+    const vol0 = medida ? v0[medida] / v0.meses : null; const vol1 = medida ? v1[medida] / v1.meses : null;
+    const vol = medida ? C.variacaoPct(vol1, vol0) : null;
+    const fatM = C.variacaoPct(v1.faturamento / v1.meses, v0.faturamento / v0.meses);
+    const lucM = ok(v1.lucro) && ok(v0.lucro) ? C.variacaoPct(v1.lucro / v1.meses, v0.lucro / v0.meses) : null;
+    const a = {
+      V, medida, v0, v1, tol, vol, fat: fatM, fatReal, fatTotal: fat, luc: lucM,
+      cVol: classe(vol, tol), cFat: classe(fatM, tol), cLuc: classe(lucM, tol),
+      lucroPorPedido0: medida && ok(v0.lucro) ? v0.lucro / v0[medida] : null,
+      lucroPorPedido1: medida && ok(v1.lucro) ? v1.lucro / v1[medida] : null,
+    };
+    a.confirma = a.cLuc === 'nd' ? null : a.cLuc !== 'aumentou';
+    return a;
+  }
+  const nomeMedida = (m, plural) => (m === 'pedidos' ? (plural ? 'Pedidos' : 'pedidos') : (plural ? 'Peças vendidas' : 'peças vendidas'));
+  function vereditoHtml(a, compacto) {
+    if (!a) return `<section class="card veredito"><p class="hint">Precisa de pelo menos 2 anos no período para comparar volume e lucro.</p></section>`;
+    const seta = (c) => (c === 'aumentou' ? '▲' : c === 'caiu' ? '▼' : c === 'manteve' ? '▬' : '?');
+    const tom = (c, lucro) => (c === 'nd' ? 'v-nd' : lucro ? (c === 'aumentou' ? 'v-bom' : 'v-ruim') : 'v-info');
+    const fmtV = (v) => (a.medida ? fmtNum(v) : '—');
+    const item = (titulo, c, pct, de, para, lucro, extra) => `<div class="v-item ${tom(c, lucro)}"><div class="v-tit">${titulo}</div>
+      <div class="v-res"><span class="v-seta" aria-hidden="true">${seta(c)}</span> ${CLS_TXT[c]}</div>
+      <div class="v-pct">${fmtSinalPct(pct)} por mês</div><div class="v-de">${de} → ${para}</div>${extra ? `<div class="v-de">${extra}</div>` : ''}</div>`;
+    const m0 = a.v0.meses; const m1 = a.v1.meses;
+    const volItem = a.medida
+      ? item(`${nomeMedida(a.medida, true)} por mês`, a.cVol, a.vol, fmtV(a.v0[a.medida] / m0), fmtV(a.v1[a.medida] / m1), false)
+      : `<div class="v-item v-nd"><div class="v-tit">Pedidos</div><div class="v-res">${INDISP('sem pedidos nem peças no período')}</div></div>`;
+    const fatItem = item('Faturamento por mês', a.cFat, a.fat, fmtCompacto(a.v0.faturamento / m0), fmtCompacto(a.v1.faturamento / m1), false,
+      a.fatReal != null ? `descontada a inflação: ${fmtSinalPct(a.fatReal)} no ano` : '');
+    const lucItem = ok(a.luc) ? item('Lucro por mês', a.cLuc, a.luc, fmtCompacto(a.v0.lucro / m0), fmtCompacto(a.v1.lucro / m1), true)
+      : `<div class="v-item v-nd"><div class="v-tit">Lucro por mês</div><div class="v-res">${INDISP('sem CMV/taxas no período')}</div></div>`;
+    const volFrase = !a.medida ? '' : a.cVol === 'aumentou' ? `A equipe está ${a.medida === 'pedidos' ? 'fazendo <b>mais pedidos</b>' : 'despachando <b>mais peças</b>'} — esse esforço é real e é reconhecido.`
+      : a.cVol === 'manteve' ? `Mantivemos o volume de ${nomeMedida(a.medida)}.` : `O volume de ${nomeMedida(a.medida)} caiu.`;
+    const fatFrase = a.cFat === 'aumentou' ? 'O faturamento cresceu' : a.cFat === 'manteve' ? 'O faturamento ficou praticamente igual' : 'O faturamento caiu';
+    let msg;
+    if (a.confirma) {
+      msg = `${volFrase} ${fatFrase}, <b>mas o lucro ${a.cLuc === 'caiu' ? 'caiu' : 'não aumentou'}</b>. Sem lucro maior, a empresa não tem de onde tirar um aumento salarial permanente sem colocar o negócio em risco.`;
+    } else {
+      msg = `${volFrase} ${fatFrase}${a.cLuc !== 'nd' ? ` e o lucro ${CLS_TXT[a.cLuc]}` : ''}.`;
+    }
+    const aviso = a.confirma === false ? '<div class="conf so-admin" style="color:var(--danger-text)">⚠ Os dados do período mostram lucro maior — eles NÃO sustentam a frase "o lucro não aumentou". Revise o período ou os custos antes da reunião.</div>'
+      : a.confirma == null ? '<div class="conf so-admin" style="color:var(--warning-text)">? Sem dado de lucro suficiente para conferir a mensagem.</div>' : '';
+    return `<section class="card veredito">
+      <div class="v-cab">${esc(a.v0.rot)} → ${esc(a.v1.rot)}</div>
+      <div class="v-trio">${volItem}${fatItem}${lucItem}</div>
+      <p class="v-msg">${msg}</p>${aviso}
+      ${compacto ? '' : `<div class="hint">Comparação por média mensal, para não distorcer quando um ano tem menos meses. Variação de até ${fmtNum(a.tol, 1)}% para mais ou para menos conta como "se manteve"${info('A faixa pode ser ajustada abaixo, em Dados desta aba.')}.</div>`}
+    </section>`;
+  }
+  function renderVolume(r) {
+    const a = analiseVolume(r); const c = cores();
+    const V = a ? a.V : volumePorAno(r);
+    const pp = premissas.produtividade.pessoas_por_ano || {};
+    const html = [vereditoHtml(a, false)];
+    if (a && a.medida) {
+      html.push(`<div class="kpi-row quatro">
+        ${kpi(`${nomeMedida(a.medida, true)} em ${esc(a.v1.rot)}`, fmtNum(a.v1[a.medida]), `${fmtNum(a.v1[a.medida] / a.v1.meses)} por mês`, a.medida === 'pedidos' ? 'Pedidos do Mercado Livre e da Shopee (sem cancelados e devolvidos).' : 'Peças vendidas registradas no Fechamento Mensal.', 'tone-info')}
+        ${kpi(`${nomeMedida(a.medida, true)} em ${esc(a.v0.rot)}`, fmtNum(a.v0[a.medida]), `${fmtNum(a.v0[a.medida] / a.v0.meses)} por mês`, '', 'tone-info')}
+        ${kpi(`Lucro por ${a.medida === 'pedidos' ? 'pedido' : 'peça'} em ${esc(a.v1.rot)}`, ok(a.lucroPorPedido1) ? fmtMoeda0(a.lucroPorPedido1) : INDISP(), `antes: ${ok(a.lucroPorPedido0) ? fmtMoeda0(a.lucroPorPedido0) : '—'} ${varHtml(a.lucroPorPedido1, a.lucroPorPedido0, false)}`, `Quanto sobra, em média, de cada ${a.medida === 'pedidos' ? 'pedido' : 'peça'} depois de pagar mercadoria, taxas, despesas e empréstimos.`, ok(a.lucroPorPedido1) && a.lucroPorPedido1 < 0 ? 'tone-bad' : 'tone-good')}
+        ${ok(a.v1.unidades) && ok(a.v0.unidades) ? kpi('Peças vendidas por mês', fmtNum(a.v1.unidades / a.v1.meses), `antes: ${fmtNum(a.v0.unidades / a.v0.meses)} ${varHtml(a.v1.unidades / a.v1.meses, a.v0.unidades / a.v0.meses, false)}`, 'Peças vendidas registradas no Fechamento Mensal (todos os canais da planilha).', 'tone-info') : kpi('Lucro por mês', ok(a.v1.lucro) ? fmtMoeda0(a.v1.lucro / a.v1.meses) : INDISP(), ok(a.v0.lucro) ? `antes: ${fmtMoeda0(a.v0.lucro / a.v0.meses)}` : '', 'Resultado líquido médio por mês.', 'tone-good')}
+      </div>`);
+    }
+    html.push(`<div class="grid-2">
+      ${cardGrafico('Trabalho × faturamento × lucro (base 100)', 'Todos começam em 100 no primeiro ano. Se a linha dos pedidos sobe e a do lucro não acompanha, trabalhamos mais sem ganhar mais.', canvas('g-vol-indice', 'Índice base 100 de volume, faturamento e lucro'))}
+      ${cardGrafico('Volume e lucro por ano', 'Barras: quantidade por mês em média. Linha: lucro médio por mês.', canvas('g-vol-anual', 'Barras de volume por ano e linha de lucro'))}
+    </div>`);
+    const pedMes = (dados.pedidos || []).filter((p) => r.sel.some((m) => m.mes === p.mes));
+    const porMes = {}; pedMes.forEach((p) => { porMes[p.mes] = (porMes[p.mes] || 0) + p.pedidos - p.ped_cancel - p.ped_devol; });
+    html.push(cardGrafico('Mês a mês', 'Pedidos do Mercado Livre e da Shopee (quando houver) e peças vendidas registradas no Fechamento, mês a mês.', canvas('g-vol-mensal', 'Linhas mensais de pedidos e peças')));
+    // Produtividade por pessoa (só com a equipe de cada ano informada).
+    const linhasP = V.filter((v) => pp[v.ano]);
+    const tabela = linhasP.length ? `<div class="table-scroll"><table class="ds-table tabela-num"><thead><tr><th>Ano</th><th class="num">Pessoas</th><th class="num">Pedidos por pessoa/mês</th><th class="num">Peças por pessoa/mês</th><th class="num">Faturamento por pessoa/mês</th><th class="num">Lucro por pessoa/mês</th></tr></thead><tbody>
+      ${linhasP.map((v) => { const n = pp[v.ano]; const pm = (x) => (ok(x) ? x / v.meses / n : null); return `<tr><td>${esc(v.rot)}</td><td class="num">${fmtNum(n)}</td><td class="num">${fmtNum(pm(v.pedidos))}</td><td class="num">${fmtNum(pm(v.unidades))}</td><td class="num">${fmtMoeda0(pm(v.faturamento))}</td><td class="num">${fmtMoeda0(pm(v.lucro))}</td></tr>`; }).join('')}
+      </tbody></table></div>` : '<p class="hint">Informe abaixo quantas pessoas trabalhavam na operação em cada ano para ver a produtividade por pessoa.</p>';
+    html.push(`<section class="card${linhasP.length ? '' : ' so-admin'}"><div class="card-head"><h3>Produtividade por pessoa ${info('Pedidos, peças, faturamento e lucro de cada mês divididos pelo número de pessoas da equipe naquele ano.')}</h3></div>${tabela}</section>`);
+    const anosDados = V.map((v) => v.ano);
+    html.push(`<section class="card so-admin"><div class="card-head"><h3>Dados desta aba</h3></div>
+      <div class="form-grade">${anosDados.map((ano) => `<label class="campo"><span>Pessoas na equipe em ${ano}</span><input type="number" min="1" step="1" class="ds-input" data-pessoas="${ano}" value="${pp[ano] == null ? '' : pp[ano]}" placeholder="informe"></label>`).join('')}
+      ${campoNum('produtividade.tolerancia_pct', 'Faixa de "se manteve" (±%)', 'Variação até esse % (para mais ou para menos) é tratada como estável.')}</div>
+      <p class="hint">Pedidos vêm do BI (só Mercado Livre e Shopee)${(dados.pedidos || []).length ? `, com dados desde ${rotuloMes(dados.pedidos[0].mes)}` : ' — ainda sem dados: rode "Reprocessar histórico" no BI'}. Anos sem todos os meses de pedidos usam as peças vendidas do Fechamento. Lucro = resultado líquido (depois de empréstimos).</p>
+      ${barraSalvar()}</section>`);
+    elConteudo.innerHTML = html.join('');
+    ligarCamposPremissa();
+    elConteudo.querySelectorAll('[data-pessoas]').forEach((el) => el.addEventListener('change', () => {
+      const v = Number(el.value);
+      if (el.value === '' || !(v >= 1)) delete premissas.produtividade.pessoas_por_ano[el.dataset.pessoas];
+      else premissas.produtividade.pessoas_por_ano[el.dataset.pessoas] = Math.round(v);
+      alterado = true; render();
+    }));
+    const medida = a && a.medida;
+    const b0 = a ? a.v0 : V[0];
+    const VI = V.slice(Math.max(0, V.indexOf(b0)));
+    const lab = V.map((v) => v.rot);
+    const idx = (campo) => VI.map((v) => (ok(v[campo]) && ok(b0[campo]) && b0[campo] > 0 ? ((v[campo] / v.meses) / (b0[campo] / b0.meses)) * 100 : null));
+    const ds = [];
+    if (medida) ds.push({ label: nomeMedida(medida, true), data: idx(medida), borderColor: c.azul, backgroundColor: c.azul, borderWidth: 3, tension: 0.25 });
+    ds.push({ label: 'Faturamento', data: idx('faturamento'), borderColor: c.teal, backgroundColor: c.teal, tension: 0.25 });
+    ds.push({ label: 'Lucro', data: idx('lucro'), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 3, borderDash: [6, 4], tension: 0.25 });
+    grafico('g-vol-indice', { type: 'line', data: { labels: VI.map((v) => v.rot), datasets: ds }, options: { scales: eixos(c, 'num'), plugins: { tooltip: { callbacks: { label: (x) => `${x.dataset.label}: ${fmtNum(x.parsed.y, 1)} (${fmtSinalPct(x.parsed.y - 100)} desde ${b0.ano})` } } } } });
+    const esc2 = eixos(c, 'num');
+    grafico('g-vol-anual', { type: 'bar', data: { labels: lab, datasets: [
+      { type: 'bar', label: medida ? `${nomeMedida(medida, true)} por mês` : 'Volume indisponível', data: V.map((v) => (medida && ok(v[medida]) ? v[medida] / v.meses : null)), backgroundColor: c.azul, borderRadius: 4, yAxisID: 'y', order: 2 },
+      { type: 'line', label: 'Lucro por mês', data: V.map((v) => (ok(v.lucro) ? v.lucro / v.meses : null)), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 3, tension: 0.25, yAxisID: 'y2', order: 1 },
+    ] }, options: { scales: { x: esc2.x, y: { ...esc2.y, position: 'left' }, y2: { position: 'right', grid: { display: false }, ticks: { color: c.texto, callback: fmtCompacto } } },
+      plugins: { tooltip: { callbacks: { label: (x) => `${x.dataset.label}: ${x.dataset.yAxisID === 'y2' ? fmtMoeda0(x.parsed.y) : fmtNum(x.parsed.y)}` } } } } });
+    const M = r.sel; const dsM = [];
+    if (pedMes.length) dsM.push({ label: 'Pedidos ML + Shopee', data: M.map((m) => (porMes[m.mes] != null ? porMes[m.mes] : null)), borderColor: c.azul, backgroundColor: c.azul, pointRadius: 0, tension: 0.2, spanGaps: false });
+    if (M.some((m) => m.unidades != null)) dsM.push({ label: 'Peças vendidas (Fechamento)', data: M.map((m) => m.unidades), borderColor: c.roxo, backgroundColor: c.roxo, pointRadius: 0, tension: 0.2 });
+    grafico('g-vol-mensal', { type: 'line', data: { labels: M.map((m) => rotuloMes(m.mes)), datasets: dsM }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c, 'num'), plugins: { tooltip: tooltipMoeda('num') } } });
   }
 
   // =================== ABA 2 — FATURAMENTO ===================
@@ -1033,6 +1189,8 @@
     elConteudo.innerHTML = `<div class="conclusao">
       <h2>${esc(t.titulo)}</h2>
       ${t.mensagens.map((m, i) => `<section class="card msg"><div class="n">${i + 1}</div><div><p>${esc(m)}</p><div class="evid">${esc(ev[i].txt)}</div>${selo(ev[i].ok)}</div></section>`).join('')}
+      <h3 class="sub-conc">Pedidos, faturamento e lucro</h3>
+      ${vereditoHtml(analiseVolume(r), true)}
       <section class="card bloco-final">${t.conclusao.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}</section>
       ${comb ? metaGatilhoHtml(comb, b) : ''}
       <div class="destaque-final">${esc(t.final)}</div>

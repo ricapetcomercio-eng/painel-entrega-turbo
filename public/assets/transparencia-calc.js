@@ -111,12 +111,13 @@
       lancamentosTotal: m.lancamentos_total || 0, custosMensaisPlanilha: m.resumo ? m.resumo.custos_mensais : null,
       lucroLiquidoPlanilha: m.resumo ? m.resumo.lucro_liquido : null,
       porSugestao, naoClassificado, variacoesVendidas: m.variacoes_vendidas || 0, produtosVendidos: m.produtos_vendidos || 0,
+      unidades: m.unidades_vendidas != null ? m.unidades_vendidas : null,
       canais: m.canais || [], conferenciaErro: !!m.conferencia_erro,
     };
   }
 
   const CAMPOS_SOMA = ['faturamento', 'cmv', 'taxas', 'variaveis', 'fixas', 'financiamento', 'retirada', 'investimentos',
-    'margemBruta', 'contribuicao', 'resultadoOperacional', 'resultadoLiquido', 'geracaoCaixa', 'custoTotal', 'porSugestao', 'naoClassificado'];
+    'margemBruta', 'contribuicao', 'resultadoOperacional', 'resultadoLiquido', 'geracaoCaixa', 'custoTotal', 'porSugestao', 'naoClassificado', 'unidades'];
 
   // Soma de vários meses. Campo vira null se QUALQUER mês não tiver o dado
   // (melhor "indisponível" do que um total pela metade).
