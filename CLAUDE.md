@@ -1110,7 +1110,9 @@ administrativa).
   frase (decisão do Ricardo: os números decidem a mensagem).
 - Aba **Pedidos × lucro**: compara volume (pedidos ML+Shopee do BI quando
   há 2+ anos completos; senão peças vendidas do Fechamento), faturamento e
-  lucro (resultado líquido) por média mensal. "Se manteve" = variação dentro
+  lucro por média mensal. Lucro nesta aba = **Lucro Líquido da própria
+  planilha** (`resumo.lucro_liquido`, decisão do Ricardo, 14/12/2026), não
+  o resultado recalculado pela classificação dos custos. "Se manteve" = variação dentro
   de ±`produtividade.tolerancia_pct` (padrão 5%, editável). A frase só diz
   "o lucro não aumentou" quando o dado confirma; se não confirma, o admin vê
   aviso. Produtividade por pessoa usa `produtividade.pessoas_por_ano`
