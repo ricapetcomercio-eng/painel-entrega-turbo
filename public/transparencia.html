@@ -589,7 +589,7 @@
       const p = ped[a.ano];
       const completo = !!(p && p.meses.size === a.meses);
       return { ano: a.ano, rot: rotAno(a, r), meses: a.meses, pedidos: completo ? p.pedidos : null, pedidosMesesBI: p ? p.meses.size : 0,
-        unidades: a.unidades, faturamento: a.faturamento, lucro: a.resultadoLiquido };
+        unidades: a.unidades, faturamento: a.faturamento, lucro: a.lucroLiquidoPlanilha };
     });
   }
   const CLS_TXT = { aumentou: 'aumentou', caiu: 'caiu', manteve: 'se manteve', nd: 'sem dado' };
@@ -648,7 +648,7 @@
     } else {
       msg = `${volFrase} ${fatFrase}${a.cLuc !== 'nd' ? ` e o lucro ${CLS_TXT[a.cLuc]}` : ''}.`;
     }
-    const aviso = a.confirma === false ? '<div class="conf so-admin" style="color:var(--danger-text)">⚠ Os dados do período mostram lucro maior — eles NÃO sustentam a frase "o lucro não aumentou". Revise o período ou os custos antes da reunião.</div>'
+    const aviso = a.confirma === false ? '<div class="conf so-admin" style="color:var(--danger-text)">⚠ Os dados do período mostram lucro maior — eles NÃO sustentam a frase "o lucro não aumentou". Revise o período antes da reunião.</div>'
       : a.confirma == null ? '<div class="conf so-admin" style="color:var(--warning-text)">? Sem dado de lucro suficiente para conferir a mensagem.</div>' : '';
     return `<section class="card veredito">
       <div class="v-cab">${esc(a.v0.rot)} → ${esc(a.v1.rot)}</div>
@@ -666,8 +666,8 @@
       html.push(`<div class="kpi-row quatro">
         ${kpi(`${nomeMedida(a.medida, true)} em ${esc(a.v1.rot)}`, fmtNum(a.v1[a.medida]), `${fmtNum(a.v1[a.medida] / a.v1.meses)} por mês`, a.medida === 'pedidos' ? 'Pedidos do Mercado Livre e da Shopee (sem cancelados e devolvidos).' : 'Peças vendidas registradas no Fechamento Mensal.', 'tone-info')}
         ${kpi(`${nomeMedida(a.medida, true)} em ${esc(a.v0.rot)}`, fmtNum(a.v0[a.medida]), `${fmtNum(a.v0[a.medida] / a.v0.meses)} por mês`, '', 'tone-info')}
-        ${kpi(`Lucro por ${a.medida === 'pedidos' ? 'pedido' : 'peça'} em ${esc(a.v1.rot)}`, ok(a.lucroPorPedido1) ? fmtMoeda0(a.lucroPorPedido1) : INDISP(), `antes: ${ok(a.lucroPorPedido0) ? fmtMoeda0(a.lucroPorPedido0) : '—'} ${varHtml(a.lucroPorPedido1, a.lucroPorPedido0, false)}`, `Quanto sobra, em média, de cada ${a.medida === 'pedidos' ? 'pedido' : 'peça'} depois de pagar mercadoria, taxas, despesas e empréstimos.`, ok(a.lucroPorPedido1) && a.lucroPorPedido1 < 0 ? 'tone-bad' : 'tone-good')}
-        ${ok(a.v1.unidades) && ok(a.v0.unidades) ? kpi('Peças vendidas por mês', fmtNum(a.v1.unidades / a.v1.meses), `antes: ${fmtNum(a.v0.unidades / a.v0.meses)} ${varHtml(a.v1.unidades / a.v1.meses, a.v0.unidades / a.v0.meses, false)}`, 'Peças vendidas registradas no Fechamento Mensal (todos os canais da planilha).', 'tone-info') : kpi('Lucro por mês', ok(a.v1.lucro) ? fmtMoeda0(a.v1.lucro / a.v1.meses) : INDISP(), ok(a.v0.lucro) ? `antes: ${fmtMoeda0(a.v0.lucro / a.v0.meses)}` : '', 'Resultado líquido médio por mês.', 'tone-good')}
+        ${kpi(`Lucro por ${a.medida === 'pedidos' ? 'pedido' : 'peça'} em ${esc(a.v1.rot)}`, ok(a.lucroPorPedido1) ? fmtMoeda0(a.lucroPorPedido1) : INDISP(), `antes: ${ok(a.lucroPorPedido0) ? fmtMoeda0(a.lucroPorPedido0) : '—'} ${varHtml(a.lucroPorPedido1, a.lucroPorPedido0, false)}`, `Quanto sobra, em média, de cada ${a.medida === 'pedidos' ? 'pedido' : 'peça'} segundo o Lucro Líquido da planilha do Fechamento Mensal.`, ok(a.lucroPorPedido1) && a.lucroPorPedido1 < 0 ? 'tone-bad' : 'tone-good')}
+        ${ok(a.v1.unidades) && ok(a.v0.unidades) ? kpi('Peças vendidas por mês', fmtNum(a.v1.unidades / a.v1.meses), `antes: ${fmtNum(a.v0.unidades / a.v0.meses)} ${varHtml(a.v1.unidades / a.v1.meses, a.v0.unidades / a.v0.meses, false)}`, 'Peças vendidas registradas no Fechamento Mensal (todos os canais da planilha).', 'tone-info') : kpi('Lucro por mês', ok(a.v1.lucro) ? fmtMoeda0(a.v1.lucro / a.v1.meses) : INDISP(), ok(a.v0.lucro) ? `antes: ${fmtMoeda0(a.v0.lucro / a.v0.meses)}` : '', 'Lucro Líquido médio por mês, da planilha do Fechamento Mensal.', 'tone-good')}
       </div>`);
     }
     html.push(`<div class="grid-2">
@@ -678,7 +678,7 @@
     const porMes = {}; pedMes.forEach((p) => { porMes[p.mes] = (porMes[p.mes] || 0) + p.pedidos - p.ped_cancel - p.ped_devol; });
     html.push(`<div class="grid-2">
       ${cardGrafico('Pedidos e peças por mês', 'Pedidos do Mercado Livre e da Shopee (quando houver) e peças vendidas registradas no Fechamento, mês a mês.', canvas('g-vol-mensal', 'Pedidos e peças por mês'))}
-      ${cardGrafico('Faturamento e lucro por mês', 'Faturamento (todos os canais) e lucro (resultado líquido) de cada mês.', canvas('g-vol-mensal-fin', 'Faturamento e lucro por mês'))}
+      ${cardGrafico('Faturamento e lucro por mês', 'Faturamento (todos os canais) e Lucro Líquido da planilha de cada mês.', canvas('g-vol-mensal-fin', 'Faturamento e lucro por mês'))}
     </div>`);
     // Tabela mês a mês (mais recente primeiro), com comparação ao mesmo mês do ano anterior.
     const volMes = (k) => (porMes[k] != null ? porMes[k] : null);
@@ -687,10 +687,10 @@
     const linhasM = [...r.sel].reverse().map((m) => {
       const k0 = `${m.ano - 1}-${String(m.mesNum).padStart(2, '0')}`; const m0 = porChave[k0];
       const vol = usaPed ? volMes(m.mes) : m.unidades; const vol0 = usaPed ? volMes(k0) : (m0 ? m0.unidades : null);
-      const lpp = ok(vol) && vol > 0 && ok(m.resultadoLiquido) ? m.resultadoLiquido / vol : null;
+      const lpp = ok(vol) && vol > 0 && ok(m.lucroLiquidoPlanilha) ? m.lucroLiquidoPlanilha / vol : null;
       return `<tr><td>${rotuloMes(m.mes)}</td><td class="num">${fmtNum(vol)}</td><td class="num">${varHtml(vol, vol0, false)}</td>
         <td class="num">${fmtMoeda0(m.faturamento)}</td><td class="num">${varHtml(m.faturamento, m0 && m0.faturamento, false)}</td>
-        <td class="num">${fmtMoeda0(m.resultadoLiquido)}</td><td class="num">${varHtml(m.resultadoLiquido, m0 && m0.resultadoLiquido, false)}</td>
+        <td class="num">${fmtMoeda0(m.lucroLiquidoPlanilha)}</td><td class="num">${varHtml(m.lucroLiquidoPlanilha, m0 && m0.lucroLiquidoPlanilha, false)}</td>
         <td class="num">${lpp != null ? fmtMoeda0(lpp) : '—'}</td></tr>`;
     });
     const nomeVol = usaPed ? 'Pedidos' : 'Peças';
@@ -704,11 +704,13 @@
       ${linhasP.map((v) => { const n = pp[v.ano]; const pm = (x) => (ok(x) ? x / v.meses / n : null); return `<tr><td>${esc(v.rot)}</td><td class="num">${fmtNum(n)}</td><td class="num">${fmtNum(pm(v.pedidos))}</td><td class="num">${fmtNum(pm(v.unidades))}</td><td class="num">${fmtMoeda0(pm(v.faturamento))}</td><td class="num">${fmtMoeda0(pm(v.lucro))}</td></tr>`; }).join('')}
       </tbody></table></div>` : '<p class="hint">Informe abaixo quantas pessoas trabalhavam na operação em cada ano para ver a produtividade por pessoa.</p>';
     html.push(`<section class="card${linhasP.length ? '' : ' so-admin'}"><div class="card-head"><h3>Produtividade por pessoa ${info('Pedidos, peças, faturamento e lucro de cada mês divididos pelo número de pessoas da equipe naquele ano.')}</h3></div>${tabela}</section>`);
+    const diverge = r.sel.filter((m) => ok(m.unidades) && ok(m.unidadesSomaProdutos) && m.unidadesSomaProdutos > 0 && Math.abs(m.unidades - m.unidadesSomaProdutos) / m.unidadesSomaProdutos > 0.15);
+    if (diverge.length) html.push(`<div class="alert warning so-admin" role="alert"><div><b>Peças vendidas: ${diverge.length} ${diverge.length > 1 ? 'meses' : 'mês'} com contagem que não bate</b><p>Nesses meses o "TOTAL GERAL" de unidades da planilha é bem diferente da soma dos produtos — confira na planilha qual está certo antes de usar o gráfico de peças: ${diverge.slice(0, 12).map((m) => `${rotuloMes(m.mes)} (total geral ${fmtNum(m.unidades)} × soma ${fmtNum(m.unidadesSomaProdutos)})`).join(', ')}${diverge.length > 12 ? '…' : ''}.</p></div></div>`);
     const anosDados = V.map((v) => v.ano);
     html.push(`<section class="card so-admin"><div class="card-head"><h3>Dados desta aba</h3></div>
       <div class="form-grade">${anosDados.map((ano) => `<label class="campo"><span>Pessoas na equipe em ${ano}</span><input type="number" min="1" step="1" class="ds-input" data-pessoas="${ano}" value="${pp[ano] == null ? '' : pp[ano]}" placeholder="informe"></label>`).join('')}
       ${campoNum('produtividade.tolerancia_pct', 'Faixa de "se manteve" (±%)', 'Variação até esse % (para mais ou para menos) é tratada como estável.')}</div>
-      <p class="hint">Pedidos vêm do BI (só Mercado Livre e Shopee)${(dados.pedidos || []).length ? `, com dados desde ${rotuloMes(dados.pedidos[0].mes)}` : ' — ainda sem dados: rode "Reprocessar histórico" no BI'}. Anos sem todos os meses de pedidos usam as peças vendidas do Fechamento. Lucro = resultado líquido (depois de empréstimos).</p>
+      <p class="hint">Pedidos vêm do BI (só Mercado Livre e Shopee)${(dados.pedidos || []).length ? `, com dados desde ${rotuloMes(dados.pedidos[0].mes)}` : ' — ainda sem dados: rode "Reprocessar histórico" no BI'}. Anos sem todos os meses de pedidos usam as peças vendidas do Fechamento. Lucro = Lucro Líquido da planilha do Fechamento Mensal (o mesmo número que você vê no fechamento), sem depender da classificação dos custos.</p>
       ${barraSalvar()}</section>`);
     elConteudo.innerHTML = html.join('');
     ligarCamposPremissa();
@@ -740,7 +742,7 @@
     grafico('g-vol-mensal', { type: 'line', data: { labels: M.map((m) => rotuloMes(m.mes)), datasets: dsM }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c, 'num'), plugins: { tooltip: tooltipMoeda('num') } } });
     grafico('g-vol-mensal-fin', { type: 'line', data: { labels: M.map((m) => rotuloMes(m.mes)), datasets: [
       { label: 'Faturamento', data: M.map((m) => m.faturamento), borderColor: c.teal, backgroundColor: c.teal, pointRadius: 0, tension: 0.2 },
-      { label: 'Lucro', data: M.map((m) => m.resultadoLiquido), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 3, pointRadius: 0, tension: 0.2 },
+      { label: 'Lucro', data: M.map((m) => m.lucroLiquidoPlanilha), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 3, pointRadius: 0, tension: 0.2 },
     ] }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
   }
 
