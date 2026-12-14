@@ -679,9 +679,9 @@
       o.ped += p.pedidos - p.ped_cancel - p.ped_devol; o.fat += p.valor - p.valor_cancel - p.valor_devol;
     });
     const pfComPedidos = Object.keys(pfMes).length >= 6;
-    html.push(cardGrafico(pfComPedidos ? 'Pedidos × faturamento, mês a mês' : 'Peças vendidas × faturamento, mês a mês',
-      pfComPedidos ? 'Barras: pedidos do Mercado Livre e da Shopee no mês, sem cancelados e devolvidos. Linha: faturamento desses mesmos pedidos.'
-        : 'Barras: peças vendidas registradas no Fechamento Mensal. Linha: faturamento do mês (todos os canais).',
+    html.push(cardGrafico(pfComPedidos ? 'Pedidos × faturamento × lucro, mês a mês' : 'Peças vendidas × faturamento × lucro, mês a mês',
+      pfComPedidos ? 'Barras: pedidos do Mercado Livre e da Shopee no mês, sem cancelados e devolvidos. Linha turquesa: faturamento desses mesmos pedidos. Linha verde: Lucro Líquido do mês da planilha do Fechamento (empresa toda).'
+        : 'Barras: peças vendidas registradas no Fechamento Mensal. Linha turquesa: faturamento do mês (todos os canais). Linha verde: Lucro Líquido do mês da planilha do Fechamento.',
       canvas('g-ped-fat', pfComPedidos ? 'Pedidos por mês em barras e faturamento em linha' : 'Peças vendidas por mês em barras e faturamento em linha', 'alto'))
       + (pfComPedidos ? '' : '<div class="alert warning so-admin">O histórico de pedidos ainda não está carregado no BI, por isso o gráfico usa peças vendidas. Para mostrar pedidos, abra o BI Estratégico → Qualidade dos dados → "Reprocessar histórico".</div>'));
     html.push(`<div class="grid-2">
@@ -767,10 +767,11 @@
     const ePF = eixos(c, 'num');
     grafico('g-ped-fat', { type: 'bar', data: { labels: PF.map((m) => rotuloMes(m.mes)), datasets: [
       { type: 'line', label: 'Faturamento', data: PF.map((m) => (pfComPedidos ? pfMes[m.mes].fat : m.faturamento)), borderColor: c.teal, backgroundColor: c.teal, borderWidth: 4, pointRadius: 0, pointHoverRadius: 5, tension: 0.3, yAxisID: 'y2', order: 1 },
-      { type: 'bar', label: pfComPedidos ? 'Pedidos' : 'Peças vendidas', data: PF.map((m) => (pfComPedidos ? pfMes[m.mes].ped : m.unidades)), backgroundColor: c.azul, borderRadius: 4, maxBarThickness: 28, yAxisID: 'y', order: 2 },
+      { type: 'line', label: 'Lucro', data: PF.map((m) => (ok(m.lucroLiquidoPlanilha) ? m.lucroLiquidoPlanilha : null)), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 4, pointRadius: 0, pointHoverRadius: 5, tension: 0.3, yAxisID: 'y2', order: 0 },
+      { type: 'bar', label: pfComPedidos ? 'Pedidos' : 'Peças vendidas', data: PF.map((m) => (pfComPedidos ? pfMes[m.mes].ped : m.unidades)), backgroundColor: /^#[0-9a-f]{6}$/i.test(c.azul) ? c.azul + '59' : c.azul, hoverBackgroundColor: c.azul, borderRadius: 4, maxBarThickness: 28, yAxisID: 'y', order: 2 },
     ] }, options: { interaction: { mode: 'index', intersect: false },
       scales: { x: ePF.x, y: { ...ePF.y, position: 'left', beginAtZero: true, title: { display: true, text: pfComPedidos ? 'Pedidos' : 'Peças', color: c.texto } },
-        y2: { position: 'right', beginAtZero: true, grid: { display: false }, ticks: { color: c.texto, callback: fmtCompacto }, title: { display: true, text: 'Faturamento', color: c.texto } } },
+        y2: { position: 'right', grid: { display: false }, ticks: { color: c.texto, callback: fmtCompacto }, title: { display: true, text: 'Faturamento e lucro (R$)', color: c.texto } } },
       plugins: { tooltip: { callbacks: { label: (x) => `${x.dataset.label}: ${x.dataset.yAxisID === 'y2' ? fmtMoeda0(x.parsed.y) : fmtNum(x.parsed.y)}` } } } } });
   }
 
