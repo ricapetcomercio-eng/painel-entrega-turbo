@@ -67,6 +67,10 @@
   .hint { font-size: 11.5px; color: var(--text-secondary); }
   .grafico { position: relative; height: 300px; }
   .grafico.alto { height: 360px; }
+  .tabela-cresc { margin-top: 14px; }
+  .tabela-cresc td, .tabela-cresc th { padding: 8px 12px; line-height: 1.35; }
+  .tabela-cresc td strong { font-size: 1.05em; }
+  .tabela-cresc tbody th { text-align: left; font-weight: 600; font-size: 0.95em; white-space: nowrap; }
   .grafico.baixo { height: 240px; }
 
   /* Tooltip simples de linguagem clara (hover e foco pelo teclado) */
@@ -670,6 +674,41 @@
         ${ok(a.v1.unidades) && ok(a.v0.unidades) ? kpi('Peças vendidas por mês', fmtNum(a.v1.unidades / a.v1.meses), `antes: ${fmtNum(a.v0.unidades / a.v0.meses)} ${varHtml(a.v1.unidades / a.v1.meses, a.v0.unidades / a.v0.meses, false)}`, 'Peças vendidas registradas no Fechamento Mensal (todos os canais da planilha).', 'tone-info') : kpi('Lucro por mês', ok(a.v1.lucro) ? fmtMoeda0(a.v1.lucro / a.v1.meses) : INDISP(), ok(a.v0.lucro) ? `antes: ${fmtMoeda0(a.v0.lucro / a.v0.meses)}` : '', 'Lucro Líquido médio por mês, da planilha do Fechamento Mensal.', 'tone-good')}
       </div>`);
     }
+    // Gráfico de apresentação: pedidos × faturamento, mês a mês. Pedidos e faturamento vêm da
+    // mesma fonte (BI: Mercado Livre + Shopee, sem cancelados/devolvidos) para comparar igual com igual.
+    const pfMes = {};
+    (dados.pedidos || []).forEach((p) => {
+      if (!r.sel.some((m) => m.mes === p.mes)) return;
+      const o = pfMes[p.mes] || (pfMes[p.mes] = { ped: 0, fat: 0 });
+      o.ped += p.pedidos - p.ped_cancel - p.ped_devol; o.fat += p.valor - p.valor_cancel - p.valor_devol;
+    });
+    const pfComPedidos = Object.keys(pfMes).length >= 6;
+    // Crescimento ou queda ano a ano (média por mês, para comparar anos com quantidades de meses diferentes).
+    function tabelaCrescimento() {
+      const anos = {};
+      r.sel.forEach((m) => {
+        const vol = pfComPedidos ? (pfMes[m.mes] ? pfMes[m.mes].ped : null) : m.unidades;
+        const fat = pfComPedidos ? (pfMes[m.mes] ? pfMes[m.mes].fat : null) : m.faturamento;
+        const a = anos[m.ano] || (anos[m.ano] = { vol: [], fat: [], luc: [] });
+        if (ok(vol)) a.vol.push(vol); if (ok(fat)) a.fat.push(fat); if (ok(m.lucroLiquidoPlanilha)) a.luc.push(m.lucroLiquidoPlanilha);
+      });
+      const med = (l) => (l.length ? l.reduce((x, y) => x + y, 0) / l.length : null);
+      const lista = Object.keys(anos).map(Number).sort().map((ano) => ({ ano, n: anos[ano].vol.length || anos[ano].fat.length, vol: med(anos[ano].vol), fat: med(anos[ano].fat), luc: med(anos[ano].luc) }))
+        .filter((a) => ok(a.vol) || ok(a.fat));
+      if (lista.length < 2) return '';
+      const seta = (at, an) => { const p = C.variacaoPct(at, an); if (!ok(p)) return '<span class="neutro">—</span>';
+        const cls = Math.abs(p) < 0.05 ? 'neutro' : p > 0 ? 'sobe-bom' : 'sobe-ruim';
+        return `<span class="${cls}">${p > 0.05 ? '▲' : p < -0.05 ? '▼' : '•'} ${fmtSinalPct(p)}</span>`; };
+      const linha = (nome, campo, fmt) => `<tr><th scope="row">${nome}</th>${lista.map((a, i) => `<td class="num"><strong>${ok(a[campo]) ? fmt(a[campo]) : '—'}</strong>${i ? `<br>${seta(a[campo], lista[i - 1][campo])}` : '<br><span class="neutro">base</span>'}</td>`).join('')}</tr>`;
+      return `<div class="table-scroll"><table class="ds-table tabela-num tabela-cresc"><caption class="hint" style="caption-side:top;text-align:left">Crescimento ou queda de cada ano em relação ao ano anterior (média por mês)</caption>
+        <thead><tr><th></th>${lista.map((a) => `<th class="num">${a.ano}${a.n && a.n < 12 ? ` <span class="neutro">(${a.n} meses)</span>` : ''}</th>`).join('')}</tr></thead>
+        <tbody>${linha(pfComPedidos ? 'Pedidos por mês' : 'Peças por mês', 'vol', (v) => fmtNum(v))}${linha('Faturamento por mês', 'fat', fmtCompacto)}${linha('Lucro por mês', 'luc', fmtCompacto)}</tbody></table></div>`;
+    }
+    html.push(cardGrafico(pfComPedidos ? 'Pedidos × faturamento × lucro, mês a mês' : 'Peças vendidas × faturamento × lucro, mês a mês',
+      pfComPedidos ? 'Barras: pedidos do Mercado Livre e da Shopee no mês, sem cancelados e devolvidos. Linha turquesa: faturamento desses mesmos pedidos. Linha verde: Lucro Líquido do mês da planilha do Fechamento (empresa toda).'
+        : 'Barras: peças vendidas registradas no Fechamento Mensal. Linha turquesa: faturamento do mês (todos os canais). Linha verde: Lucro Líquido do mês da planilha do Fechamento.',
+      canvas('g-ped-fat', pfComPedidos ? 'Pedidos por mês em barras e faturamento em linha' : 'Peças vendidas por mês em barras e faturamento em linha', 'alto') + tabelaCrescimento())
+      + (pfComPedidos ? '' : '<div class="alert warning so-admin">O histórico de pedidos ainda não está carregado no BI, por isso o gráfico usa peças vendidas. Para mostrar pedidos, abra o BI Estratégico → Qualidade dos dados → "Reprocessar histórico".</div>'));
     html.push(`<div class="grid-2">
       ${cardGrafico('Trabalho × faturamento × lucro, mês a mês (base 100)', 'Cada ponto é a média dos últimos 3 meses, comparada com a média mensal do primeiro ano (= 100), para suavizar os altos e baixos de um mês só. Se a linha do volume sobe e a do lucro não acompanha, trabalhamos mais sem ganhar mais.', canvas('g-vol-indice', 'Índice mensal base 100 de volume, faturamento e lucro'))}
       ${cardGrafico('Volume e lucro por ano', 'Barras: quantidade por mês em média. Linha: lucro médio por mês.', canvas('g-vol-anual', 'Barras de volume por ano e linha de lucro'))}
@@ -749,6 +788,16 @@
       { label: 'Faturamento', data: M.map((m) => m.faturamento), borderColor: c.teal, backgroundColor: c.teal, pointRadius: 0, tension: 0.2 },
       { label: 'Lucro', data: M.map((m) => m.lucroLiquidoPlanilha), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 3, pointRadius: 0, tension: 0.2 },
     ] }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c), plugins: { tooltip: tooltipMoeda() } } });
+    const PF = r.sel.filter((m) => (pfComPedidos ? pfMes[m.mes] : true));
+    const ePF = eixos(c, 'num');
+    grafico('g-ped-fat', { type: 'bar', data: { labels: PF.map((m) => rotuloMes(m.mes)), datasets: [
+      { type: 'line', label: 'Faturamento', data: PF.map((m) => (pfComPedidos ? pfMes[m.mes].fat : m.faturamento)), borderColor: c.teal, backgroundColor: c.teal, borderWidth: 4, pointRadius: 0, pointHoverRadius: 5, tension: 0.3, yAxisID: 'y2', order: 1 },
+      { type: 'line', label: 'Lucro', data: PF.map((m) => (ok(m.lucroLiquidoPlanilha) ? m.lucroLiquidoPlanilha : null)), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 4, pointRadius: 0, pointHoverRadius: 5, tension: 0.3, yAxisID: 'y2', order: 0 },
+      { type: 'bar', label: pfComPedidos ? 'Pedidos' : 'Peças vendidas', data: PF.map((m) => (pfComPedidos ? pfMes[m.mes].ped : m.unidades)), backgroundColor: /^#[0-9a-f]{6}$/i.test(c.azul) ? c.azul + '59' : c.azul, hoverBackgroundColor: c.azul, borderRadius: 4, maxBarThickness: 28, yAxisID: 'y', order: 2 },
+    ] }, options: { interaction: { mode: 'index', intersect: false },
+      scales: { x: ePF.x, y: { ...ePF.y, position: 'left', beginAtZero: true, title: { display: true, text: pfComPedidos ? 'Pedidos' : 'Peças', color: c.texto } },
+        y2: { position: 'right', grid: { display: false }, ticks: { color: c.texto, callback: fmtCompacto }, title: { display: true, text: 'Faturamento e lucro (R$)', color: c.texto } } },
+      plugins: { tooltip: { callbacks: { label: (x) => `${x.dataset.label}: ${x.dataset.yAxisID === 'y2' ? fmtMoeda0(x.parsed.y) : fmtNum(x.parsed.y)}` } } } } });
   }
 
   // =================== ABA 2 — FATURAMENTO ===================
