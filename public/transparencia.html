@@ -671,7 +671,7 @@
       </div>`);
     }
     html.push(`<div class="grid-2">
-      ${cardGrafico('Trabalho × faturamento × lucro, mês a mês (base 100)', 'Cada mês comparado com a média mensal do primeiro ano (= 100). Se a linha do volume sobe e a do lucro não acompanha, trabalhamos mais sem ganhar mais.', canvas('g-vol-indice', 'Índice mensal base 100 de volume, faturamento e lucro'))}
+      ${cardGrafico('Trabalho × faturamento × lucro, mês a mês (base 100)', 'Cada ponto é a média dos últimos 3 meses, comparada com a média mensal do primeiro ano (= 100), para suavizar os altos e baixos de um mês só. Se a linha do volume sobe e a do lucro não acompanha, trabalhamos mais sem ganhar mais.', canvas('g-vol-indice', 'Índice mensal base 100 de volume, faturamento e lucro'))}
       ${cardGrafico('Volume e lucro por ano', 'Barras: quantidade por mês em média. Linha: lucro médio por mês.', canvas('g-vol-anual', 'Barras de volume por ano e linha de lucro'))}
     </div>`);
     const pedMes = (dados.pedidos || []).filter((p) => r.sel.some((m) => m.mes === p.mes));
@@ -725,14 +725,16 @@
     // Índice mensal: cada mês ÷ média mensal do ano-base (= 100).
     const MI = r.sel.filter((m) => Number(m.mes.slice(0, 4)) >= b0.ano);
     const base = (campo) => (ok(b0[campo]) && b0[campo] > 0 ? b0[campo] / b0.meses : null);
-    const idxM = (campo, valorMes) => { const bb = base(campo); return MI.map((m) => { const v = valorMes(m); return bb && ok(v) ? (v / bb) * 100 : null; }); };
+    // Média móvel de 3 meses (o mês e os 2 anteriores) para a leitura não ficar serrilhada.
+    const mm3 = (vals) => vals.map((_, i) => { const j = vals.slice(Math.max(0, i - 2), i + 1).filter(ok); return j.length ? j.reduce((x, y) => x + y, 0) / j.length : null; });
+    const idxM = (campo, valorMes) => { const bb = base(campo); const vals = r.sel.map((m) => { const v = valorMes(m); return bb && ok(v) ? (v / bb) * 100 : null; }); const suav = mm3(vals); return MI.map((m) => suav[r.sel.indexOf(m)]); };
     const lab = V.map((v) => v.rot);
     const ds = [];
-    if (medida) ds.push({ label: nomeMedida(medida, true), data: idxM(medida, (m) => (medida === 'pedidos' ? (porMes[m.mes] != null ? porMes[m.mes] : null) : m.unidades)), borderColor: c.azul, backgroundColor: c.azul, borderWidth: 3, pointRadius: 2, tension: 0.2 });
-    ds.push({ label: 'Faturamento', data: idxM('faturamento', (m) => m.faturamento), borderColor: c.teal, backgroundColor: c.teal, pointRadius: 2, tension: 0.2 });
-    ds.push({ label: 'Lucro', data: idxM('lucro', (m) => m.lucroLiquidoPlanilha), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 3, borderDash: [6, 4], pointRadius: 2, tension: 0.2 });
+    if (medida) ds.push({ label: nomeMedida(medida, true), data: idxM(medida, (m) => (medida === 'pedidos' ? (porMes[m.mes] != null ? porMes[m.mes] : null) : m.unidades)), borderColor: c.azul, backgroundColor: c.azul, borderWidth: 3, pointRadius: 0, tension: 0.3 });
+    ds.push({ label: 'Faturamento', data: idxM('faturamento', (m) => m.faturamento), borderColor: c.teal, backgroundColor: c.teal, borderWidth: 3, pointRadius: 0, tension: 0.3 });
+    ds.push({ label: 'Lucro', data: idxM('lucro', (m) => m.lucroLiquidoPlanilha), borderColor: c.verde, backgroundColor: c.verde, borderWidth: 4, pointRadius: 0, tension: 0.3 });
     ds.push({ label: `Média de ${b0.ano} (100)`, data: MI.map(() => 100), borderColor: c.texto, borderWidth: 1, borderDash: [2, 3], pointRadius: 0, pointHitRadius: 0 });
-    grafico('g-vol-indice', { type: 'line', data: { labels: MI.map((m) => rotuloMes(m.mes)), datasets: ds }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c, 'num'), plugins: { tooltip: { filter: (x) => !/^Média de/.test(x.dataset.label), callbacks: { label: (x) => `${x.dataset.label}: ${fmtNum(x.parsed.y, 1)} (${fmtSinalPct(x.parsed.y - 100)} vs média mensal de ${b0.ano})` } } } } });
+    grafico('g-vol-indice', { type: 'line', data: { labels: MI.map((m) => rotuloMes(m.mes)), datasets: ds }, options: { interaction: { mode: 'index', intersect: false }, scales: eixos(c, 'num'), plugins: { tooltip: { filter: (x) => !/^Média de/.test(x.dataset.label), callbacks: { label: (x) => `${x.dataset.label} (média 3 meses): ${fmtNum(x.parsed.y, 0)} (${fmtSinalPct(x.parsed.y - 100)} vs média mensal de ${b0.ano})` } } } } });
     const esc2 = eixos(c, 'num');
     grafico('g-vol-anual', { type: 'bar', data: { labels: lab, datasets: [
       { type: 'bar', label: medida ? `${nomeMedida(medida, true)} por mês` : 'Volume indisponível', data: V.map((v) => (medida && ok(v[medida]) ? v[medida] / v.meses : null)), backgroundColor: c.azul, borderRadius: 4, yAxisID: 'y', order: 2 },
