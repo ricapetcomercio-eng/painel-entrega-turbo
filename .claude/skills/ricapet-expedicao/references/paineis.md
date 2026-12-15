@@ -7,7 +7,7 @@ layout ficam na skill `ricapet-paineis` (`references/painel-tv.md`).
 
 TV na expedição, sem login (protegida só por `?token=` quando
 `DASHBOARD_TOKEN` está configurado), sem interação além de filtros/botões.
-Busca `/api/dashboard-data` a cada `INTERVALO_BUSCA_MS = 20000` (20 s);
+Busca `/api/dashboard-data` a cada `INTERVALO_BUSCA_MS = 60000` (60 s; era 20 s até dez/2026);
 relógio e contadores a cada 1 s. Erro 401 mantém os cards antigos e mostra
 "confira o ?token=".
 

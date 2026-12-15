@@ -19,7 +19,7 @@ RAIZ = Path(__file__).resolve().parents[4]
 CHECAGENS = [
     ('Gate geral / Flex = 5 min', 'api/collect.js', r'INTERVALO_MINIMO_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000', r'INTERVALO_MINIMO_MS\s*=.*'),
     ('Shopee = 15 min', 'api/collect.js', r'INTERVALO_MINIMO_SHOPEE_MS\s*=\s*15\s*\*\s*60\s*\*\s*1000', r'INTERVALO_MINIMO_SHOPEE_MS\s*=.*'),
-    ('Todos ML = 5 min', 'api/collect.js', r'INTERVALO_MINIMO_TODOS_ML_MS\s*=\s*5\s*\*\s*60\s*\*\s*1000', r'INTERVALO_MINIMO_TODOS_ML_MS\s*=.*'),
+    ('Todos ML = 10 min', 'api/collect.js', r'INTERVALO_MINIMO_TODOS_ML_MS\s*=\s*10\s*\*\s*60\s*\*\s*1000', r'INTERVALO_MINIMO_TODOS_ML_MS\s*=.*'),
     ('Devolucoes = 30 min', 'api/collect.js', r'INTERVALO_MINIMO_DEVOLUCOES_MS\s*=\s*30\s*\*\s*60\s*\*\s*1000', r'INTERVALO_MINIMO_DEVOLUCOES_MS\s*=.*'),
     ('Atraso semana = 30 min', 'api/collect.js', r'INTERVALO_MINIMO_ATRASO_SEMANA_MS\s*=\s*30\s*\*\s*60\s*\*\s*1000', r'INTERVALO_MINIMO_ATRASO_SEMANA_MS\s*=.*'),
     ('Flex sem SLA: limite 21h', 'lib/mlFlexOrders.js', r'HORA_LIMITE_ENTREGA\s*=\s*21\b', r'HORA_LIMITE_ENTREGA\s*=.*'),
@@ -32,7 +32,7 @@ CHECAGENS = [
     ('Teto aguardando = 15 dias', 'lib/historicoTodos.js', r'IDADE_MAXIMA_AGUARDANDO_MS\s*=\s*15\s*\*\s*24', r'IDADE_MAXIMA_AGUARDANDO_MS\s*=.*'),
     ('ML geral: status_envio aguardando', 'lib/historicoTodos.js', r"'pending',\s*'handling',\s*'ready_to_ship'", r"status_envio IN.*"),
     ('Shopee geral: READY_TO_SHIP/PROCESSED', 'lib/historicoTodos.js', r"'READY_TO_SHIP',\s*'PROCESSED'", r"status_pedido IN.*"),
-    ('TV busca a cada 20 s', 'public/tv.html', r'INTERVALO_BUSCA_MS\s*=\s*20000', r'INTERVALO_BUSCA_MS\s*=.*'),
+    ('TV busca a cada 60 s', 'public/tv.html', r'INTERVALO_BUSCA_MS\s*=\s*60000', r'INTERVALO_BUSCA_MS\s*=.*'),
     ('TV zonas: <2h vermelho, <3h laranja', 'public/tv.html',
      r'DUAS_HORAS_MS\s*=\s*2\s*\*\s*60\s*\*\s*60\s*\*\s*1000[\s\S]{0,200}TRES_HORAS_MS\s*=\s*3\s*\*\s*60\s*\*\s*60\s*\*\s*1000',
      r'function zonaPorPrazo.*'),

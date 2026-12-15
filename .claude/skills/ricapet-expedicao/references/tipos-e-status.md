@@ -31,7 +31,7 @@ mas cada bloco só trabalha no seu intervalo:
 | Bloco | Constante | Valor |
 |---|---|---|
 | Gate geral + Flex (descoberta e reverificação) | `INTERVALO_MINIMO_MS` | 5 min |
-| "Todos os pedidos" ML (+ reverificação do ML geral) | `INTERVALO_MINIMO_TODOS_ML_MS` | 5 min |
+| "Todos os pedidos" ML (+ reverificação do ML geral) | `INTERVALO_MINIMO_TODOS_ML_MS` | 10 min (era 5 até dez/2026) |
 | Shopee (Turbo + todos + reverificação) | `INTERVALO_MINIMO_SHOPEE_MS` | 15 min (cota do proxy Fixie) |
 | Devoluções/reclamações | `INTERVALO_MINIMO_DEVOLUCOES_MS` | 30 min |
 | Atraso dos últimos 7 dias | `INTERVALO_MINIMO_ATRASO_SEMANA_MS` | 30 min |

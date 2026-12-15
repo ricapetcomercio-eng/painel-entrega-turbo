@@ -360,7 +360,10 @@
 
 <script>
   // ================= CONFIG =================
-  const INTERVALO_BUSCA_MS = 20000;
+  // 60s (era 20s, dez/2026): o dado só muda a cada ~5 min (coleta do Flex),
+  // então buscar a cada 20s gastava 3x mais chamadas sem mostrar nada novo.
+  // Contadores e relógio continuam a cada 1s, calculados aqui no navegador.
+  const INTERVALO_BUSCA_MS = 60000;
   // Repassa o ?token= da própria URL da TV pro /api/dashboard-data — é o que
   // permite proteger a API com DASHBOARD_TOKEN sem exigir login na tela.
   const TOKEN = new URLSearchParams(location.search).get('token') || '';

@@ -2831,7 +2831,8 @@
     // cada 30s à toa (#233, Restrição de design nº 1 do CLAUDE.md). Ao
     // voltar para a aba, atualiza na hora uma vez (os gráficos só se já
     // passaram 10 min da última carga, ver INTERVALO_ANALYTICS_MS).
-    setInterval(() => { if (!document.hidden) carregar(); }, 30000);
+    // 60s (era 30s, dez/2026): o dado só muda a cada ~5 min (coleta), economiza CPU.
+    setInterval(() => { if (!document.hidden) carregar(); }, 60000);
     setInterval(() => { if (!document.hidden) carregarAnalyticsSeVencido(); }, 60000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) { carregar(); carregarAnalyticsSeVencido(); }

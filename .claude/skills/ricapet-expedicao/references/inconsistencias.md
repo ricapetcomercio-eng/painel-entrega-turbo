@@ -32,8 +32,8 @@ mexer perto de uma delas, cite-a no PR; se corrigir, remova daqui.
 
 ## Documentação × código
 
-6. **Intervalo de busca da TV:** `CLAUDE.md` diz 30 s no fluxo de dados e
-   20 s na estrutura de arquivos; o código usa 20 s.
+6. **Intervalo de busca da TV:** resolvido em dez/2026 — `CLAUDE.md` e o
+   código usam 60 s.
 7. **Prazo sintético do ML geral:** `CLAUDE.md` diz 24h para Shopee e ML
    geral; o código usa 24h só para Shopee — ML geral usa as próximas 16:00
    de Brasília (`calcularProximoDespachoMl16h`).

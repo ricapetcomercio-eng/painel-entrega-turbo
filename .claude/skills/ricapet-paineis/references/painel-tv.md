@@ -13,7 +13,7 @@ páginas admin — não aplique o manual admin aqui, nem o contrário.
   a ler SKU) e **Barlow Condensed** nos números (contador, KPI, relógio).
 - Texto secundário `--muted` #b9c1d0 (~9:1 sobre o card) — não escureça:
   cinza "elegante" some a 4 metros.
-- Atualiza dados a cada 20s (`INTERVALO_BUSCA_MS`) e o relógio/contadores
+- Atualiza dados a cada 60s (`INTERVALO_BUSCA_MS`; era 20s até dez/2026) e o relógio/contadores
   a cada 1s. Não aumente a frequência de busca: o endpoint é barato, mas
   o dado por trás só muda a cada 5 min (ver Restrição nº 1 no CLAUDE.md).
 
