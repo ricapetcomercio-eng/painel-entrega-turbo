@@ -37,9 +37,10 @@
   .etapas i.feito { background: var(--success); }
   .etapas i.ativo { background: var(--brand-primary); }
   .etapas b { margin-left: 6px; font-weight: 600; font-size: 12.5px; }
-  td.produtos { max-width: 340px; }
+  td.produtos { max-width: 240px; }
   td.produtos div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   td.produtos small { color: var(--text-secondary); }
+  td.bipado small { display: block; color: var(--text-secondary); }
   .pedido-id { font-family: ui-monospace, monospace; font-size: 12px; }
   td.muted, span.muted { color: var(--text-secondary); }
   @media (max-width: 900px) { .kpi-row.cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -153,7 +154,7 @@
 <div class="shell">
   <div class="kpi-row cinco" id="kpis"></div>
   <div class="filter-bar">
-    <input type="search" id="f-busca" placeholder="Buscar pedido, SKU ou produto" aria-label="Buscar pedido, SKU ou produto">
+    <input type="search" id="f-busca" placeholder="Buscar pedido, SKU, produto ou quem bipou" aria-label="Buscar pedido, SKU, produto ou quem bipou">
     <select id="f-canal" aria-label="Canal"><option value="todos">Todos os canais</option><option value="mercado_livre">Mercado Livre</option><option value="shopee">Shopee</option></select>
     <select id="f-conta" aria-label="Conta"><option value="todos">Ricapet + Thapets</option><option value="ricapet">Ricapet</option><option value="thapets">Thapets</option></select>
     <select id="f-forma" aria-label="Forma de entrega"><option value="todas">Todas as formas de entrega</option></select>
@@ -260,7 +261,7 @@
       if (conta !== 'todos' && p.conta !== conta) return false;
       if (forma !== 'todas' && (p.forma_entrega || 'Não identificada') !== forma) return false;
       if (busca) {
-        const txt = [p.order_id, ...(p.itens || []).flatMap((i) => [i.sku, i.produto])].join(' ').toLowerCase();
+        const txt = [p.order_id, p.bipado_por, ...(p.itens || []).flatMap((i) => [i.sku, i.produto])].join(' ').toLowerCase();
         if (!txt.includes(busca)) return false;
       }
       return true;
@@ -278,7 +279,7 @@
       <div class="kpi-top"><span class="kpi-label">${e.rotulo}</span><span class="kpi-icon" aria-hidden="true">${e.icone}</span></div>
       <div class="kpi-value">${cont[e.chave] || 0}<small>pedidos</small></div><div class="kpi-sub">${e.sub}</div></div>`).join('');
 
-    const lista = estado.etapa === 'todas' ? base : base.filter((p) => p.etapa === estado.etapa)
+    const lista = (estado.etapa === 'todas' ? base : base.filter((p) => p.etapa === estado.etapa))
       .slice().sort((a, b) => (Date.parse(b.date_created) || 0) - (Date.parse(a.date_created) || 0));
     el('contagem').textContent = `${lista.length} ${lista.length === 1 ? 'pedido' : 'pedidos'}`;
     if (!lista.length) {
@@ -308,14 +309,14 @@
         <td class="produtos">${prod}</td>
         <td>${esc(p.forma_entrega || 'Não identificada')}</td>
         <td>${etapaHtml}${dev}</td>
-        <td>${p.coletado_em ? fmtHora(p.coletado_em, true) : '<span class="muted">—</span>'}</td>
+        <td class="bipado">${p.coletado_em ? fmtHora(p.coletado_em, true) : '<span class="muted">—</span>'}${p.bipado_por ? `<small>por ${esc(p.bipado_por)}</small>` : ''}</td>
         <td>${p.entregue_em ? fmtHora(p.entregue_em, true) : '<span class="muted">—</span>'}</td>
       </tr>`;
     }).join('');
     el('conteudo').innerHTML = `<div class="table-card">
-      <div class="table-card-head"><h3>Pedidos</h3><p>Mais recentes primeiro. "Bipado" = etiqueta bipada no galpão ou coleta confirmada pelo marketplace; "Entregue" = entrega confirmada pelo marketplace. Os dados chegam pela coleta automática (a cada 10-15 min).</p></div>
+      <div class="table-card-head"><h3>Pedidos</h3><p>Mais recentes primeiro. "Bipado" = etiqueta bipada no galpão ou coleta confirmada pelo marketplace; "Entregue" = entrega confirmada pelo marketplace. Os dados chegam pela coleta automática (a cada 10-15 min). "Quem bipou" vem do relatório de bipagem do galpão e só aparece depois que o pedido é resolvido na tela Expedição ("Resolver pendentes").</p></div>
       <div class="table-scroll"><table>
-        <thead><tr><th>${multiDia ? 'Chegou em' : 'Chegou às'}</th><th>Canal</th><th>Pedido</th><th>Produto</th><th>Forma de entrega</th><th>Etapa</th><th>Bipado / saiu</th><th>Entregue</th></tr></thead>
+        <thead><tr><th>${multiDia ? 'Chegou em' : 'Chegou às'}</th><th>Canal</th><th>Pedido</th><th>Produto</th><th>Forma de entrega</th><th>Etapa</th><th>Bipado (quem)</th><th>Entregue</th></tr></thead>
         <tbody>${linhas}</tbody>
       </table></div></div>`;
   }
