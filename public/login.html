@@ -122,13 +122,14 @@
     fechamento: '/fechamento.html',
     bi: '/bi.html',
     transparencia: '/transparencia.html',
+    'status-pedidos': '/status-pedidos.html',
     tv: '/tv.html',
     // Mesmo index.html do Dashboard, mas no modo iframe-only: com
     // ?painel=concorrencia ele não chama /api/dashboard-data (gate
     // 'dashboard'), então funciona pra quem tem só 'concorrencia'.
     concorrencia: '/?painel=concorrencia',
   };
-  const ORDEM_FALLBACK = ['bipagem', 'estoque', 'ponto', 'projecao-financeira', 'fechamento', 'bi', 'transparencia', 'tv', 'concorrencia'];
+  const ORDEM_FALLBACK = ['bipagem', 'estoque', 'ponto', 'projecao-financeira', 'fechamento', 'bi', 'transparencia', 'status-pedidos', 'tv', 'concorrencia'];
   // Caminho de arquivo -> chave de permissão, pra decidir se um ?redirect=
   // aponta pra algo que a pessoa realmente pode abrir (ver irParaDestino).
   // Mesmas chaves de PAGINA_POR_ARQUIVO em assets/auth.js.
@@ -140,6 +141,7 @@
     'fechamento.html': 'fechamento',
     'bi.html': 'bi',
     'transparencia.html': 'transparencia',
+    'status-pedidos.html': 'status-pedidos',
     'tv.html': 'tv',
   };
 

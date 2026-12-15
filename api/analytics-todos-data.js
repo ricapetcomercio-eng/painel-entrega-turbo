@@ -591,10 +591,67 @@ async function responderVisaoBi(req, res) {
   });
 }
 
+// ?visao=status — tela "Status dos Pedidos" (public/status-pedidos.html, dez/2026):
+// substitui o envio de etiquetas no grupo do WhatsApp. Mostra todo pedido ML +
+// Shopee que CHEGOU no período (data da venda, fuso de SP) e em que etapa está:
+// chegou → bipado/saiu → entregue (cancelado à parte). Só LÊ historico_todos
+// pela coluna com índice (date_created_ts), no máximo 31 dias por chamada —
+// nenhuma chamada de API de marketplace (Restrições de design nº 1 e 2).
+const MAX_DIAS_STATUS = 31;
+function nomeProdutoStatus(item) {
+  const info = buscarProdutoPorSku(item.sku);
+  // SKU fora da TABELA_AUXILIAR: mostra o título do anúncio em vez de "Não mapeado".
+  if (info.produto && info.produto !== 'Não mapeado') return info.produto;
+  return item.titulo || item.title || null;
+}
+function etapaDoPedido(p) {
+  const st = String(p.status_pedido || '').toLowerCase();
+  if (p.cancelado || p.categoria === 'cancelado' || st === 'cancelled') return 'cancelado';
+  if (p.categoria === 'entregue' || p.entregue_em) return 'entregue';
+  if (p.categoria === 'coletado' || p.coletado || p.coletado_em) return 'bipado';
+  return 'chegou';
+}
+async function responderVisaoStatus(req, res) {
+  const db = getDb();
+  const sessao = await obterAdminSessao(req.query.sessao, db, 'status-pedidos');
+  if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
+  const hoje = hojeSaoPaulo();
+  const de = ehDia(req.query.de) ? req.query.de : hoje;
+  const ate = ehDia(req.query.ate) ? req.query.ate : de;
+  if (de > ate) { res.status(400).json({ error: 'Período inválido.' }); return; }
+  if (somarDias(de, MAX_DIAS_STATUS - 1) < ate) { res.status(400).json({ error: `Escolha no máximo ${MAX_DIAS_STATUS} dias.` }); return; }
+  const deMs = Date.parse(`${de}T00:00:00${OFFSET_LOJA}`);
+  const ateMs = Date.parse(`${somarDias(ate, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
+  const linhas = await buscarPorPeriodo(deMs, ateMs);
+  const pedidos = linhas.map((p) => ({
+    marketplace: p.marketplace,
+    conta: p.conta,
+    order_id: p.order_id,
+    date_created: p.date_created,
+    forma_entrega: p.forma_entrega || null,
+    etapa: etapaDoPedido(p),
+    coletado_em: p.coletado_em || null,
+    entregue_em: p.entregue_em || null,
+    prazo_entrega: p.prazo_entrega || null,
+    devolvido: !!p.devolvido,
+    total_amount: p.total_amount,
+    itens: (p.itens || []).map((i) => ({ sku: i.sku, quantidade: i.quantidade || i.quantity || 1, produto: nomeProdutoStatus(i) })),
+  })).sort((a, b) => (Date.parse(b.date_created) || 0) - (Date.parse(a.date_created) || 0));
+  const [ml, shopee] = await Promise.all([kvGet('entrega_turbo:ultima_coleta_ml_todos'), kvGet('entrega_turbo:ultima_coleta_shopee_todos')]);
+  res.status(200).json({
+    ok: true, periodo: { de, ate }, pedidos,
+    atualizacao: { mercado_livre: (ml && ml.atualizado_em) || null, shopee: (shopee && shopee.atualizado_em) || null },
+  });
+}
+
 module.exports = async (req, res) => {
   try {
     if (req.query && req.query.visao === 'bi') {
       await responderVisaoBi(req, res);
+      return;
+    }
+    if (req.query && req.query.visao === 'status') {
+      await responderVisaoStatus(req, res);
       return;
     }
     if (req.query && req.query.visao === 'bipagem') {
