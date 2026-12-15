@@ -85,7 +85,10 @@ const DIAS_JANELA_DEVOLUCOES = 60; // cobre pedidos com prazo de reclamação em
 // rápido do Flex (que alimenta a TV da expedição em tempo real). Rodando
 // mais devagar, sobra mais orçamento de chamadas pro ML antes de bater
 // em rate limit (429).
-const INTERVALO_MINIMO_TODOS_ML_MS = 5 * 60 * 1000; // 5 minutos
+// Alargado de 5 pra 10 min em dez/2026, depois da conta estourar o limite de
+// CPU do Hobby (o "próximo candidato" já previsto no CLAUDE.md). Custo: o
+// bloco "ML geral" da TV fica até 10 min defasado.
+const INTERVALO_MINIMO_TODOS_ML_MS = 10 * 60 * 1000; // 10 minutos
 // "Total de atraso da semana" (TV) é uma agregação só sobre dado já
 // gravado no Turso (sem chamada de API de marketplace) — bem mais barato
 // que os outros blocos, mas não precisa de mais frequência que isso (é um
@@ -96,9 +99,10 @@ const INTERVALO_MINIMO_ATRASO_SEMANA_MS = 30 * 60 * 1000; // 30 minutos
 // Turso (zero chamada de API de marketplace). 35 dias cobrem cancelamento e
 // devolução que acontecem semanas depois da venda; histórico mais antigo é
 // montado uma vez pelo botão "Reprocessar histórico" da própria tela.
-// ~20 mil linhas lidas por rodada × ~12 rodadas/dia (6h-18h) — bem abaixo
-// da cota do Turso (ver CLAUDE.md, Restrição nº 2).
-const INTERVALO_MINIMO_BI_MS = 60 * 60 * 1000; // 1 hora
+// ~20 mil linhas lidas e agregadas por rodada. Era a cada 1h; virou a cada
+// 6h em dez/2026 (BI é análise, não tempo real) pra economizar CPU depois
+// que a conta estourou o limite do Hobby — ~2 rodadas/dia (6h-18h).
+const INTERVALO_MINIMO_BI_MS = 6 * 60 * 60 * 1000; // 6 horas
 const DIAS_JANELA_BI = 35;
 
 // Processamento em lotes paralelos — bem mais rápido que um por um, ainda

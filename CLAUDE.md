@@ -83,7 +83,14 @@ levar isso em conta:
     aceito deliberadamente pelo dono do projeto.
 - Se o consumo real (Vercel → Usage → Fluid Active CPU) continuar alto depois
   dessas duas mudanças, o próximo candidato é alargar "Todos os pedidos"
-  (BI/Desempenho, hoje 5 min) — não é usado em tempo real, sobra folga ali.
+  (BI/Desempenho) — não é usado em tempo real, sobra folga ali. **Feito em
+  dez/2026** (ver abaixo).
+- **Dez/2026: a conta estourou o limite do Hobby e a Vercel desligou todos
+  os sites (402 DEPLOYMENT_DISABLED)** — o Ricardo passou para o plano Pro.
+  Reduções aplicadas logo depois: "Todos os pedidos" ML de 5 para **10 min**,
+  reagregação do BI de 1h para **6h**, busca da TV (`tv.html`) de 20s para
+  **60s** e do painel (`index.html`) de 30s para **60s** (o dado só muda a
+  cada ~5 min, então buscar mais rápido não mostrava nada novo).
 - `/api/dashboard-data.js` (consumido pelo frontend) é, por design, CPU quase
   zero — só lê dado já pronto do banco. **NUNCA colocar lógica pesada ali.**
 
@@ -104,7 +111,7 @@ levar isso em conta:
     da reverificação.
   - Gráficos do Dashboard (`carregarAnalytics` em `public/index.html`, que lê
     o mês inteiro de `historico_todos`) atualizam sozinhos a cada **10 min**,
-    não a cada 1 min. Os números ao vivo continuam a cada 30s (só leem
+    não a cada 1 min. Os números ao vivo atualizam a cada 60s (só leem
     `kv_simples`, 1 linha por chave).
 - Ao escrever consulta nova: sempre filtrar primeiro por uma coluna com
   índice (`date_created_ts`, chave primária) e nunca deixar um `OR` com
@@ -127,7 +134,7 @@ Turso (kv_simples + tabelas de histórico)
    │  leitura simples (CPU ~zero)
 api/dashboard-data.js
    ▲
-   │  fetch a cada 30s (tv.html) / poll do index.html
+   │  fetch a cada 60s (tv.html e index.html)
 public/tv.html (TV da expedição)  +  public/index.html (painel operacional)
 ```
 
@@ -136,7 +143,7 @@ Throttles internos em `api/collect.js` (constantes no topo do arquivo):
 | Dado | Intervalo mínimo | Motivo |
 |---|---|---|
 | Pedidos Flex (ML, tempo real p/ TV) | 5 min (era 2 min) | é o que a TV mostra ao vivo, mas também o maior custo de CPU |
-| "Todos os pedidos" ML (BI/dashboard) | 5 min | não precisa do ritmo do Flex |
+| "Todos os pedidos" ML (BI/dashboard) | 10 min (era 5) | não precisa do ritmo do Flex |
 | Shopee | 15 min | cota limitada do proxy Fixie (IP fixo) |
 | Devoluções | 30 min | mudam devagar |
 
@@ -273,7 +280,7 @@ Corrigido:
   (`lib/mlAllOrders.js`) já devolvia `shipment_id` no objeto, só não estava
   sendo persistido.
 - Nova `reverificarPendentesMlTodos` (`api/collect.js`), rodando dentro do
-  mesmo throttle de "Todos os pedidos" ML (5 min) — mesmo espírito de
+  mesmo throttle de "Todos os pedidos" ML (hoje 10 min) — mesmo espírito de
   `reverificarPendentesFlex`/`reverificarPendentesShopeeTodos`: rebusca o
   shipment (`buscarDetalhesShipment`) de todo pedido que `listarMlAguardando`
   ainda lista como aguardando E que já tem `shipment_id` gravado, com o
@@ -1051,7 +1058,7 @@ margem de contribuição, depois estoque/cobertura — "Calculadora SAI").
   conta × SKU) e `bi_pedidos_dia` (dia × marketplace × conta). Tabelas criadas
   sozinhas na 1ª chamada (`garantirTabelasBi`). Reagregação APAGA e regrava
   os dias processados — nunca duplica, e mudança de status entra na próxima
-  rodada. `api/collect.js` reagrega os **últimos 35 dias a cada 1h**
+  rodada. `api/collect.js` reagrega os **últimos 35 dias a cada 6h** (era 1h até dez/2026)
   (`INTERVALO_MINIMO_BI_MS`, só leitura do Turso, ~20 mil linhas/rodada).
   Histórico mais antigo: botão **"Reprocessar histórico"** na aba Qualidade
   dos dados (só super_admin; `POST ?visao=bi&acao=reprocessar`, 31 dias por
@@ -1406,7 +1413,7 @@ lib/
 
 public/
   tv.html          tela para TV da expedição — alto contraste, contagem
-                   regressiva por pedido, sem interação. Fetch a cada 20s
+                   regressiva por pedido, sem interação. Fetch a cada 60s
                    (INTERVALO_BUSCA_MS), relógio/contadores a cada 1s.
   index.html       painel operacional (tabela), uso normal no navegador
   backfill-runner.html   UI manual para disparar os backfills
