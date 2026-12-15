@@ -1127,6 +1127,28 @@ administrativa).
 - As regras da nova jornada (42h a partir de 16/12/2026, 40h em dez/2027)
   são premissas informadas pela empresa, não validadas aqui.
 
+## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
+
+Substitui o envio de etiquetas no grupo do WhatsApp (pedido do Ricardo): uma
+tela de escritório mostrando todo pedido **ML + Shopee** (qualquer forma de
+entrega) que chegou no período e em que etapa está. Decisões do Ricardo:
+todos os pedidos ML + Shopee; etapas Chegou → Bipado → Entregue (cancelado à
+parte); uso no computador do escritório (login + página `status-pedidos` em
+`PAGINAS_PAINEL`, default-deny); abre em "hoje" com filtro de data.
+
+- **Fonte:** só `historico_todos` (`buscarPorPeriodo`, filtro por
+  `date_created_ts`, com índice), via `api/analytics-todos-data.js?visao=status`
+  — nenhuma chamada de API de marketplace, no máximo 31 dias por chamada.
+- **Etapa** (`etapaDoPedido`): cancelado (flag, categoria ou status
+  `cancelled`) > entregue (categoria `entregue` ou `entregue_em`) > bipado
+  (categoria `coletado`, `coletado` ou `coletado_em`) > chegou. "Bipado" junta
+  bipagem no galpão (`marcar-coletado.js`) e coleta confirmada pelo
+  marketplace — o banco não distingue as duas.
+- Busca automática a cada 5 min só com a aba visível e "hoje" no período (a
+  coleta de "Todos os pedidos" grava a cada 10-15 min).
+- O robô que mandava as etiquetas no WhatsApp roda no computador do Ricardo
+  (`C:\RobotOmie`), fora deste repo — desligar esse envio é lá.
+
 ## Banco de dados
 
 Turso (libSQL/SQLite cloud) é o banco principal — `lib/db.js` + `lib/kv.js`
@@ -1195,7 +1217,7 @@ usa o `paginas`/`super_admin` que `debugPontoLogin` já devolve no login pra
 escolher o destino: super_admin ou quem tem `dashboard` continua caindo em
 `/` como antes; quem não tem, cai na primeira página que tiver, na ordem
 `bipagem` → `estoque` → `ponto` → `projecao-financeira` → `fechamento` → `bi` →
-`transparencia` → `tv` → `concorrencia`. Sem
+`transparencia` → `status-pedidos` → `tv` → `concorrencia`. Sem
 nenhuma página liberada, continua caindo no Dashboard (mesmo resultado de
 antes — a tela de "Acesso restrito" com a instrução de pedir liberação ao
 Ricardo). `?redirect=` explícito só tem prioridade quando aponta pra uma
@@ -1250,7 +1272,7 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `fechamento`, `bi`, `transparencia`, `concorrencia`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`
