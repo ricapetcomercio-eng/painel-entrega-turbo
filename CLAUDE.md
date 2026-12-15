@@ -1144,6 +1144,12 @@ parte); uso no computador do escritório (login + página `status-pedidos` em
   (categoria `coletado`, `coletado` ou `coletado_em`) > chegou. "Bipado" junta
   bipagem no galpão (`marcar-coletado.js`) e coleta confirmada pelo
   marketplace — o banco não distingue as duas.
+- **Quem bipou** (`buscarQuemBipou`, decisão do Ricardo: usar o que já
+  existe, sem mudar o robô): vem de `bipagem_diaria.bipado_por`, ligado ao
+  pedido por `order_id_resolvido`. Só aparece depois que o relatório de
+  bipagem chegou E o pedido foi resolvido ("Resolver pendentes" na
+  Expedição); até lá fica "—". Filtra por `data` (com índice), do 1º dia do
+  período até +5 dias, nunca além de hoje. Bipado 2x: vale a 1ª bipagem.
 - Busca automática a cada 5 min só com a aba visível e "hoje" no período (a
   coleta de "Todos os pedidos" grava a cada 10-15 min).
 - O robô que mandava as etiquetas no WhatsApp roda no computador do Ricardo

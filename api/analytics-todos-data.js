@@ -611,6 +611,34 @@ function etapaDoPedido(p) {
   if (p.categoria === 'coletado' || p.coletado || p.coletado_em) return 'bipado';
   return 'chegou';
 }
+// Quem bipou (pedido do Ricardo, dez/2026): só o que já existe em
+// bipagem_diaria — o relatório que o checkout_bipagem.py (RobotOmie) envia,
+// ligado ao pedido do marketplace por order_id_resolvido (preenchido pelo
+// botão "Resolver pendentes" da Expedição). Pedido sem relatório ainda ou não
+// resolvido fica sem nome. Filtra pela coluna `data` (AAAA-MM-DD, com índice),
+// do 1º dia do período até alguns dias depois (bipagem costuma vir depois da
+// venda), nunca além de hoje — sem varrer a tabela (Restrição de design nº 2).
+const DIAS_DEPOIS_BIPAGEM_STATUS = 5;
+async function buscarQuemBipou(db, de, ate, hoje) {
+  const mapa = new Map();
+  const fim = [somarDias(ate, DIAS_DEPOIS_BIPAGEM_STATUS), hoje].sort()[0];
+  try {
+    const rs = await db.execute({
+      sql: `SELECT order_id_resolvido, bipado_por, bipado_em_ts FROM bipagem_diaria
+            WHERE data >= ? AND data <= ? AND order_id_resolvido IS NOT NULL AND bipado_por IS NOT NULL`,
+      args: [de, fim < de ? de : fim],
+    });
+    rs.rows.forEach((r) => {
+      const id = String(r.order_id_resolvido);
+      const atual = mapa.get(id);
+      // Pedido bipado mais de uma vez: vale a primeira bipagem.
+      if (!atual || Number(r.bipado_em_ts || 0) < atual.ts) mapa.set(id, { nome: r.bipado_por, ts: Number(r.bipado_em_ts || 0) });
+    });
+  } catch (e) {
+    console.error('[status-pedidos] quem bipou indisponível:', e.message);
+  }
+  return new Map([...mapa].map(([id, v]) => [id, v.nome]));
+}
 async function responderVisaoStatus(req, res) {
   const db = getDb();
   const sessao = await obterAdminSessao(req.query.sessao, db, 'status-pedidos');
@@ -623,6 +651,7 @@ async function responderVisaoStatus(req, res) {
   const deMs = Date.parse(`${de}T00:00:00${OFFSET_LOJA}`);
   const ateMs = Date.parse(`${somarDias(ate, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
   const linhas = await buscarPorPeriodo(deMs, ateMs);
+  const bipadoPor = await buscarQuemBipou(db, de, ate, hoje);
   const pedidos = linhas.map((p) => ({
     marketplace: p.marketplace,
     conta: p.conta,
@@ -631,6 +660,7 @@ async function responderVisaoStatus(req, res) {
     forma_entrega: p.forma_entrega || null,
     etapa: etapaDoPedido(p),
     coletado_em: p.coletado_em || null,
+    bipado_por: bipadoPor.get(String(p.order_id)) || null,
     entregue_em: p.entregue_em || null,
     prazo_entrega: p.prazo_entrega || null,
     devolvido: !!p.devolvido,
