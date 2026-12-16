@@ -1144,6 +1144,12 @@ parte); uso no computador do escritório (login + página `status-pedidos` em
   (categoria `coletado`, `coletado` ou `coletado_em`) > chegou. "Bipado" junta
   bipagem no galpão (`marcar-coletado.js`) e coleta confirmada pelo
   marketplace — o banco não distingue as duas.
+- **Flex junto (dez/2026)**: além de `historico_todos`, a tela lê
+  `historico_flex` do mesmo período (`listarPorPeriodo`, filtro por
+  `date_created_ts`) e junta pelo `order_id` (`juntarFlex`): usa a
+  coleta/entrega do Flex quando o geral ainda não tem (Flex é reconferido a
+  cada 5 min e a bipagem sempre marca nele) e inclui pedido que só está no
+  Flex. Motivo: pedido Flex não aparecia/ficava sem "Bipado" na tela.
 - **Quem bipou** (`buscarQuemBipou`, decisão do Ricardo: usar o que já
   existe, sem mudar o robô): vem de `bipagem_diaria.bipado_por`, ligado ao
   pedido por `order_id_resolvido`. Só aparece depois que o relatório de
