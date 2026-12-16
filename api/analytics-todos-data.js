@@ -23,6 +23,7 @@
 // não do mesmo jeito que volume de vendas por SKU.
 
 const { buscarPorPeriodo } = require('../lib/historicoTodos');
+const { listarPorPeriodo: listarFlexPorPeriodo } = require('../lib/historicoFlex');
 const { buscarProdutoPorSku } = require('../lib/tabelaProdutos');
 const { getDb } = require('../lib/db');
 const { obterAdminSessao } = require('../lib/pontoAuth');
@@ -639,6 +640,30 @@ async function buscarQuemBipou(db, de, ate, hoje) {
   }
   return new Map([...mapa].map(([id, v]) => [id, v.nome]));
 }
+// Junta os pedidos de historico_flex aos de historico_todos (tela Status dos
+// Pedidos). Pedido que está nas duas: usa a coleta/entrega/cancelamento do
+// Flex quando o geral ainda não tem (o Flex é reconferido com mais
+// frequência e a bipagem sempre marca nele). Pedido que só está no Flex
+// (o geral ainda não coletou ou perdeu): entra como pedido do ML.
+const ROTULO_TIPO_FLEX = { flex: 'Mercado Envios Flex', turbo: 'Mercado Envios Flex (Turbo)', agora: 'Mercado Envios Flex (Agora)' };
+function juntarFlex(linhasTodos, linhasFlex) {
+  const porPedido = new Map();
+  for (const p of linhasTodos) if (p.marketplace === 'mercado_livre') porPedido.set(String(p.order_id), p);
+  const extras = [];
+  for (const f of linhasFlex) {
+    const t = porPedido.get(String(f.order_id));
+    if (t) {
+      if (f.categoria && f.categoria !== 'aguardando' && (!t.categoria || t.categoria === 'aguardando')) t.categoria = f.categoria;
+      if (f.coletado && !t.coletado) t.coletado = true;
+      if (f.coletado_em && !t.coletado_em) t.coletado_em = f.coletado_em;
+      if (f.entregue_em && !t.entregue_em) t.entregue_em = f.entregue_em;
+      continue;
+    }
+    extras.push({ ...f, marketplace: 'mercado_livre', forma_entrega: ROTULO_TIPO_FLEX[f.tipo] || ROTULO_TIPO_FLEX.flex, prazo_entrega: f.deadline || null });
+  }
+  return linhasTodos.concat(extras);
+}
+
 async function responderVisaoStatus(req, res) {
   const db = getDb();
   const sessao = await obterAdminSessao(req.query.sessao, db, 'status-pedidos');
@@ -650,7 +675,7 @@ async function responderVisaoStatus(req, res) {
   if (somarDias(de, MAX_DIAS_STATUS - 1) < ate) { res.status(400).json({ error: `Escolha no máximo ${MAX_DIAS_STATUS} dias.` }); return; }
   const deMs = Date.parse(`${de}T00:00:00${OFFSET_LOJA}`);
   const ateMs = Date.parse(`${somarDias(ate, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
-  const linhas = await buscarPorPeriodo(deMs, ateMs);
+  const linhas = juntarFlex(await buscarPorPeriodo(deMs, ateMs), await listarFlexPorPeriodo(deMs, ateMs));
   const bipadoPor = await buscarQuemBipou(db, de, ate, hoje);
   const pedidos = linhas.map((p) => ({
     marketplace: p.marketplace,
