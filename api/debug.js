@@ -3794,6 +3794,49 @@ module.exports = async (req, res) => {
       return;
     }
     if (req.query.tipo === 'logmanager-test') {
+      // modo=vendedor: testa a chave de vendedor (LOGMANAGER_SELLER_TOKEN,
+      // Integrações → Canal "api" do LogManager). Essa API consulta UM envio
+      // por vez (limite 10/min), então aqui só confere até 5 pedidos Flex
+      // recentes pelo shipment_id do ML. Só leitura; devolve status/datas,
+      // nunca nome, endereço ou documento de quem recebeu.
+      if (req.query.modo === 'vendedor') {
+        const tokenVend = (process.env.LOGMANAGER_SELLER_TOKEN || '').trim();
+        if (!tokenVend) { res.status(400).json({ error: 'Falta a variável LOGMANAGER_SELLER_TOKEN na Vercel.' }); return; }
+        const baseV = (process.env.LOGMANAGER_URL || 'https://app.logmanager.com.br').replace(/\/$/, '');
+        const qtd = Math.min(Math.max(parseInt(req.query.qtd, 10) || 5, 1), 5);
+        const desdeV = Date.now() - 3 * 86400000;
+        const rsV = await getDb().execute({
+          sql: "SELECT order_id, shipment_id, categoria, conta FROM historico_flex WHERE date_created_ts >= ? AND shipment_id IS NOT NULL AND (categoria IS NULL OR categoria != 'cancelado') ORDER BY date_created_ts DESC LIMIT ?",
+          args: [desdeV, qtd],
+        });
+        const CAMPOS_SEGUROS = ['ref_logmanager_id', 'idVenda', 'idEnvio', 'status', 'substatus', 'processedAt', 'date_created', 'date_shipped', 'date_delivered', 'created_at', 'updated_at'];
+        const resultados = [];
+        for (const row of rsV.rows) {
+          const id = String(row.shipment_id);
+          const r = await fetch(`${baseV}/api/integrations/erp/shipment/${encodeURIComponent(id)}`, {
+            headers: { Authorization: `Bearer ${tokenVend}`, Accept: 'application/json' },
+          });
+          const txt = await r.text();
+          let data; try { data = JSON.parse(txt); } catch (_) { data = null; }
+          const corpo = data && typeof data === 'object' ? (data.data && typeof data.data === 'object' ? data.data : data) : null;
+          const resumo = {};
+          if (corpo && !Array.isArray(corpo)) for (const c of CAMPOS_SEGUROS) if (corpo[c] !== undefined) resumo[c] = corpo[c];
+          resultados.push({
+            shipment_id: id, conta: row.conta, categoria_painel: row.categoria,
+            status_http: r.status,
+            campos_disponiveis: corpo && !Array.isArray(corpo) ? Object.keys(corpo) : null,
+            resumo,
+            mensagem: !r.ok ? (data && (data.message || data.error)) || txt.slice(0, 200) : undefined,
+          });
+        }
+        res.status(200).json({
+          tipo: 'logmanager-test', modo: 'vendedor',
+          consultados: resultados.length,
+          encontrados: resultados.filter(x => x.status_http === 200).length,
+          resultados,
+        });
+        return;
+      }
       // Teste SÓ LEITURA da API do LogManager (plataforma da Wakanda, que
       // coleta os pedidos Flex). Confere se o token de vendedor
       // (LOGMANAGER_TOKEN, menu Perfil do LogManager) lista as entregas e
