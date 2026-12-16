@@ -1250,6 +1250,11 @@ situação mais comum (bookmark da raiz), não só em deep links de verdade.
 Por isso o `redirect` agora só é seguido cego quando a página de destino
 não está no mapa de permissão conhecido.
 
+**Dez/2026: "Análise de Concorrência" desativada no menu** (pedido do
+Ricardo) — regra no fim de `public/assets/tokens-admin.css` esconde o link
+em todas as páginas; `/?painel=concorrencia` direto continua funcionando.
+Para reativar, apagar a regra.
+
 **✅ Página "concorrencia" funciona sem "dashboard" (out/2026)**: até
 aqui era uma limitação conhecida — `concorrencia` é renderizado dentro do
 próprio `index.html` (`?painel=concorrencia`, iframe), que chamava

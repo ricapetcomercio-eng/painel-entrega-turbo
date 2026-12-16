@@ -525,3 +525,9 @@ td.muted, .muted, .zero { color: var(--text-secondary); }
   .topbar { padding: 10px 16px; }
   .brand-text span { display: none; }
 }
+
+/* "Análise de Concorrência" desativada no menu (pedido do Ricardo, dez/2026).
+   Some de todas as páginas; o link direto /?painel=concorrencia continua
+   funcionando. Para reativar, apague esta regra. */
+.sidebar-link[data-menu-key="concorrencia"],
+#grupoConcorrencia { display: none !important; }
