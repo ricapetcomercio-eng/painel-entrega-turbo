@@ -3793,6 +3793,72 @@ module.exports = async (req, res) => {
       });
       return;
     }
+    if (req.query.tipo === 'logmanager-test') {
+      // Teste SÓ LEITURA da API do LogManager (plataforma da Wakanda, que
+      // coleta os pedidos Flex). Confere se o token de vendedor
+      // (LOGMANAGER_TOKEN, menu Perfil do LogManager) lista as entregas e
+      // quantas batem com historico_flex pelo número do envio do ML
+      // (external_shipment_id = shipment_id). Não devolve nome, endereço
+      // nem telefone de comprador — só contagens e ids.
+      const token = process.env.LOGMANAGER_TOKEN;
+      if (!token) { res.status(400).json({ error: 'Falta a variável LOGMANAGER_TOKEN na Vercel.' }); return; }
+      const dias = Math.min(Math.max(parseInt(req.query.dias, 10) || 3, 1), 7);
+      const diaSP = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(ms));
+      const agora = Date.now();
+      const startdate = diaSP(agora - (dias - 1) * 86400000);
+      const enddate = diaSP(agora);
+      const base = (process.env.LOGMANAGER_URL || 'https://app.logmanager.com.br').replace(/\/$/, '');
+      const entregas = [];
+      let total = null; let primeiraFalha = null;
+      for (let page = 0; page < 10; page++) {
+        const qs = new URLSearchParams({ page: String(page), per_page: '100', startdate, enddate });
+        const r = await fetch(`${base}/api/v1/all_shipments?${qs}`, { headers: { token, Accept: 'application/json' } });
+        const txt = await r.text();
+        let data; try { data = JSON.parse(txt); } catch (_) { data = null; }
+        if (!r.ok || !data) { primeiraFalha = { status_http: r.status, pagina: page, resposta: (data || txt.slice(0, 300)) }; break; }
+        const lista = Array.isArray(data.data) ? data.data : [];
+        total = data.total != null ? data.total : total;
+        entregas.push(...lista);
+        if (lista.length < 100) break;
+      }
+      const contar = (campo) => entregas.reduce((m, e) => { const k = e[campo] == null ? '(vazio)' : String(e[campo]); m[k] = (m[k] || 0) + 1; return m; }, {});
+      const idsLm = new Set(entregas.map(e => e.external_shipment_id).filter(v => v != null).map(String));
+      const db = getDb();
+      const deTs = Date.parse(`${startdate}T00:00:00-03:00`) - 86400000;
+      const rs = await db.execute({
+        sql: 'SELECT order_id, shipment_id, categoria, conta FROM historico_flex WHERE date_created_ts >= ? AND date_created_ts < ?',
+        args: [deTs, agora + 3600000],
+      });
+      const flex = rs.rows.filter(r => r.shipment_id && r.categoria !== 'cancelado');
+      const idsFlex = new Set(flex.map(r => String(r.shipment_id)));
+      const soFlex = flex.filter(r => !idsLm.has(String(r.shipment_id)));
+      res.status(primeiraFalha && !entregas.length ? 502 : 200).json({
+        ok: !primeiraFalha || entregas.length > 0,
+        tipo: 'logmanager-test',
+        periodo: { startdate, enddate },
+        falha: primeiraFalha,
+        logmanager: {
+          total_informado: total,
+          recebidas: entregas.length,
+          por_status: contar('status'),
+          por_canal: contar('channel'),
+          campos_disponiveis: entregas[0] ? Object.keys(entregas[0]) : [],
+          exemplo: entregas.slice(0, 3).map(e => ({
+            shipment_id: e.shipment_id, external_shipment_id: e.external_shipment_id,
+            external_order_id: e.external_order_id, status: e.status, substatus: e.substatus,
+            date_created: e.date_created, date_shipped: e.date_shipped, date_delivered: e.date_delivered,
+          })),
+        },
+        cruzamento_flex: {
+          flex_no_periodo: flex.length,
+          batem: flex.length - soFlex.length,
+          so_no_painel: soFlex.length,
+          so_no_logmanager: [...idsLm].filter(id => !idsFlex.has(id)).length,
+          exemplo_so_no_painel: soFlex.slice(0, 10).map(r => ({ order_id: r.order_id, shipment_id: r.shipment_id, categoria: r.categoria, conta: r.conta })),
+        },
+      });
+      return;
+    }
     if (req.query.tipo === 'omie-cliente-test') {
       // Teste da API de Clientes/Fornecedores do Omie — usada por
       // lib/omieContasPagar.js (resolverNomeFornecedor) pra traduzir
