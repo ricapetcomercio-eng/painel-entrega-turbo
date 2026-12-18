@@ -146,7 +146,7 @@ Throttles internos em `api/collect.js` (constantes no topo do arquivo):
 | "Todos os pedidos" ML (BI/dashboard) | 10 min (era 5) | não precisa do ritmo do Flex |
 | Shopee | 15 min | cota limitada do proxy Fixie (IP fixo) |
 | Devoluções | 30 min | mudam devagar |
-| Conferência de entrega (pedidos já bipados, últimos 7 dias) | 1 h | antes ninguém conferia a entrega depois da bipagem (ver Status dos Pedidos) |
+| Conferência de entrega (pedidos já bipados, últimos 7 dias) | 1 h | antes ninguém conferia a entrega depois da bipagem (ver Status dos Pedidos). Cada parte tem teto de tempo (Flex 3s, ML 4s, Shopee 2,5s por loja, "quem bipou" 5s) — a 1ª rodada sem teto na Shopee levou ~45s |
 
 ### Painel TV (`tv.html`) também mostra "geral" — não só pedidos com promessa expressa
 

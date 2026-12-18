@@ -113,6 +113,10 @@ const INTERVALO_MINIMO_ENTREGAS_MS = 60 * 60 * 1000; // 1 hora
 const DIAS_JANELA_ENTREGAS = 7;
 const TEMPO_MAXIMO_ENTREGAS_FLEX_MS = 3000;
 const TEMPO_MAXIMO_ENTREGAS_ML_MS = 4000;
+// Shopee e "quem bipou" também com teto: a 1ª rodada em produção levou ~45s
+// sem teto na Shopee (todas as lojas, todos os lotes de 50).
+const TEMPO_MAXIMO_ENTREGAS_SHOPEE_POR_LOJA_MS = 2500;
+const TEMPO_MAXIMO_RESOLVER_BIPAGEM_MS = 5000;
 
 // Processamento em lotes paralelos — bem mais rápido que um por um, ainda
 // gentil com a API do ML (pausa entre lotes, poucas chamadas simultâneas).
@@ -655,10 +659,16 @@ async function conferirEntregas(erros) {
     const porLoja = {};
     candidatos.filter((p) => p.marketplace === 'shopee' && p.conta)
       .forEach((p) => { (porLoja[p.conta] = porLoja[p.conta] || []).push(p); });
-    for (const [loja, pedidos] of Object.entries(porLoja)) {
+    for (const [loja, todos] of Object.entries(porLoja)) {
+      const inicioLoja = Date.now();
+      const chaveCursor = `entrega_turbo:conferencia_entregas_cursor_shopee_${loja}`;
+      const pedidos = await emRodizio(chaveCursor, todos);
       const statusAntes = new Map(pedidos.map((p) => [String(p.order_id), p.status_pedido]));
       for (let i = 0; i < pedidos.length; i += TAMANHO_LOTE_SHOPEE_TODOS_RECHECK) {
-        const lote = pedidos.slice(i, i + TAMANHO_LOTE_SHOPEE_TODOS_RECHECK).map((p) => String(p.order_id));
+        // Teto de tempo: o que sobrar fica para a próxima rodada (rodízio).
+        if (Date.now() - inicioLoja >= TEMPO_MAXIMO_ENTREGAS_SHOPEE_POR_LOJA_MS) break;
+        const fatia = pedidos.slice(i, i + TAMANHO_LOTE_SHOPEE_TODOS_RECHECK);
+        const lote = fatia.map((p) => String(p.order_id));
         try {
           const detalhes = await buscarDetalhesCompletosShopee(loja, lote);
           const mudaram = detalhes.map((d) => montarPedidoGenericoShopee(loja, d))
@@ -666,6 +676,7 @@ async function conferirEntregas(erros) {
           if (mudaram.length) await registrarHistoricoTodos(mudaram);
           resumo.shopee += lote.length;
           resumo.entregues += mudaram.filter((p) => p.status_pedido === 'COMPLETED').length;
+          await kvSet(chaveCursor, new Date(fatia[fatia.length - 1].date_created).getTime());
         } catch (err) {
           erros.push({ fonte: `entregas_shopee:${loja}`, mensagem: err.message });
         }
@@ -1064,7 +1075,7 @@ module.exports = async (req, res) => {
       // pendentes por hora (1-2 chamadas Omie/ML cada), pra o nome aparecer
       // sozinho na tela Status dos Pedidos sem clicar em "Resolver pendentes".
       try {
-        const r = await resolverBipagensPendentes(getDb(), { limite: 50, tempoMaxMs: 8000, concorrencia: 4 });
+        const r = await resolverBipagensPendentes(getDb(), { limite: 50, tempoMaxMs: TEMPO_MAXIMO_RESOLVER_BIPAGEM_MS, concorrencia: 4 });
         resumo.bipagens_resolvidas = r.resolvidos;
         resumo.bipagens_processadas = r.processados;
         resumo.bipagens_erros = r.resumoErros;
