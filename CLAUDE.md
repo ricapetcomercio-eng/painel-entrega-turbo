@@ -1150,8 +1150,9 @@ pelo Ricardo em 18/12/2026 (detalhe no topo de `lib/lucroVenda.js`):
 - Imposto = 10% da venda (`IMPOSTO_PCT`).
 - Custo fixo rateado = FIXO COM PESSOAL, FIXO GERAL (menos os 3 acima), IOF,
   PRESTADOR, SISTEMA, TARIFA BANCARIA, PRONAMP, RETIRADAS/APORTES e SOCIOS,
-  mais (Ricardo, 18/12/2026) grupos que começam com ADS, AFILIADOS ou FULL e
-  CANCELAMENTO DE TARIFAS, de qualquer conta. IMPOSTO fica fora. Grupo novo cai em "não classificado" (aviso na tela).
+  mais (Ricardo, 18/12/2026) grupos que começam com ADS, AFILIADOS, FULL ou
+  MINHA PAGINA, CANCELAMENTO DE TARIFAS, SITE e lançamento sem REFERENCIA,
+  de qualquer conta. IMPOSTO e IMPOSTOS ML (prefixo IMPOSTO) ficam fora. Grupo novo cai em "não classificado" (aviso na tela).
 - Rateio: custos do mês (lançamentos do **Fechamento Mensal**, que já são os
   do Omie com grupo/categoria — zero chamada nova ao Omie) ÷ faturamento
   válido ML+Shopee do mesmo mês (`bi_vendas_dia`). Mês sem fechamento usa o
