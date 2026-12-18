@@ -34,7 +34,7 @@
   .erro { color: var(--bad); font-size: 0.82rem; min-height: 1.1em; margin: 4px 0 0; }
 
   /* header — junto com a página, sem faixa escura própria */
-  header { position: sticky; top: 0; z-index: 5; background: var(--page-bg); border-bottom: 1px solid var(--border); }
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--page-bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--border); }
   .hrow { max-width: 1000px; margin: 0 auto; padding: 0 16px; min-height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .hrow h1 { font-family: var(--font-display); font-size: 1.05rem; margin: 0; margin-right: auto; color: var(--ink); display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
   .h-title-row { display: flex; align-items: center; gap: 9px; }
@@ -43,16 +43,16 @@
     display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-body); font-size: 0.68rem;
     font-weight: 600; color: var(--ink-soft); text-transform: none;
   }
-  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #4ADE80; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
   @media (prefers-reduced-motion: no-preference) { .live-dot { animation: pontoLivePulse 2.2s ease-in-out infinite; } }
-  @keyframes pontoLivePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0.5); } 50% { box-shadow: 0 0 0 5px rgba(74,222,128,0); } }
+  @keyframes pontoLivePulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 50%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
   .periodo { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--ink-soft); }
   .periodo input { height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 0.8rem; transition: background .15s ease, border-color .15s ease; }
   .periodo button, .chip-sair { height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 0 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease, transform .1s ease; }
-  .periodo button:hover, .chip-sair:hover { background: var(--surface-2); border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+  .periodo button:hover, .chip-sair:hover { background: var(--brand-primary-soft); border-color: var(--accent); color: var(--accent-ink); }
 
   /* tabs (sub-menu "Controle de Ponto" dentro da sidebar) */
-  .sidebar-submenu { margin: 2px 0 8px 14px; padding-left: 10px; border-left: 2px solid var(--sidebar-border); }
+  /* .sidebar-submenu (recuo + linha guia) vem de assets/tokens-admin.css */
   .sidebar-submenu.oculto { display: none; }
   .tabs { display: flex; flex-direction: column; gap: 2px; }
   .tabs button {
@@ -62,18 +62,18 @@
     transition: background .15s ease, color .15s ease;
   }
   .tabs button:hover { background: var(--sidebar-hover); }
-  .tabs button.ativo { background: var(--sidebar-active); color: var(--sidebar-text); border-left-color: #fff; font-weight: 700; }
+  .tabs button.ativo { background: var(--sidebar-active-bg); color: var(--sidebar-text); border-left-color: transparent; box-shadow: inset 3px 0 0 var(--sidebar-indicator); font-weight: 700; }
   .tabs .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 8px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 0.7rem; font-weight: 700; }
 
   /* solicitações */
   .sol-card {
     background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--warn);
     border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px;
-    box-shadow: 0 2px 10px rgba(27,42,74,0.07); transition: transform .15s ease, box-shadow .15s ease;
+    box-shadow: var(--elev-1); transition: transform .15s var(--ease), box-shadow .15s var(--ease);
   }
-  .sol-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(27,42,74,0.14); }
+  .sol-card:hover { transform: translateY(-2px); box-shadow: var(--elev-2); }
   .sol-card.resolvida { border-left-color: var(--border); opacity: 0.72; }
-  .sol-card.resolvida:hover { transform: none; box-shadow: 0 2px 10px rgba(27,42,74,0.07); }
+  .sol-card.resolvida:hover { transform: none; box-shadow: var(--elev-1); }
   .sol-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
   .sol-top b { font-family: var(--font-display); }
   .sol-top .quando { color: var(--ink-muted); font-size: 0.78rem; }
@@ -96,7 +96,7 @@
   .resumo {
     display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 18px;
     background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-    box-shadow: 0 2px 10px rgba(27,42,74,0.06); overflow: hidden;
+    box-shadow: var(--elev-1); overflow: hidden;
   }
   .resumo .box {
     padding: 14px 18px; display: flex; align-items: center; gap: 12px;
@@ -112,6 +112,8 @@
   .resumo .box b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 1.15rem; }
   @media (max-width: 640px) {
     .resumo { grid-template-columns: repeat(2, 1fr); }
+    .periodo { flex-wrap: wrap; }
+    header { position: static; }  /* no celular o cabeçalho tem 3 linhas -- fixo, comia ~1/3 da tela */
     .resumo .box:nth-child(2) { border-right: none; }
     .resumo .box:nth-child(3), .resumo .box:nth-child(4) { border-top: 1px solid var(--border); }
   }
