@@ -15,7 +15,7 @@ const { getDb } = require('../lib/db');
 const { getRedis } = require('../lib/redis');
 const { kvGet, kvSet, kvDel } = require('../lib/kv');
 const { getOmieConfig, listarTitulosPorDia } = require('../lib/omieContasPagar');
-const { resolverPedidoBipagem } = require('../lib/bipagemResolver');
+const { resolverPedidoBipagem, resolverBipagensPendentes } = require('../lib/bipagemResolver');
 const { resumirClaimsPeriodo } = require('../lib/mlClaims');
 const { importarContagemFisica, importarSaldoDaPlanilha, completarCatalogoFaltante, corrigirCorArranhadorAdesivoBege, enviarBalancoAgora } = require('../lib/estoqueSaldo');
 const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/registrosPonto');
@@ -3354,63 +3354,19 @@ async function debugBipagemResolverPendentes(req, res) {
 
   const limite = Math.min(parseInt(req.query.limite, 10) || LIMITE_PADRAO_RESOLVER_BIPAGEM, LIMITE_MAXIMO_RESOLVER_BIPAGEM);
 
-  // resolver_erro IS NULL exclui linhas que já falharam numa tentativa
-  // anterior — sem isso, um lote que falha por inteiro (ex: pedido apagado
-  // na Omie) é reprocessado a cada clique pra sempre, o "restantes" nunca
-  // sai do lugar e o botão parece simplesmente não funcionar.
-  const rsPendentes = await db.execute({
-    sql: `SELECT id_unico, empresa, n_id_pedido FROM bipagem_diaria
-          WHERE order_id_resolvido IS NULL AND resolver_erro IS NULL AND n_id_pedido IS NOT NULL
-          ORDER BY bipado_em_ts DESC LIMIT ?`,
-    args: [limite],
-  });
-
-  let resolvidos = 0;
-  const erros = [];
-  for (const linha of rsPendentes.rows) {
-    const conta = EMPRESA_PARA_CONTA[linha.empresa];
-    if (!conta) {
-      const erro = `Empresa desconhecida: ${linha.empresa}`;
-      erros.push({ id_unico: linha.id_unico, erro });
-      await db.execute({
-        sql: `UPDATE bipagem_diaria SET resolver_erro = ?, resolvido_em = ? WHERE id_unico = ?`,
-        args: [erro, new Date().toISOString(), linha.id_unico],
-      });
-      continue;
-    }
-
-    const resultado = await resolverPedidoBipagem(conta, linha.n_id_pedido);
-    if (resultado.erro || !resultado.orderId) {
-      const erro = resultado.erro || 'Sem orderId.';
-      erros.push({ id_unico: linha.id_unico, n_id_pedido: linha.n_id_pedido, erro });
-      await db.execute({
-        sql: `UPDATE bipagem_diaria SET resolver_erro = ?, resolvido_em = ? WHERE id_unico = ?`,
-        args: [String(erro).slice(0, 500), new Date().toISOString(), linha.id_unico],
-      });
-      continue;
-    }
-    await db.execute({
-      sql: `UPDATE bipagem_diaria SET order_id_resolvido = ?, marketplace_resolvido = ?, resolvido_em = ? WHERE id_unico = ?`,
-      args: [resultado.orderId, resultado.marketplace, new Date().toISOString(), linha.id_unico],
-    });
-    resolvidos++;
-  }
+  // resolver_erro IS NULL (dentro de resolverBipagensPendentes) exclui linhas
+  // que já falharam antes — senão o mesmo lote que falha por inteiro seria
+  // reprocessado a cada clique pra sempre.
+  const { processados, resolvidos, erros, resumoErros } = await resolverBipagensPendentes(db, { limite });
 
   const rsRestantes = await db.execute(
     `SELECT COUNT(*) AS total FROM bipagem_diaria WHERE order_id_resolvido IS NULL AND resolver_erro IS NULL AND n_id_pedido IS NOT NULL`
   );
 
-  // Agrupa mensagens de erro pra dar pra ver a causa raiz sem precisar abrir
-  // o console do navegador (ex: "Pedido não encontrado na Omie." x 40).
-  const resumoErros = {};
-  for (const e of erros) {
-    resumoErros[e.erro] = (resumoErros[e.erro] || 0) + 1;
-  }
-
   res.status(200).json({
     ok: true,
     tipo: 'bipagem-resolver-pendentes',
-    processados: rsPendentes.rows.length,
+    processados,
     resolvidos,
     erros: erros.slice(0, 10),
     total_erros: erros.length,

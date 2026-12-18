@@ -897,12 +897,12 @@ n_id_pedido (codigo_pedido da Omie)
                                pegar o order_id de verdade — 2 chamadas.
   → resultado vai pra bipagem_diaria.order_id_resolvido
 ```
-- Sob demanda (botão "Resolver pendentes" em `bipagem.html` → `?tipo=
-  bipagem-resolver-pendentes` em `api/debug.js`, sessão pura via
-  `TIPOS_SESSAO_ADMIN`, mesmo padrão do Fluxo de Caixa) — **nunca**
-  automático: até 2 chamadas de API por linha é caro demais pra rodar em
-  loop. Trava de segurança: no máximo `LIMITE_MAXIMO_RESOLVER_BIPAGEM`
-  (50) linhas por clique.
+- Botão "Resolver pendentes" em `bipagem.html` (`?tipo=bipagem-resolver-
+  pendentes` em `api/debug.js`, no máximo 50 linhas por clique) **e, desde
+  dez/2026 (decisão do Ricardo, pra "quem bipou" aparecer sozinho no Status
+  dos Pedidos), automático 1x por hora** no coletor, junto com a conferência
+  de entrega: até 50 linhas, mais recentes primeiro, teto de 8s
+  (`resolverBipagensPendentes`, `lib/bipagemResolver.js`, usada pelos dois).
 - `responderVisaoBipagem` (`api/analytics-todos-data.js`) cruza contra
   `order_id_resolvido`, não mais `n_id_pedido` — pedidos ainda não
   resolvidos ficam de fora do cruzamento (contam em `nao_resolvidos` no

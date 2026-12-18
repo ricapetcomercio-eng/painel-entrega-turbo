@@ -45,6 +45,7 @@ const { coletarContasPagar } = require('../lib/omieContasPagar');
 const { obterAdminSessao } = require('../lib/pontoAuth');
 const { calcularAtrasoSemana } = require('../lib/atrasoSemanal');
 const { reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
+const { resolverBipagensPendentes } = require('../lib/bipagemResolver');
 
 // Janela de DESCOBERTA de pedidos Turbo novos (não confundir com a
 // reverificação, que cobre qualquer "aguardando" sem limite de idade).
@@ -1059,6 +1060,17 @@ module.exports = async (req, res) => {
     await medirTempo('entregas', async () => {
       await kvSet('entrega_turbo:ultima_execucao_entregas_ts', agora);
       const resumo = await conferirEntregas(erros);
+      // Quem bipou (dez/2026, aprovado pelo Ricardo): resolve até 50 bipagens
+      // pendentes por hora (1-2 chamadas Omie/ML cada), pra o nome aparecer
+      // sozinho na tela Status dos Pedidos sem clicar em "Resolver pendentes".
+      try {
+        const r = await resolverBipagensPendentes(getDb(), { limite: 50, tempoMaxMs: 8000, concorrencia: 4 });
+        resumo.bipagens_resolvidas = r.resolvidos;
+        resumo.bipagens_processadas = r.processados;
+        resumo.bipagens_erros = r.resumoErros;
+      } catch (err) {
+        erros.push({ fonte: 'bipagem_resolver_auto', mensagem: err.message });
+      }
       await kvSet('entrega_turbo:ultima_conferencia_entregas', { ...resumo, em: new Date().toISOString() });
     });
   }
