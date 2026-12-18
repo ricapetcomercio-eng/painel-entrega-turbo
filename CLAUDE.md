@@ -147,7 +147,7 @@ Throttles internos em `api/collect.js` (constantes no topo do arquivo):
 | Shopee | 15 min | cota limitada do proxy Fixie (IP fixo) |
 | Devoluções | 30 min | mudam devagar |
 | Conferência de entrega (pedidos já bipados, últimos 7 dias) | 1 h | antes ninguém conferia a entrega depois da bipagem (ver Status dos Pedidos). Cada parte tem teto de tempo (Flex 3s, ML 4s, Shopee 2,5s por loja, "quem bipou" 5s) — a 1ª rodada sem teto na Shopee levou ~45s |
-| Lucro por venda: comissão/frete de pedidos novos (últimos 7 dias, com mais de 2h) | 15 min | teto de 4s por marketplace; ML 2 chamadas/pedido, Shopee 1 (escrow, via Fixie). Ver "Lucro por venda" |
+| Lucro por venda: comissão/frete de pedidos (últimos 35 dias, com mais de 2h) | 15 min | teto de 4s por marketplace; ML 2 chamadas/pedido, Shopee 1 (escrow, via Fixie). Ver "Lucro por venda" |
 
 ### Painel TV (`tv.html`) também mostra "geral" — não só pedidos com promessa expressa
 
@@ -1142,14 +1142,16 @@ pelo Ricardo em 18/12/2026 (detalhe no topo de `lib/lucroVenda.js`):
   Shopee `get_escrow_detail` (commission+service+transaction fee; frete =
   −final_shipping_fee). Campos ainda **não conferidos com pedido real**:
   comparar algumas vendas com o Seconds/marketplace antes de confiar.
-  Falha fica gravada com `erro` e é tentada de novo depois de 6h. Vendas de
-  antes da tela não têm custos (precisariam de reprocessamento, ainda não existe).
+  Falha fica gravada com `erro` e é tentada de novo depois de 6h. Janela de
+  35 dias (`DIAS_JANELA`, era 7; Ricardo, 18/12/2026): vendas do mês todo se
+  completam sozinhas, ~60 pedidos por marketplace a cada rodada.
 - CMV = custo do SKU (TABELA_AUXILIAR) + "CMV extra" rateado (FIXO GERAL/
   Comissão Costureiras, Insumos e Frete; grupos FRETE e MARKETING).
 - Imposto = 10% da venda (`IMPOSTO_PCT`).
 - Custo fixo rateado = FIXO COM PESSOAL, FIXO GERAL (menos os 3 acima), IOF,
-  PRESTADOR, SISTEMA, TARIFA BANCARIA, PRONAMP, RETIRADAS/APORTES e SOCIOS.
-  IMPOSTO fica fora. Grupo novo cai em "não classificado" (aviso na tela).
+  PRESTADOR, SISTEMA, TARIFA BANCARIA, PRONAMP, RETIRADAS/APORTES e SOCIOS,
+  mais (Ricardo, 18/12/2026) grupos que começam com ADS, AFILIADOS ou FULL e
+  CANCELAMENTO DE TARIFAS, de qualquer conta. IMPOSTO fica fora. Grupo novo cai em "não classificado" (aviso na tela).
 - Rateio: custos do mês (lançamentos do **Fechamento Mensal**, que já são os
   do Omie com grupo/categoria — zero chamada nova ao Omie) ÷ faturamento
   válido ML+Shopee do mesmo mês (`bi_vendas_dia`). Mês sem fechamento usa o
