@@ -127,7 +127,8 @@
     // 'dashboard'), então funciona pra quem tem só 'concorrencia'.
     concorrencia: '/?painel=concorrencia',
   };
-  const ORDEM_FALLBACK = ['bipagem', 'estoque', 'ponto', 'projecao-financeira', 'fechamento', 'bi', 'transparencia', 'status-pedidos', 'tv', 'concorrencia'];
+  // Mesma ordem do menu lateral (padrão definido pelo Ricardo, dez/2026).
+  const ORDEM_FALLBACK = ['status-pedidos', 'ponto', 'projecao-financeira', 'bipagem', 'estoque', 'fechamento', 'bi', 'transparencia', 'tv', 'concorrencia'];
   // Caminho de arquivo -> chave de permissão, pra decidir se um ?redirect=
   // aponta pra algo que a pessoa realmente pode abrir (ver irParaDestino).
   // Mesmas chaves de PAGINA_POR_ARQUIVO em assets/auth.js.

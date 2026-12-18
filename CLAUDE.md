@@ -1158,6 +1158,15 @@ parte); uso no computador do escritório (login + página `status-pedidos` em
   período até +5 dias, nunca além de hoje. Bipado 2x: vale a 1ª bipagem.
 - Busca automática a cada 5 min só com a aba visível e "hoje" no período (a
   coleta de "Todos os pedidos" grava a cada 10-15 min).
+- **Quadro (kanban, dez/2026, padrão da tela; "Lista" continua como antes)**:
+  pedido do Ricardo, acompanhar o status "igual à TV, só que por kanban".
+  Coluna **Aguardando** = exatamente a lista ao vivo do Painel TV (mesmo
+  `/api/dashboard-data`, que passou a aceitar `?pagina=status-pedidos`;
+  mesma regra de prazo, cor, atrasado e ordem — funções copiadas de
+  `tv.html`; se mudar lá, mudar aqui). **Bipado** e **Entregue** juntam os
+  coletados de hoje da TV com o período escolhido (`?visao=status`); etapa
+  mais avançada vence, cancelado sai do quadro. Lista ao vivo busca a cada
+  60s só com a aba visível (só lê `kv_simples`).
 - O robô que mandava as etiquetas no WhatsApp roda no computador do Ricardo
   (`C:\RobotOmie`), fora deste repo — desligar esse envio é lá.
 
@@ -1228,8 +1237,8 @@ de fato tinha acesso. `login.html` (`irParaDestino`/`destinoPadrao`) agora
 usa o `paginas`/`super_admin` que `debugPontoLogin` já devolve no login pra
 escolher o destino: super_admin ou quem tem `dashboard` continua caindo em
 `/` como antes; quem não tem, cai na primeira página que tiver, na ordem
-`bipagem` → `estoque` → `ponto` → `projecao-financeira` → `fechamento` → `bi` →
-`transparencia` → `status-pedidos` → `tv` → `concorrencia`. Sem
+`status-pedidos` → `ponto` → `projecao-financeira` → `bipagem` → `estoque` →
+`fechamento` → `bi` → `transparencia` → `tv` → `concorrencia` (ordem do menu, dez/2026). Sem
 nenhuma página liberada, continua caindo no Dashboard (mesmo resultado de
 antes — a tela de "Acesso restrito" com a instrução de pedir liberação ao
 Ricardo). `?redirect=` explícito só tem prioridade quando aponta pra uma
@@ -1256,8 +1265,13 @@ Transparência Financeira. Regra no fim de `public/assets/tokens-admin.css`
 (e repetida no `<style>` de `bipagem-v2.html`, que não linka esse CSS)
 esconde os links em todas as páginas; o endereço direto continua abrindo
 (a TV do galpão abre `tv.html` direto). `login.html` (`PAGINAS_DESATIVADAS`)
-não manda mais ninguém para eles por padrão: super_admin cai em Expedição,
-e quem abre a raiz `/` sem sessão vai para a 1ª página ativa liberada. Para
+não manda mais ninguém para eles por padrão: super_admin cai em Status dos
+Pedidos, e quem abre a raiz `/` sem sessão vai para a 1ª página ativa
+liberada. Ordem padrão do menu (e do destino depois do login): Status dos
+Pedidos, Controle de Ponto, Fluxo de Caixa, Performance Expedição, Estoque
+Adesivo, Acessos. A ordem que cada pessoa arrasta com o lápis fica em
+`localStorage['ricapet_ordem_menu_sidebar_v2']` (chave trocada quando a
+ordem padrão mudou, para ninguém ficar preso na ordem antiga). Para
 reativar um painel, apagar a linha dele nas duas regras de CSS e tirar a
 chave de `PAGINAS_DESATIVADAS`.
 
