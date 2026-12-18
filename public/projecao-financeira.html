@@ -416,12 +416,15 @@
   }
 
   function gerarDatas(qtdDias){
+    // "Hoje" no fuso de São Paulo (o navegador pode estar em outro fuso);
+    // a soma de dias é feita em UTC só sobre a data, sem hora, então não
+    // pula nem repete dia.
     const datas = [];
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
+    const hojeSP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    const base = Date.parse(hojeSP + 'T00:00:00Z');
     for (let i = 0; i < qtdDias; i++) {
-      const d = new Date(hoje.getTime() + i * 86400000);
-      datas.push(d.toISOString().slice(0, 10));
+      const d = new Date(base + i * 86400000);
+      datas.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`);
     }
     return datas;
   }
