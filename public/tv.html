@@ -744,6 +744,35 @@
       });
     });
 
+    // COLETADOS HOJE do "Shopee geral" e "ML geral" — sem isso, pedido
+    // dessas duas listas sumia da TV ao ser bipado, em vez de ir pra seção
+    // "Coletados hoje" como o Flex e o Turbo (pedido do dono do projeto,
+    // dez/2026). Pula quem já tem card (mesmo pedido no Flex/Turbo).
+    const jaTemCard = new Set(cards.map((c) => String(c.order_id)));
+    [['SHOPEE', 'shopee-geral:', dados.pedidosShopeeTodosColetadosHoje],
+     ['ML', 'ml-geral:', dados.pedidosMlTodosColetadosHoje]].forEach(([tipo, prefixo, lista]) => {
+      (lista || []).forEach((p) => {
+        if (jaTemCard.has(String(p.order_id))) return;
+        jaTemCard.add(String(p.order_id));
+        const createdMs = new Date(p.date_created).getTime();
+        const resolvidoMs = p.entregue_em ? new Date(p.entregue_em).getTime()
+          : p.coletado_em ? new Date(p.coletado_em).getTime()
+          : createdMs;
+        cards.push({
+          id: prefixo + p.order_id,
+          tipo,
+          conta: p.conta,
+          order_id: p.order_id,
+          itens: p.itens || [],
+          createdMs,
+          resolvidoMs,
+          deadlineMs: p.prazo_entrega ? new Date(p.prazo_entrega).getTime() : resolvidoMs,
+          status: p.categoria === 'entregue' ? 'entregue' : 'coletado',
+          semPrazo: !p.prazo_entrega,
+        });
+      });
+    });
+
     cards.forEach((c) => {
       const total = c.totalMs || (c.deadlineMs - c.createdMs);
       const restante = c.deadlineMs - agora;
