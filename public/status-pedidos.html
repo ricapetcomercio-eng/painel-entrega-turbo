@@ -43,6 +43,52 @@
   td.bipado small { display: block; color: var(--text-secondary); }
   .pedido-id { font-family: ui-monospace, monospace; font-size: 12px; }
   td.muted, span.muted { color: var(--text-secondary); }
+  /* ===== Quadro (kanban, dez/2026): Aguardando (mesma lista da TV) → Bipado → Entregue ===== */
+  .alternar-visao { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+  .alternar-visao button { font: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 12px; border: 0; background: var(--bg-card); color: var(--text-soft); cursor: pointer; }
+  .alternar-visao button + button { border-left: 1px solid var(--border); }
+  .alternar-visao button[aria-pressed="true"] { background: var(--brand-primary-light); color: var(--brand-primary-dark); }
+  .alternar-visao button:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+  .kpi-row.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kpi.tone-alerta { background: var(--danger-solid); border-color: var(--danger-solid); }
+  .kpi.tone-alerta .kpi-label, .kpi.tone-alerta .kpi-value, .kpi.tone-alerta .kpi-sub, .kpi.tone-alerta small { color: var(--bg-card); }
+  .kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .kcol { background: var(--bg-card-2); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 200px; max-height: calc(100vh - 300px); }
+  .kcol-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 8px; border-top: 4px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; }
+  .kcol.col-aguardando .kcol-head { border-top-color: var(--warning); }
+  .kcol.col-bipado .kcol-head { border-top-color: var(--info); }
+  .kcol.col-entregue .kcol-head { border-top-color: var(--success); }
+  .kcol-head h3 { margin: 0; font-size: 13.5px; font-weight: 700; }
+  .kcol-head .kcol-qtd { margin-left: auto; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--bg-card); border: 1px solid var(--border); }
+  .kcol-sub { padding: 6px 14px 0; font-size: 11px; color: var(--text-secondary); }
+  .kcol-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .kcol-vazio { font-size: 12px; color: var(--text-secondary); text-align: center; padding: 18px 8px; }
+  .kcol-mais { font-size: 11.5px; color: var(--text-secondary); text-align: center; padding: 6px; }
+  .kcard { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; box-shadow: 0 1px 3px var(--shadow); display: flex; flex-direction: column; gap: 4px; border-left: 5px solid var(--border); }
+  .kcard.zona-verde { border-left-color: var(--success); }
+  .kcard.zona-amarelo { border-left-color: var(--warning); }
+  .kcard.zona-laranja { border-left-color: var(--warning-solid); }
+  .kcard.zona-vermelho { border-left-color: var(--danger); }
+  .kcard.zona-preto { border: 2px solid var(--danger-solid); border-left-width: 6px; background: var(--danger-bg); }
+  .kcard.col-bipado { border-left-color: var(--info); }
+  .kcard.col-entregue { border-left-color: var(--success); }
+  .kc-faixa { margin: -10px -12px 4px; padding: 4px 12px; background: var(--danger-solid); color: var(--bg-card); font-size: 11px; font-weight: 800; letter-spacing: .04em; border-radius: 9px 9px 0 0; }
+  .kc-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .kc-id { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--text-soft); }
+  .kc-conta { margin-left: auto; font-size: 11px; color: var(--text-secondary); }
+  .selo { font-size: 10.5px; font-weight: 800; letter-spacing: .03em; padding: 2px 7px; border-radius: var(--radius-pill); }
+  .selo-flex { background: var(--info-bg); color: var(--info-tx); }
+  .selo-turbo, .selo-agora { background: var(--danger-bg); color: var(--danger-text); }
+  .selo-shopee { background: var(--warning-bg); color: var(--warning-text); }
+  .selo-ml { background: var(--success-bg); color: var(--success-text); }
+  .kc-sku { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kc-prod { font-size: 11.5px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kc-rodape { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-soft); margin-top: 2px; }
+  .kc-cont { font-size: 17px; font-weight: 800; color: var(--text-primary); }
+  .kcard.zona-preto .kc-cont { color: var(--danger-text); font-size: 19px; }
+  .kc-feito { font-weight: 600; }
+  .kcard.col-entregue .kc-feito { color: var(--success-text); }
+  @media (max-width: 1000px) { .kanban { grid-template-columns: 1fr; } .kcol { max-height: none; } .kpi-row.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .kpi-row.cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
 </style>
@@ -141,8 +187,12 @@
 <div class="conteudo-principal">
 <header>
   <div class="hrow">
-    <h1>Status dos Pedidos<span class="h-sub">Pedidos que chegaram (Mercado Livre + Shopee) e em que etapa estão: chegou → bipado → entregue</span></h1>
+    <h1>Status dos Pedidos<span class="h-sub">Mercado Livre + Shopee: aguardando (igual ao Painel TV) → bipado → entregue</span></h1>
     <span class="updated-note" id="atualizado"></span>
+    <div class="alternar-visao" role="group" aria-label="Forma de ver">
+      <button type="button" id="btn-quadro" aria-pressed="true">Quadro</button>
+      <button type="button" id="btn-lista" aria-pressed="false">Lista</button>
+    </div>
     <div class="periodo">
       <label for="f-de">De</label><input type="date" id="f-de">
       <label for="f-ate">até</label><input type="date" id="f-ate">
@@ -157,6 +207,7 @@
     <input type="search" id="f-busca" placeholder="Buscar pedido, SKU, produto ou quem bipou" aria-label="Buscar pedido, SKU, produto ou quem bipou">
     <select id="f-canal" aria-label="Canal"><option value="todos">Todos os canais</option><option value="mercado_livre">Mercado Livre</option><option value="shopee">Shopee</option></select>
     <select id="f-conta" aria-label="Conta"><option value="todos">Ricapet + Thapets</option><option value="ricapet">Ricapet</option><option value="thapets">Thapets</option></select>
+    <select id="f-tipo" aria-label="Tipo de pedido"><option value="todos">Todos os tipos</option><option value="TURBO">Turbo / Agora</option><option value="FLEX">Flex</option><option value="SHOPEE">Shopee geral</option><option value="ML">ML geral</option></select>
     <select id="f-forma" aria-label="Forma de entrega"><option value="todas">Todas as formas de entrega</option></select>
     <button type="button" class="btn" id="btn-limpar">Limpar filtros</button>
     <span class="result-count" id="contagem"></span>
@@ -209,7 +260,8 @@
   const nomeCanal = (m) => (m === 'shopee' ? 'Shopee' : 'Mercado Livre');
   const nomeConta = (c) => (c ? c.charAt(0).toUpperCase() + c.slice(1) : '');
 
-  const estado = { dados: null, etapa: 'todas', carregando: false };
+  const estado = { dados: null, tv: null, tvErro: null, etapa: 'todas', carregando: false, visao: 'quadro' };
+  try { if (localStorage.getItem('ricapet_status_pedidos_visao') === 'lista') estado.visao = 'lista'; } catch (e) {}
   try { const s = JSON.parse(localStorage.getItem('ricapet_status_pedidos_filtros') || '{}'); if (s.canal) el('f-canal').value = s.canal; if (s.conta) el('f-conta').value = s.conta; } catch (e) {}
   const hoje = hojeSP();
   el('f-de').value = hoje; el('f-ate').value = hoje;
@@ -268,7 +320,224 @@
     });
   }
 
+  // ================= QUADRO (kanban) =================
+  // Coluna "Aguardando" = exatamente a lista do Painel TV (mesmos dados de
+  // /api/dashboard-data, mesma regra de prazo, cor e ordem — funções
+  // copiadas de tv.html: zonaPorPrazo, calcularProximoDespachoMl16h,
+  // montarCards). "Bipado" e "Entregue" juntam o que a TV já sabe (coletados
+  // de hoje) com o período escolhido (historico_todos + Flex, ?visao=status).
+  // Se mudar a regra de prazo/cor/ordem na TV, mudar aqui também.
+  const INTERVALO_TV_MS = 60 * 1000; // mesmo ritmo da TV (dado muda a cada ~5 min)
+  const LIMITE_POR_COLUNA = 150;
+  const fmtDiaSP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const ehHojeBrasil = (ms) => fmtDiaSP.format(new Date(ms)) === fmtDiaSP.format(new Date());
+  function zonaPorPrazo(deadlineMs, restanteMs) {
+    if (restanteMs < 0) return 'preto';
+    if (restanteMs < 2 * 3600000) return 'vermelho';
+    if (restanteMs < 3 * 3600000) return 'laranja';
+    if (ehHojeBrasil(deadlineMs)) return 'amarelo';
+    return 'verde';
+  }
+  function calcularProximoDespachoMl16h() {
+    const agora = Date.now();
+    const hoje16h = new Date(`${fmtDiaSP.format(new Date(agora))}T16:00:00-03:00`).getTime();
+    return agora < hoje16h ? hoje16h : hoje16h + 24 * 3600000;
+  }
+  function formatarContador(ms) {
+    const neg = ms < 0, t = Math.floor(Math.abs(ms) / 1000);
+    const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60), sg = t % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return (neg ? '-' : '') + (d > 0 ? `${d}d ` : '') + `${pad(h)}:${pad(m)}:${pad(sg)}`;
+  }
+
+  function montarCardsTv(dados) {
+    const cards = [];
+    const ms = (v) => (v ? new Date(v).getTime() : null);
+    (dados.pedidosFlex || []).forEach((p) => {
+      const createdMs = ms(p.date_created);
+      cards.push({ tipo: p.tipo === 'agora' ? 'AGORA' : p.tipo === 'turbo' ? 'TURBO' : 'FLEX', marketplace: 'mercado_livre', conta: p.conta, order_id: p.order_id, itens: p.itens || [],
+        createdMs, deadlineMs: p.deadline ? ms(p.deadline) : createdMs + 21 * 3600000,
+        status: p.categoria || (p.coletado ? 'coletado' : 'aguardando'), coletado_em: p.coletado_em || null, entregue_em: p.entregue_em || null });
+    });
+    (dados.pedidos || []).filter((p) => p.marketplace === 'shopee').forEach((p) => {
+      const createdMs = ms(p.date_created);
+      const st = p.categoria || 'aguardando';
+      cards.push({ tipo: 'TURBO', marketplace: 'shopee', conta: p.conta, order_id: p.order_id, itens: p.itens || [],
+        createdMs, deadlineMs: p.deadline ? ms(p.deadline) : createdMs + 4 * 3600000, status: st,
+        coletado_em: st === 'coletado' ? p.resolvido_em || null : null, entregue_em: st === 'entregue' ? p.resolvido_em || null : null });
+    });
+    (dados.pedidosShopeeTodos || []).forEach((p) => {
+      const createdMs = ms(p.date_created);
+      cards.push({ tipo: 'SHOPEE', marketplace: 'shopee', conta: p.conta, order_id: p.order_id, itens: p.itens || [],
+        createdMs, deadlineMs: p.prazo_entrega ? ms(p.prazo_entrega) : createdMs + 24 * 3600000, status: 'aguardando' });
+    });
+    (dados.pedidosMlTodos || []).forEach((p) => {
+      cards.push({ tipo: 'ML', marketplace: 'mercado_livre', conta: p.conta, order_id: p.order_id, itens: p.itens || [],
+        createdMs: ms(p.date_created), deadlineMs: p.prazo_entrega ? ms(p.prazo_entrega) : calcularProximoDespachoMl16h(), status: 'aguardando' });
+    });
+    const jaTem = new Set(cards.map((c) => String(c.order_id)));
+    [['SHOPEE', 'shopee', dados.pedidosShopeeTodosColetadosHoje], ['ML', 'mercado_livre', dados.pedidosMlTodosColetadosHoje]].forEach(([tipo, mk, lista]) => {
+      (lista || []).forEach((p) => {
+        if (jaTem.has(String(p.order_id))) return;
+        jaTem.add(String(p.order_id));
+        cards.push({ tipo, marketplace: mk, conta: p.conta, order_id: p.order_id, itens: p.itens || [], createdMs: ms(p.date_created),
+          status: p.categoria === 'entregue' ? 'entregue' : 'coletado', coletado_em: p.coletado_em || null, entregue_em: p.entregue_em || null });
+      });
+    });
+    return cards;
+  }
+
+  function tipoDoPedidoStatus(p) {
+    const f = String(p.forma_entrega || '').toLowerCase();
+    if (f.includes('turbo')) return 'TURBO';
+    if (f.includes('flex')) return 'FLEX';
+    return p.marketplace === 'shopee' ? 'SHOPEE' : 'ML';
+  }
+
+  // Junta TV + período. Etapa mais avançada vence (entregue > bipado >
+  // aguardando); cancelado sai do quadro (igual na TV).
+  function montarQuadro() {
+    const porId = new Map();
+    const RANK = { aguardando: 0, bipado: 1, entregue: 2 };
+    const por = (k, col, card) => {
+      const atual = porId.get(k);
+      if (!atual) { porId.set(k, { ...card, col }); return; }
+      const junto = { ...atual, ...Object.fromEntries(Object.entries(card).filter(([, v]) => v != null && v !== '')) };
+      junto.tipo = atual.tipo || card.tipo;
+      junto.col = RANK[col] > RANK[atual.col] ? col : atual.col;
+      porId.set(k, junto);
+    };
+    const tvCards = estado.tv ? montarCardsTv(estado.tv) : [];
+    tvCards.forEach((c) => {
+      if (c.status === 'cancelado' || c.status === 'nao_entregue') return;
+      const col = c.status === 'entregue' ? 'entregue' : c.status === 'coletado' ? 'bipado' : 'aguardando';
+      por(String(c.order_id), col, c);
+    });
+    const cancelados = new Set();
+    ((estado.dados && estado.dados.pedidos) || []).forEach((p) => {
+      const k = String(p.order_id);
+      if (p.etapa === 'cancelado') { cancelados.add(k); return; }
+      if (p.etapa !== 'bipado' && p.etapa !== 'entregue') return;
+      por(k, p.etapa, { tipo: tipoDoPedidoStatus(p), marketplace: p.marketplace, conta: p.conta, order_id: p.order_id, itens: p.itens || [],
+        coletado_em: p.coletado_em || null, entregue_em: p.entregue_em || null, bipado_por: p.bipado_por || null, forma_entrega: p.forma_entrega });
+    });
+    cancelados.forEach((k) => { const c = porId.get(k); if (c && c.col !== 'aguardando') porId.delete(k); });
+    return [...porId.values()];
+  }
+
+  function filtrarQuadro(lista) {
+    const canal = el('f-canal').value, conta = el('f-conta').value, tipo = el('f-tipo').value;
+    const busca = el('f-busca').value.trim().toLowerCase();
+    return lista.filter((c) => {
+      if (canal !== 'todos' && c.marketplace !== canal) return false;
+      if (conta !== 'todos' && c.conta !== conta) return false;
+      if (tipo !== 'todos' && !(tipo === 'TURBO' ? (c.tipo === 'TURBO' || c.tipo === 'AGORA') : c.tipo === tipo)) return false;
+      if (busca) {
+        const txt = [c.order_id, c.bipado_por, ...(c.itens || []).flatMap((i) => [i.sku, i.produto, i.titulo])].join(' ').toLowerCase();
+        if (!txt.includes(busca)) return false;
+      }
+      return true;
+    });
+  }
+
+  function kcardHtml(c) {
+    const itens = c.itens || [];
+    const sku = itens.map((i) => `${i.quantidade || 1}x ${i.sku || i.titulo || i.produto || '—'}`).join(', ') || '—';
+    const prod = itens.map((i) => i.titulo || i.produto || '').filter(Boolean).join(', ');
+    const seloCls = { FLEX: 'selo-flex', TURBO: 'selo-turbo', AGORA: 'selo-agora', SHOPEE: 'selo-shopee', ML: 'selo-ml' }[c.tipo] || 'selo-ml';
+    const seloTxt = c.tipo === 'SHOPEE' ? 'SHOPEE' : c.tipo === 'ML' ? 'ML' : c.tipo;
+    let cls = 'kcard col-' + c.col, faixa = '', rodape;
+    if (c.col === 'aguardando') {
+      cls += ' zona-' + c.zona;
+      if (c.zona === 'preto') faixa = '<div class="kc-faixa">⚠ ATRASADO</div>';
+      rodape = `<span class="kc-cont" data-deadline="${c.deadlineMs}">${formatarContador(c.msRestante)}</span><span>prazo ${esc(fmtHora(c.deadlineMs, !ehHojeBrasil(c.deadlineMs)))}</span>`;
+    } else if (c.col === 'bipado') {
+      rodape = `<span class="kc-feito">📦 Bipado${c.coletado_em ? ' ' + esc(fmtHora(c.coletado_em, true)) : ''}</span>${c.bipado_por ? `<span>por ${esc(c.bipado_por)}</span>` : ''}`;
+    } else {
+      rodape = `<span class="kc-feito">✓ Entregue${c.entregue_em ? ' ' + esc(fmtHora(c.entregue_em, true)) : ''}</span>${c.bipado_por ? `<span>bipou: ${esc(c.bipado_por)}</span>` : ''}`;
+    }
+    return `<article class="${cls}">${faixa}
+      <div class="kc-top"><span class="selo ${seloCls}">${seloTxt}</span><span class="kc-id">#${esc(c.order_id)}</span><span class="kc-conta">${esc(nomeConta(c.conta))}</span></div>
+      <div class="kc-sku" title="${esc(sku)}">${esc(sku)}</div>
+      ${prod ? `<div class="kc-prod" title="${esc(prod)}">${esc(prod)}</div>` : ''}
+      <div class="kc-rodape">${rodape}</div></article>`;
+  }
+
+  function renderQuadro() {
+    const agora = Date.now();
+    const todos = filtrarQuadro(montarQuadro());
+    const cols = { aguardando: [], bipado: [], entregue: [] };
+    todos.forEach((c) => {
+      if (c.col === 'aguardando') { c.msRestante = c.deadlineMs - agora; c.zona = zonaPorPrazo(c.deadlineMs, c.msRestante); }
+      cols[c.col].push(c);
+    });
+    const prioridade = (c) => (c.zona === 'preto' ? 0 : (c.tipo === 'TURBO' || c.tipo === 'AGORA') ? 1 : 2);
+    cols.aguardando.sort((a, b) => prioridade(a) - prioridade(b) || a.msRestante - b.msRestante);
+    const recente = (campo) => (a, b) => (Date.parse(b[campo]) || 0) - (Date.parse(a[campo]) || 0);
+    cols.bipado.sort(recente('coletado_em'));
+    cols.entregue.sort(recente('entregue_em'));
+    const atrasados = cols.aguardando.filter((c) => c.zona === 'preto').length;
+    const turbo = cols.aguardando.filter((c) => c.tipo === 'TURBO' || c.tipo === 'AGORA').length;
+    el('kpis').className = 'kpi-row quatro';
+    el('kpis').innerHTML = [
+      ['Aguardando', '⏳', cols.aguardando.length, `${turbo} Turbo/Agora · igual à TV`, 'tone-warn'],
+      ['Atrasados', '⚠', atrasados, atrasados ? 'prazo já venceu' : 'nenhum atrasado', atrasados ? 'tone-alerta' : 'tone-good'],
+      ['Bipados', '📦', cols.bipado.length, 'saíram do galpão', 'tone-info'],
+      ['Entregues', '✓', cols.entregue.length, 'confirmado pelo marketplace', 'tone-good'],
+    ].map(([r, i, v, sub, tom]) => `<div class="kpi ${tom}"><div class="kpi-top"><span class="kpi-label">${r}</span><span class="kpi-icon" aria-hidden="true">${i}</span></div>
+      <div class="kpi-value">${v}<small>${v === 1 ? 'pedido' : 'pedidos'}</small></div><div class="kpi-sub">${sub}</div></div>`).join('');
+    el('contagem').textContent = `${todos.length} ${todos.length === 1 ? 'pedido' : 'pedidos'}`;
+    const p = estado.dados ? estado.dados.periodo : null;
+    const periodoTxt = p ? (p.de === p.ate ? (p.de === hojeSP() ? 'hoje' : p.de.split('-').reverse().join('/')) : `${p.de.split('-').reverse().join('/')} a ${p.ate.split('-').reverse().join('/')}`) : 'hoje';
+    const coluna = (chave, titulo, sub, vazio) => {
+      const lista = cols[chave];
+      const mostrar = lista.slice(0, LIMITE_POR_COLUNA);
+      return `<section class="kcol col-${chave}" aria-label="${titulo}">
+        <div class="kcol-head"><h3>${titulo}</h3><span class="kcol-qtd">${lista.length}</span></div>
+        <div class="kcol-sub">${sub}</div>
+        <div class="kcol-body">${mostrar.length ? mostrar.map(kcardHtml).join('') : `<div class="kcol-vazio">${vazio}</div>`}
+        ${lista.length > mostrar.length ? `<div class="kcol-mais">+${lista.length - mostrar.length} pedidos (use a busca ou os filtros)</div>` : ''}</div></section>`;
+    };
+    const aviso = estado.tvErro ? `<div class="alert danger" role="alert">Não foi possível carregar a lista ao vivo (coluna Aguardando): ${esc(estado.tvErro)}</div>` : '';
+    el('conteudo').innerHTML = aviso + `<div class="kanban">
+      ${coluna('aguardando', '⏳ Aguardando', 'Agora, igual ao Painel TV: atrasados primeiro, depois Turbo.', estado.tv ? 'Nenhum pedido aguardando — tudo despachado.' : 'Carregando…')}
+      ${coluna('bipado', '📦 Bipado', `Saiu do galpão (${periodoTxt}). Quem bipou aparece depois de "Resolver pendentes" na Expedição.`, 'Nenhum pedido bipado ainda.')}
+      ${coluna('entregue', '✓ Entregue', `Entrega confirmada pela API do marketplace (${periodoTxt}).`, 'Nenhuma entrega confirmada ainda.')}
+    </div>`;
+  }
+
+  function atualizarContadores() {
+    if (estado.visao !== 'quadro' || document.hidden) return;
+    const agora = Date.now();
+    document.querySelectorAll('.kc-cont[data-deadline]').forEach((n) => { n.textContent = formatarContador(Number(n.dataset.deadline) - agora); });
+  }
+
+  async function carregarTv() {
+    try {
+      const params = new URLSearchParams({ pagina: 'status-pedidos' });
+      if (sessaoAtual) params.set('sessao', sessaoAtual.token);
+      const resp = await fetch('/api/dashboard-data?' + params.toString());
+      if (resp.status === 401) { window.RicapetAuth.sair(); return; }
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+      estado.tv = json; estado.tvErro = null;
+    } catch (e) {
+      estado.tvErro = e.message;
+    }
+    if (estado.visao === 'quadro' && estado.dados) render();
+  }
+
   function render() {
+    const quadro = estado.visao === 'quadro';
+    el('btn-quadro').setAttribute('aria-pressed', String(quadro));
+    el('btn-lista').setAttribute('aria-pressed', String(!quadro));
+    el('f-tipo').hidden = !quadro;
+    el('f-forma').hidden = quadro;
+    if (quadro) renderQuadro(); else renderLista();
+  }
+
+  function renderLista() {
+    el('kpis').className = 'kpi-row cinco';
     const base = filtrarBase();
     const cont = { chegou: 0, bipado: 0, entregue: 0, cancelado: 0 };
     base.forEach((p) => { cont[p.etapa] = (cont[p.etapa] || 0) + 1; });
@@ -324,10 +593,10 @@
   function salvarFiltros() {
     try { localStorage.setItem('ricapet_status_pedidos_filtros', JSON.stringify({ canal: el('f-canal').value, conta: el('f-conta').value })); } catch (e) {}
   }
-  ['f-canal', 'f-conta', 'f-forma'].forEach((id) => el(id).addEventListener('change', () => { salvarFiltros(); if (estado.dados) render(); }));
+  ['f-canal', 'f-conta', 'f-forma', 'f-tipo'].forEach((id) => el(id).addEventListener('change', () => { salvarFiltros(); if (estado.dados) render(); }));
   el('f-busca').addEventListener('input', () => { if (estado.dados) render(); });
   el('btn-limpar').addEventListener('click', () => {
-    el('f-canal').value = 'todos'; el('f-conta').value = 'todos'; el('f-forma').value = 'todas'; el('f-busca').value = ''; estado.etapa = 'todas';
+    el('f-canal').value = 'todos'; el('f-conta').value = 'todos'; el('f-forma').value = 'todas'; el('f-tipo').value = 'todos'; el('f-busca').value = ''; estado.etapa = 'todas';
     salvarFiltros(); if (estado.dados) render();
   });
   el('kpis').addEventListener('click', (ev) => {
@@ -343,13 +612,19 @@
   el('f-de').addEventListener('change', () => { if (el('f-ate').value < el('f-de').value) el('f-ate').value = el('f-de').value; carregar(); });
   el('f-ate').addEventListener('change', () => { if (el('f-ate').value < el('f-de').value) el('f-de').value = el('f-ate').value; carregar(); });
   el('btn-hoje').addEventListener('click', () => { const h = hojeSP(); el('f-de').value = h; el('f-ate').value = h; carregar(); });
-  el('btn-atualizar').addEventListener('click', carregar);
+  el('btn-atualizar').addEventListener('click', () => { carregar(); carregarTv(); });
+  const trocarVisao = (v) => { estado.visao = v; try { localStorage.setItem('ricapet_status_pedidos_visao', v); } catch (e) {} if (estado.dados) render(); };
+  el('btn-quadro').addEventListener('click', () => trocarVisao('quadro'));
+  el('btn-lista').addEventListener('click', () => trocarVisao('lista'));
+  setInterval(atualizarContadores, 1000);
+  setInterval(() => { if (!document.hidden && estado.visao === 'quadro') carregarTv(); }, INTERVALO_TV_MS);
   setInterval(() => {
     if (document.hidden) return;
     if (el('f-ate').value >= hojeSP()) carregar();
   }, INTERVALO_AUTO_MS);
 
   carregar();
+  carregarTv();
 })();
 
 // Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma

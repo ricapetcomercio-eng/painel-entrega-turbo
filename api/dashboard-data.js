@@ -19,7 +19,10 @@ module.exports = async (req, res) => {
   // projecao-financeira.html manda ?pagina=projecao-financeira porque usa
   // esta mesma rota pra buscar o campo projecaoFinanceira do payload --
   // resto (index.html/tv.html) usa o default 'dashboard'.
-  const pagina = req.query.pagina === 'projecao-financeira' ? 'projecao-financeira' : 'dashboard';
+  // status-pedidos.html (quadro kanban, dez/2026) também lê a lista ao vivo
+  // da TV por aqui, com a permissão da própria página.
+  const PAGINAS_ACEITAS = ['projecao-financeira', 'status-pedidos'];
+  const pagina = PAGINAS_ACEITAS.includes(req.query.pagina) ? req.query.pagina : 'dashboard';
   if (sessao) {
     const resultado = await obterAdminSessao(sessao, getDb(), pagina);
     if (resultado.erro) {

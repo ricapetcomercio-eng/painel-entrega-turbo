@@ -1158,6 +1158,15 @@ parte); uso no computador do escritório (login + página `status-pedidos` em
   período até +5 dias, nunca além de hoje. Bipado 2x: vale a 1ª bipagem.
 - Busca automática a cada 5 min só com a aba visível e "hoje" no período (a
   coleta de "Todos os pedidos" grava a cada 10-15 min).
+- **Quadro (kanban, dez/2026, padrão da tela; "Lista" continua como antes)**:
+  pedido do Ricardo, acompanhar o status "igual à TV, só que por kanban".
+  Coluna **Aguardando** = exatamente a lista ao vivo do Painel TV (mesmo
+  `/api/dashboard-data`, que passou a aceitar `?pagina=status-pedidos`;
+  mesma regra de prazo, cor, atrasado e ordem — funções copiadas de
+  `tv.html`; se mudar lá, mudar aqui). **Bipado** e **Entregue** juntam os
+  coletados de hoje da TV com o período escolhido (`?visao=status`); etapa
+  mais avançada vence, cancelado sai do quadro. Lista ao vivo busca a cada
+  60s só com a aba visível (só lê `kv_simples`).
 - O robô que mandava as etiquetas no WhatsApp roda no computador do Ricardo
   (`C:\RobotOmie`), fora deste repo — desligar esse envio é lá.
 
