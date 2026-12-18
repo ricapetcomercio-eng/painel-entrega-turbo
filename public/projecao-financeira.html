@@ -66,7 +66,10 @@
   tr.linha-secao.secao-entrada td { background: var(--info-bg); color: var(--text-primary); }
   tr.linha-secao.secao-saida td { background: var(--warning-bg); color: var(--text-primary); }
 
-  .matriz-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  /* A tabela rola dentro do próprio quadro (altura da tela): assim o
+     cabeçalho dos dias fica no topo e a linha SALDO fica sempre visível no
+     rodapé, mesmo com muitas linhas ou rolando para os lados. */
+  .matriz-wrap { overflow: auto; max-height: max(320px, calc(100vh - 250px)); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
   table.matriz { width: max-content; min-width: 100%; border-collapse: collapse; }
   table.matriz th, table.matriz td {
     text-align: right; padding: 7px 10px; font-size: 12.5px; border-bottom: 1px solid var(--border);
@@ -87,6 +90,8 @@
   tr.linha-total td { font-weight: 700; background: var(--surface-2); }
   tr.linha-saldo td { font-weight: 700; background: var(--brand-light); color: var(--brand); }
   tr.linha-saldo td.negativo { background: var(--danger-bg); color: var(--danger-text); }
+  tr.linha-saldo td { position: sticky; bottom: 0; z-index: 1; font-size: 13.5px; box-shadow: 0 -2px 0 var(--border); }
+  tr.linha-saldo td.rotulo, tr.linha-saldo td.col-saldo { z-index: 3; }
   tr.linha-espaco td { border: none; background: transparent; padding: 8px 0; }
   td.editavel { padding: 3px 6px; }
   td.editavel .valor-input-wrap { position: relative; display: inline-block; }
@@ -117,7 +122,7 @@
   .updated-note { font-size: 12px; color: var(--ink-muted); margin: 10px 0 0; }
   /* Resumo do saldo projetado (acima da tabela): responde de cara "o caixa
      fica negativo nos próximos dias?" sem precisar varrer a linha SALDO. */
-  .resumo-saldo { margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius); font-size: 13px; line-height: 1.5; border: 1px solid var(--border); }
+  .resumo-saldo { margin: 0 0 8px; padding: 7px 12px; border-radius: var(--radius-sm, 8px); font-size: 12.5px; line-height: 1.45; border: 1px solid var(--border); }
   .resumo-saldo.ok { background: var(--success-bg); color: var(--success-text); }
   .resumo-saldo.atencao { background: var(--warning-bg); color: var(--warning-text); }
   .resumo-saldo.alerta { background: var(--danger-bg); color: var(--danger-text); font-weight: 600; }
