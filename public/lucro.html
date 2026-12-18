@@ -287,7 +287,7 @@
       }
     });
     const pend = base.filter((v) => v.situacao === 'pendente');
-    if (pend.length) out.push(alerta('', `${pend.length} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, `Somam ${brl(pend.reduce((s, v) => s + v.venda, 0))} e ficaram fora do lucro. A coleta busca esses valores a cada 15 min para vendas dos últimos 7 dias (com mais de 2h); vendas mais antigas precisam de reprocessamento.`));
+    if (pend.length) out.push(alerta('', `${pend.length} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, `Somam ${brl(pend.reduce((s, v) => s + v.venda, 0))} e ficaram fora do lucro. A coleta busca esses valores a cada 15 min para vendas dos últimos 35 dias (com mais de 2h), aos poucos: o mês inteiro se completa em 1 a 2 dias.`));
     const semCusto = base.filter((v) => v.situacao === 'ok' && v.semCusto);
     if (semCusto.length) out.push(alerta('warning', `${semCusto.length} ${semCusto.length === 1 ? 'venda com produto' : 'vendas com produto'} sem custo na TABELA_AUXILIAR`, 'O CMV dessas vendas está incompleto (lucro aparece maior). Cadastre o custo do SKU na planilha auxiliar.'));
     el('alertas').innerHTML = out.join('');
