@@ -438,6 +438,14 @@
   @media (max-width: 480px) {
     .topbar { padding: 10px 16px; }
   }
+  /* Painéis desativados no menu (dez/2026) — mesma regra do fim de
+     tokens-admin.css, que esta página não linka. Mantenha as duas iguais. */
+  .sidebar-link[data-menu-key="concorrencia"],
+  .sidebar-link[data-menu-key="dashboard"],
+  .sidebar-link[data-menu-key="tv"],
+  .sidebar-link[data-menu-key="fechamento"],
+  .sidebar-link[data-menu-key="bi"],
+  .sidebar-link[data-menu-key="transparencia"] { display: none !important; }
 </style>
 </head>
 <body>

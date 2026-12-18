@@ -526,8 +526,17 @@ td.muted, .muted, .zero { color: var(--text-secondary); }
   .brand-text span { display: none; }
 }
 
-/* "Análise de Concorrência" desativada no menu (pedido do Ricardo, dez/2026).
-   Some de todas as páginas; o link direto /?painel=concorrencia continua
-   funcionando. Para reativar, apague esta regra. */
+/* Painéis desativados no menu (pedido do Ricardo, dez/2026): Análise de
+   Concorrência, Dashboard, Painel TV, Fechamento Mensal, BI Estratégico e
+   Transparência Financeira. Só somem do menu lateral de todas as páginas;
+   o endereço direto continua abrindo (a TV do galpão abre tv.html direto e
+   segue funcionando). Para reativar um painel, apague a linha dele aqui e
+   tire a chave de PAGINAS_DESATIVADAS em login.html. */
 .sidebar-link[data-menu-key="concorrencia"],
-#grupoConcorrencia { display: none !important; }
+#grupoConcorrencia,
+.sidebar-link[data-menu-key="dashboard"],
+#grupoVisoes,
+.sidebar-link[data-menu-key="tv"],
+.sidebar-link[data-menu-key="fechamento"],
+.sidebar-link[data-menu-key="bi"],
+.sidebar-link[data-menu-key="transparencia"] { display: none !important; }
