@@ -104,8 +104,6 @@
       return !!emissao && (Date.now() - emissao) <= DURACAO_INATIVIDADE_MS;
     } catch (e) { return false; }
   }
-  if (sessaoValidaEAtiva()) irParaDestino();
-  else sessionStorage.removeItem(CHAVE_SESSAO);
 
   // Antes disso, todo login caía direto no Dashboard ('/') -- quem não
   // tinha essa página liberada (ex.: Geisyanne, com Ponto/Bipagem/Estoque
@@ -145,10 +143,16 @@
     'tv.html': 'tv',
   };
 
+  // Painéis escondidos do menu (dez/2026, ver tokens-admin.css): o login
+  // não manda mais ninguém pra eles por padrão. Super_admin cai na
+  // primeira página ativa da ordem abaixo (Expedição).
+  const PAGINAS_DESATIVADAS = ['dashboard', 'tv', 'fechamento', 'bi', 'transparencia', 'concorrencia'];
   function destinoPadrao(sessao) {
     const paginas = sessao.paginas || [];
-    if (sessao.super_admin || paginas.includes('dashboard')) return '/';
-    const primeira = ORDEM_FALLBACK.find((p) => paginas.includes(p));
+    const ativas = ORDEM_FALLBACK.filter((p) => !PAGINAS_DESATIVADAS.includes(p));
+    if (sessao.super_admin) return PAGINA_PARA_URL[ativas[0]];
+    const primeira = ativas.find((p) => paginas.includes(p))
+      || ORDEM_FALLBACK.find((p) => paginas.includes(p));
     // Sem nenhuma página liberada (admin novo, ainda não configurado em
     // Acessos): cai no Dashboard mesmo, que já mostra a tela "Acesso
     // restrito" com a instrução de pedir liberação ao Ricardo -- mesmo
@@ -184,13 +188,23 @@
       // do login -- exatamente o problema que este arquivo existe pra
       // evitar (bug real: aconteceu de novo em produção com a Geisyanne
       // mesmo depois da 1ª correção, porque ela abre direto pela URL raiz).
-      if (!pagina || sessao.super_admin || (sessao.paginas || []).includes(pagina)) {
+      // Raiz "/" (Dashboard, desativado no menu em dez/2026) não é mais
+      // destino: quem abre a URL raiz cai na página padrão. Link direto pra
+      // outro painel escondido (ex. /fechamento.html) continua sendo seguido.
+      const raizDesativada = pagina === 'dashboard' && /^\/(index\.html)?$/.test(destino.split('?')[0])
+        && !new URLSearchParams(destino.split('?')[1] || '').get('painel');
+      if (!raizDesativada && (!pagina || sessao.super_admin || (sessao.paginas || []).includes(pagina))) {
         location.href = destino;
         return;
       }
     }
     location.href = destinoPadrao(sessao);
   }
+
+  // Chamado só depois de PAGINA_PARA_URL/ORDEM_FALLBACK/PAGINAS_DESATIVADAS
+  // existirem (const antes da declaração dá erro e a página travava no login).
+  if (sessaoValidaEAtiva()) irParaDestino();
+  else sessionStorage.removeItem(CHAVE_SESSAO);
 
   const form = document.getElementById('formLogin');
   const btnEntrar = document.getElementById('btnEntrar');
