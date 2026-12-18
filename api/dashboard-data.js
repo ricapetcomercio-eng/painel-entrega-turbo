@@ -87,6 +87,8 @@ module.exports = async (req, res) => {
     pedidosShopeeTodos: (dadosShopeeTodos && dadosShopeeTodos.pedidos) || [],
     atualizado_em_shopee_todos: (dadosShopeeTodos && dadosShopeeTodos.atualizado_em) || null,
     pedidosMlTodos: (dadosMlTodos && dadosMlTodos.pedidos) || [],
+    pedidosShopeeTodosColetadosHoje: (dadosShopeeTodos && dadosShopeeTodos.coletados_hoje) || [],
+    pedidosMlTodosColetadosHoje: (dadosMlTodos && dadosMlTodos.coletados_hoje) || [],
     atualizado_em_ml_todos: (dadosMlTodos && dadosMlTodos.atualizado_em) || null,
     projecaoFinanceira: projecaoFinanceiraComSite,
     atrasoSemana: atrasoSemana || null,

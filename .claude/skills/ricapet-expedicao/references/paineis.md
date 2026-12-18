@@ -82,6 +82,14 @@ bloco vermelho cheio quando > 0) · Coletados hoje · Atraso total (7 dias) =
 cálculo novo. O "Coletados hoje" atual usa `toDateString()` do navegador
 (ver `inconsistencias.md`) — não copie esse padrão.
 
+**"Coletados hoje" inclui todos os tipos** (dez/2026, pedido do dono): além
+de Flex e Turbo, os pedidos do Shopee geral e do ML geral coletados hoje
+(bipados ou confirmados pela API) vêm no campo `coletados_hoje` dos snapshots
+`ultima_coleta_shopee_todos`/`ultima_coleta_ml_todos` (`listarColetadosHojeTodos`,
+corte de "hoje" em Brasília no servidor) e aparecem na seção, sem duplicar
+pedido que já tem card de Flex/Turbo. O campo `pedidos` continua só com
+aguardando (index.html e analytics-todos-data dependem disso).
+
 ### Filtros e alertas
 
 Filtros: todos, flex, turbo, urgentes (laranja+vermelho+preto), atrasados,

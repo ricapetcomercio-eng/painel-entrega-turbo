@@ -37,7 +37,7 @@ const { registrarHistoricoTurboLive, listarRecentesTurbo } = require('../lib/his
 const { buscarDetalhesShipment, buscarPedidoPorId, montarPedidoGenerico } = require('../lib/mlAllOrders');
 const { buscarClaimsClassificadosPeriodo } = require('../lib/mlClaims');
 const { buscarDevolucoesPorPedido: buscarDevolucoesShopeePorPedido } = require('../lib/shopeeReturns');
-const { registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando } = require('../lib/historicoTodos');
+const { registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos } = require('../lib/historicoTodos');
 const { enviarBalancoMensalSeNecessario } = require('../lib/estoqueSaldo');
 const { coletarProjecaoFinanceira } = require('../lib/mpProjecao');
 const { coletarProjecaoFinanceiraShopee } = require('../lib/shopeeProjecao');
@@ -832,10 +832,15 @@ module.exports = async (req, res) => {
     // dashboard-data.js, só leitura do Turso).
     try {
       const pedidosShopeeAguardando = await listarShopeeAguardando(HORAS_JANELA_SHOPEE_TODOS);
+      // coletados_hoje: só pra seção "Coletados hoje" da TV (ver
+      // listarColetadosHojeTodos). Fica fora de "pedidos" de propósito —
+      // index.html e analytics-todos-data leem "pedidos" como aguardando.
+      const shopeeColetadosHoje = await listarColetadosHojeTodos('shopee');
       await kvSet('entrega_turbo:ultima_coleta_shopee_todos', {
         atualizado_em: new Date().toISOString(),
         pedidos: pedidosShopeeAguardando,
         total: pedidosShopeeAguardando.length,
+        coletados_hoje: shopeeColetadosHoje,
       });
     } catch (err) {
       erros.push({ fonte: 'shopee_todos_snapshot', mensagem: err.message });
@@ -897,10 +902,12 @@ module.exports = async (req, res) => {
       // nenhuma chamada de API nova.
       try {
         const pedidosMlAguardando = await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS);
+        const mlColetadosHoje = await listarColetadosHojeTodos('mercado_livre');
         await kvSet('entrega_turbo:ultima_coleta_ml_todos', {
           atualizado_em: new Date().toISOString(),
           pedidos: pedidosMlAguardando,
           total: pedidosMlAguardando.length,
+          coletados_hoje: mlColetadosHoje,
         });
       } catch (err) {
         erros.push({ fonte: 'ml_todos_snapshot', mensagem: err.message });
