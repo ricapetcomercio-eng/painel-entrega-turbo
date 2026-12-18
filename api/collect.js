@@ -46,6 +46,7 @@ const { obterAdminSessao } = require('../lib/pontoAuth');
 const { calcularAtrasoSemana } = require('../lib/atrasoSemanal');
 const { reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
 const { resolverBipagensPendentes } = require('../lib/bipagemResolver');
+const { preencherCustosPedidos } = require('../lib/lucroVenda');
 
 // Janela de DESCOBERTA de pedidos Turbo novos (não confundir com a
 // reverificação, que cobre qualquer "aguardando" sem limite de idade).
@@ -117,6 +118,11 @@ const TEMPO_MAXIMO_ENTREGAS_ML_MS = 4000;
 // sem teto na Shopee (todas as lojas, todos os lotes de 50).
 const TEMPO_MAXIMO_ENTREGAS_SHOPEE_POR_LOJA_MS = 2500;
 const TEMPO_MAXIMO_RESOLVER_BIPAGEM_MS = 5000;
+// Lucro por venda (dez/2026, aprovado pelo Ricardo): comissão e frete reais de
+// cada pedido novo (ML: 2 chamadas; Shopee: 1 no escrow). A cada 15 min, com
+// teto de 4s por marketplace. Ver lib/lucroVenda.js.
+const INTERVALO_MINIMO_LUCRO_MS = 15 * 60 * 1000;
+const TEMPO_MAXIMO_LUCRO_MS = 4000;
 
 // Processamento em lotes paralelos — bem mais rápido que um por um, ainda
 // gentil com a API do ML (pausa entre lotes, poucas chamadas simultâneas).
@@ -1083,6 +1089,20 @@ module.exports = async (req, res) => {
         erros.push({ fonte: 'bipagem_resolver_auto', mensagem: err.message });
       }
       await kvSet('entrega_turbo:ultima_conferencia_entregas', { ...resumo, em: new Date().toISOString() });
+    });
+  }
+
+  // -------- Lucro por venda: comissão/frete dos pedidos novos — throttle de 15 min --------
+  const ultimaExecucaoLucro = await kvGet('entrega_turbo:ultima_execucao_lucro_ts');
+  if (!ultimaExecucaoLucro || (agora - ultimaExecucaoLucro >= INTERVALO_MINIMO_LUCRO_MS)) {
+    await medirTempo('lucro', async () => {
+      await kvSet('entrega_turbo:ultima_execucao_lucro_ts', agora);
+      try {
+        const r = await preencherCustosPedidos({ tempoMaxMs: TEMPO_MAXIMO_LUCRO_MS });
+        await kvSet('entrega_turbo:ultima_coleta_lucro', { ...r, em: new Date().toISOString() });
+      } catch (err) {
+        erros.push({ fonte: 'lucro_custos', mensagem: err.message });
+      }
     });
   }
 
