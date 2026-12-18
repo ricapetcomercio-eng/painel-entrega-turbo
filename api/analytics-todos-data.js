@@ -608,7 +608,9 @@ function nomeProdutoStatus(item) {
 function etapaDoPedido(p) {
   const st = String(p.status_pedido || '').toLowerCase();
   if (p.cancelado || p.categoria === 'cancelado' || st === 'cancelled') return 'cancelado';
-  if (p.categoria === 'entregue' || p.entregue_em) return 'entregue';
+  // Shopee geral não grava categoria: COMPLETED = entregue (mesma regra de
+  // categoriaPedidoShopee em lib/shopeeOrders.js).
+  if (p.categoria === 'entregue' || p.entregue_em || st === 'completed') return 'entregue';
   if (p.categoria === 'coletado' || p.coletado || p.coletado_em) return 'bipado';
   return 'chegou';
 }
