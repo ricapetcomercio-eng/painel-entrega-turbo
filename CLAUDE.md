@@ -146,6 +146,7 @@ Throttles internos em `api/collect.js` (constantes no topo do arquivo):
 | "Todos os pedidos" ML (BI/dashboard) | 10 min (era 5) | não precisa do ritmo do Flex |
 | Shopee | 15 min | cota limitada do proxy Fixie (IP fixo) |
 | Devoluções | 30 min | mudam devagar |
+| Conferência de entrega (pedidos já bipados, últimos 7 dias) | 1 h | antes ninguém conferia a entrega depois da bipagem (ver Status dos Pedidos) |
 
 ### Painel TV (`tv.html`) também mostra "geral" — não só pedidos com promessa expressa
 
@@ -896,12 +897,12 @@ n_id_pedido (codigo_pedido da Omie)
                                pegar o order_id de verdade — 2 chamadas.
   → resultado vai pra bipagem_diaria.order_id_resolvido
 ```
-- Sob demanda (botão "Resolver pendentes" em `bipagem.html` → `?tipo=
-  bipagem-resolver-pendentes` em `api/debug.js`, sessão pura via
-  `TIPOS_SESSAO_ADMIN`, mesmo padrão do Fluxo de Caixa) — **nunca**
-  automático: até 2 chamadas de API por linha é caro demais pra rodar em
-  loop. Trava de segurança: no máximo `LIMITE_MAXIMO_RESOLVER_BIPAGEM`
-  (50) linhas por clique.
+- Botão "Resolver pendentes" em `bipagem.html` (`?tipo=bipagem-resolver-
+  pendentes` em `api/debug.js`, no máximo 50 linhas por clique) **e, desde
+  dez/2026 (decisão do Ricardo, pra "quem bipou" aparecer sozinho no Status
+  dos Pedidos), automático 1x por hora** no coletor, junto com a conferência
+  de entrega: até 50 linhas, mais recentes primeiro, teto de 8s
+  (`resolverBipagensPendentes`, `lib/bipagemResolver.js`, usada pelos dois).
 - `responderVisaoBipagem` (`api/analytics-todos-data.js`) cruza contra
   `order_id_resolvido`, não mais `n_id_pedido` — pedidos ainda não
   resolvidos ficam de fora do cruzamento (contam em `nao_resolvidos` no
@@ -1167,6 +1168,14 @@ parte); uso no computador do escritório (login + página `status-pedidos` em
   coletados de hoje da TV com o período escolhido (`?visao=status`); etapa
   mais avançada vence, cancelado sai do quadro. Lista ao vivo busca a cada
   60s só com a aba visível (só lê `kv_simples`).
+- **"Entregue" (dez/2026)**: as reconferências só olhavam pedido aguardando,
+  então depois de bipado ninguém conferia a entrega e a coluna ficava vazia.
+  `conferirEntregas` (`api/collect.js`, 1x/hora, aprovado pelo Ricardo) confere
+  pedidos bipados/coletados dos últimos 7 dias ainda sem entrega: Flex em
+  `historico_flex` (grava só se entregou/cancelou, para não desfazer a
+  bipagem), ML geral pelo shipment (1 chamada/pedido, grava só se
+  `delivered`) e Shopee em lotes de 50 (grava só quem mudou de status). Cada
+  parte tem teto de tempo e roda em rodízio. Shopee: entregue = `COMPLETED`.
 - O robô que mandava as etiquetas no WhatsApp roda no computador do Ricardo
   (`C:\RobotOmie`), fora deste repo — desligar esse envio é lá.
 

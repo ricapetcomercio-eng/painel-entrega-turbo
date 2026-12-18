@@ -32,12 +32,12 @@ const { coletarPedidosTurbo, reverificarPedidoTurbo } = require('../lib/shopeeOr
 const { buscarPedidosPeriodo: buscarPedidosPeriodoShopee, buscarDetalhesCompletos: buscarDetalhesCompletosShopee, montarPedidoGenericoShopee } = require('../lib/shopeeOrders');
 const { LOJAS: LOJAS_SHOPEE } = require('../lib/shopeeAuth');
 const { buscarPedidosPeriodo, verificarFlex, montarPedidoFlex, reverificarStatusPedido } = require('../lib/mlFlexOrders');
-const { registrarHistoricoFlex, listarRecentes } = require('../lib/historicoFlex');
+const { registrarHistoricoFlex, listarRecentes, listarColetadosSemEntrega } = require('../lib/historicoFlex');
 const { registrarHistoricoTurboLive, listarRecentesTurbo } = require('../lib/historicoTurboLive');
 const { buscarDetalhesShipment, buscarPedidoPorId, montarPedidoGenerico } = require('../lib/mlAllOrders');
 const { buscarClaimsClassificadosPeriodo } = require('../lib/mlClaims');
 const { buscarDevolucoesPorPedido: buscarDevolucoesShopeePorPedido } = require('../lib/shopeeReturns');
-const { registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos } = require('../lib/historicoTodos');
+const { listarBipadosSemEntrega, registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos } = require('../lib/historicoTodos');
 const { enviarBalancoMensalSeNecessario } = require('../lib/estoqueSaldo');
 const { coletarProjecaoFinanceira } = require('../lib/mpProjecao');
 const { coletarProjecaoFinanceiraShopee } = require('../lib/shopeeProjecao');
@@ -45,6 +45,7 @@ const { coletarContasPagar } = require('../lib/omieContasPagar');
 const { obterAdminSessao } = require('../lib/pontoAuth');
 const { calcularAtrasoSemana } = require('../lib/atrasoSemanal');
 const { reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
+const { resolverBipagensPendentes } = require('../lib/bipagemResolver');
 
 // Janela de DESCOBERTA de pedidos Turbo novos (não confundir com a
 // reverificação, que cobre qualquer "aguardando" sem limite de idade).
@@ -104,6 +105,14 @@ const INTERVALO_MINIMO_ATRASO_SEMANA_MS = 30 * 60 * 1000; // 30 minutos
 // que a conta estourou o limite do Hobby — ~2 rodadas/dia (6h-18h).
 const INTERVALO_MINIMO_BI_MS = 6 * 60 * 60 * 1000; // 6 horas
 const DIAS_JANELA_BI = 35;
+// Conferência de entrega (dez/2026, pedido do Ricardo, aprovado com custo de
+// API: 1x por hora). As reconferências acima só olham pedido AGUARDANDO; depois
+// de bipado/coletado ninguém perguntava de novo ao marketplace, então
+// "Entregue" (tela Status dos Pedidos) ficava sempre vazio. Ver conferirEntregas.
+const INTERVALO_MINIMO_ENTREGAS_MS = 60 * 60 * 1000; // 1 hora
+const DIAS_JANELA_ENTREGAS = 7;
+const TEMPO_MAXIMO_ENTREGAS_FLEX_MS = 3000;
+const TEMPO_MAXIMO_ENTREGAS_ML_MS = 4000;
 
 // Processamento em lotes paralelos — bem mais rápido que um por um, ainda
 // gentil com a API do ML (pausa entre lotes, poucas chamadas simultâneas).
@@ -568,6 +577,106 @@ async function reverificarPendentesShopeeTodos(erros) {
   }
 }
 
+// Começa depois do último pedido conferido na rodada anterior e dá a volta:
+// pedido que demora a ser entregue não trava os outros (cada rodada tem teto
+// de tempo e não chega ao fim de uma lista grande).
+async function emRodizio(chave, lista) {
+  const cursor = (await kvGet(chave)) || 0;
+  const i = lista.findIndex((p) => new Date(p.date_created).getTime() > cursor);
+  return i <= 0 ? lista : lista.slice(i).concat(lista.slice(0, i));
+}
+
+async function conferirEntregas(erros) {
+  const resumo = { flex: 0, ml: 0, shopee: 0, entregues: 0 };
+  // Flex (historico_flex): reverificarStatusPedido já devolve categoria
+  // 'entregue'. Só grava quando ENTREGOU (ou cancelou): o pedido bipado no
+  // galpão pode ainda constar como não coletado no ML, e gravar o resultado
+  // nesse caso voltaria a bipagem para "aguardando".
+  try {
+    const lista = await emRodizio('entrega_turbo:conferencia_entregas_cursor_flex', await listarColetadosSemEntrega(DIAS_JANELA_ENTREGAS));
+    const { resultados, processados } = await processarEmLotes(lista, TEMPO_MAXIMO_ENTREGAS_FLEX_MS, async (pedido) => {
+      try { return await reverificarStatusPedido(pedido); } catch (err) {
+        erros.push({ fonte: `entregas_flex:${pedido.order_id}`, mensagem: err.message }); return null;
+      }
+    });
+    resumo.flex = processados;
+    const prontos = resultados.filter((p) => p.categoria === 'entregue' || p.categoria === 'cancelado');
+    if (prontos.length) await registrarHistoricoFlex(prontos);
+    resumo.entregues += prontos.filter((p) => p.categoria === 'entregue').length;
+    if (processados) await kvSet('entrega_turbo:conferencia_entregas_cursor_flex', new Date(lista[processados - 1].date_created).getTime());
+  } catch (err) {
+    erros.push({ fonte: 'entregas_flex_geral', mensagem: err.message });
+  }
+
+  let candidatos = [];
+  try { candidatos = await listarBipadosSemEntrega(DIAS_JANELA_ENTREGAS); } catch (err) {
+    erros.push({ fonte: 'entregas_lista', mensagem: err.message });
+  }
+
+  // Mercado Livre (geral): 1 chamada por pedido (shipment). Só grava quando
+  // o shipment já foi entregue.
+  try {
+    const ml = await emRodizio('entrega_turbo:conferencia_entregas_cursor_ml',
+      candidatos.filter((p) => p.marketplace === 'mercado_livre' && p.shipment_id));
+    const { resultados, processados } = await processarEmLotes(ml, TEMPO_MAXIMO_ENTREGAS_ML_MS, async (pedido) => {
+      try {
+        const d = await buscarDetalhesShipment(pedido.conta, pedido.shipment_id);
+        if (d.status !== 'delivered' || !d.entregue_em) return null;
+        const horas = (new Date(d.entregue_em).getTime() - new Date(pedido.date_created).getTime()) / (60 * 60 * 1000);
+        const prazoMs = pedido.prazo_entrega ? new Date(pedido.prazo_entrega).getTime() : null;
+        return {
+          ...pedido,
+          status_envio: d.status,
+          status_substatus: d.substatus || pedido.status_substatus,
+          categoria: 'entregue',
+          coletado: true,
+          coletado_em: pedido.coletado_em || d.coletado_em || null,
+          entregue_em: d.entregue_em,
+          horas_ate_entrega: horas,
+          atrasado: prazoMs ? new Date(d.entregue_em).getTime() > prazoMs : pedido.atrasado,
+        };
+      } catch (err) {
+        erros.push({ fonte: `entregas_ml:${pedido.order_id}`, mensagem: err.message }); return null;
+      }
+    });
+    resumo.ml = processados;
+    if (resultados.length) await registrarHistoricoTodos(resultados);
+    resumo.entregues += resultados.length;
+    if (processados) await kvSet('entrega_turbo:conferencia_entregas_cursor_ml', new Date(ml[processados - 1].date_created).getTime());
+  } catch (err) {
+    erros.push({ fonte: 'entregas_ml_geral', mensagem: err.message });
+  }
+
+  // Shopee: 1 chamada a cada 50 pedidos (mesmo caminho da reconferência de
+  // "Todos os pedidos"). Grava só quem mudou de status; categoria/coleta
+  // marcadas pela bipagem são preservadas por registrarHistoricoTodos.
+  // Entregue = status COMPLETED (ver etapaDoPedido em analytics-todos-data.js).
+  try {
+    const porLoja = {};
+    candidatos.filter((p) => p.marketplace === 'shopee' && p.conta)
+      .forEach((p) => { (porLoja[p.conta] = porLoja[p.conta] || []).push(p); });
+    for (const [loja, pedidos] of Object.entries(porLoja)) {
+      const statusAntes = new Map(pedidos.map((p) => [String(p.order_id), p.status_pedido]));
+      for (let i = 0; i < pedidos.length; i += TAMANHO_LOTE_SHOPEE_TODOS_RECHECK) {
+        const lote = pedidos.slice(i, i + TAMANHO_LOTE_SHOPEE_TODOS_RECHECK).map((p) => String(p.order_id));
+        try {
+          const detalhes = await buscarDetalhesCompletosShopee(loja, lote);
+          const mudaram = detalhes.map((d) => montarPedidoGenericoShopee(loja, d))
+            .filter((p) => p.status_pedido && p.status_pedido !== statusAntes.get(String(p.order_id)));
+          if (mudaram.length) await registrarHistoricoTodos(mudaram);
+          resumo.shopee += lote.length;
+          resumo.entregues += mudaram.filter((p) => p.status_pedido === 'COMPLETED').length;
+        } catch (err) {
+          erros.push({ fonte: `entregas_shopee:${loja}`, mensagem: err.message });
+        }
+      }
+    }
+  } catch (err) {
+    erros.push({ fonte: 'entregas_shopee_geral', mensagem: err.message });
+  }
+  return resumo;
+}
+
 // Busca os claims do período UMA vez e já sai classificado em devolução
 // (produto físico voltando) e reclamação (mediação/disputa que nunca virou
 // devolução) — ver lib/mlClaims.js. Uma única rodada de chamadas cobre os
@@ -942,6 +1051,27 @@ module.exports = async (req, res) => {
       } catch (err) {
         erros.push({ fonte: 'atraso_semana', mensagem: err.message });
       }
+    });
+  }
+
+  // -------- Conferência de entrega (pedidos já bipados) — throttle de 1h --------
+  const ultimaConferenciaEntregas = await kvGet('entrega_turbo:ultima_execucao_entregas_ts');
+  if (!ultimaConferenciaEntregas || (agora - ultimaConferenciaEntregas >= INTERVALO_MINIMO_ENTREGAS_MS)) {
+    await medirTempo('entregas', async () => {
+      await kvSet('entrega_turbo:ultima_execucao_entregas_ts', agora);
+      const resumo = await conferirEntregas(erros);
+      // Quem bipou (dez/2026, aprovado pelo Ricardo): resolve até 50 bipagens
+      // pendentes por hora (1-2 chamadas Omie/ML cada), pra o nome aparecer
+      // sozinho na tela Status dos Pedidos sem clicar em "Resolver pendentes".
+      try {
+        const r = await resolverBipagensPendentes(getDb(), { limite: 50, tempoMaxMs: 8000, concorrencia: 4 });
+        resumo.bipagens_resolvidas = r.resolvidos;
+        resumo.bipagens_processadas = r.processados;
+        resumo.bipagens_erros = r.resumoErros;
+      } catch (err) {
+        erros.push({ fonte: 'bipagem_resolver_auto', mensagem: err.message });
+      }
+      await kvSet('entrega_turbo:ultima_conferencia_entregas', { ...resumo, em: new Date().toISOString() });
     });
   }
 
