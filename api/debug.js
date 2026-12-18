@@ -953,6 +953,74 @@ async function debugAguardandoResumo(req, res) {
 // estoque) continuou aparecendo como "aguardando" no bloco "ML geral" da TV
 // — sinal de que o `cancelado` gravado pra esse pedido não bateu com o
 // critério usado na coleta.
+// Etapa 1 da tela "Lucro por venda" (dez/2026): confirma, com pedidos
+// reais, de onde vêm comissão e frete — SÓ LEITURA, não grava nada.
+// ML: order_items[].sale_fee (vem no pedido) + /shipments/{id}/costs
+// (custo de envio do vendedor). Shopee: get_escrow_detail.order_income.
+// Devolve só campos numéricos (nada de nome/endereço de comprador).
+// Uso: ?tipo=lucro-amostra&secret=...&conta=ricapet|thapets&qtd=5
+async function debugLucroAmostra(req, res) {
+  const conta = (req.query.conta || 'ricapet').toLowerCase();
+  const qtd = Math.min(Math.max(parseInt(req.query.qtd, 10) || 5, 1), 10);
+  const db = getDb();
+  const so = (obj) => {
+    const out = {};
+    if (!obj || typeof obj !== 'object') return out;
+    for (const [k, v] of Object.entries(obj)) {
+      if (/(^|_)id$|user|payer|buyer|collector/i.test(k)) continue; // nada que identifique pessoa
+      if (typeof v === 'number' || typeof v === 'boolean') out[k] = v;
+    }
+    return out;
+  };
+  const desde = Date.now() - 10 * 24 * 60 * 60 * 1000;
+  const linhas = async (mkt) => (await db.execute({
+    sql: `SELECT order_id, shipment_id, total_amount, forma_entrega FROM historico_todos
+          WHERE date_created_ts >= ? AND marketplace = ? AND conta = ?
+            AND COALESCE(cancelado, 0) = 0
+          ORDER BY date_created_ts DESC LIMIT ?`,
+    args: [desde, mkt, conta, qtd],
+  })).rows;
+
+  const ml = [];
+  try {
+    const token = await getMLAccessToken(conta);
+    for (const r of await linhas('mercado_livre')) {
+      const item = { forma_entrega: r.forma_entrega, total_amount: r.total_amount };
+      try {
+        const pedido = await mlFetch(`/orders/${r.order_id}`, token);
+        item.pedido = so(pedido);
+        item.itens = (pedido.order_items || []).map((it) => ({ ...so(it), listing_type_id: it.listing_type_id }));
+        item.pagamentos = (pedido.payments || []).map(so);
+        const shipId = r.shipment_id || (pedido.shipping && pedido.shipping.id);
+        if (shipId) {
+          try {
+            const custos = await mlFetch(`/shipments/${shipId}/costs`, token);
+            item.envio_custos = { ...so(custos), senders: (custos.senders || []).map((x) => ({ ...so(x), descontos: (x.discounts || []).map(so) })), receiver: so(custos.receiver) };
+          } catch (e) { item.envio_custos = { erro: e.message }; }
+        }
+      } catch (e) { item.erro = e.message; }
+      ml.push(item);
+    }
+  } catch (e) { ml.push({ erro: e.message }); }
+
+  const shopee = [];
+  try {
+    for (const r of await linhas('shopee')) {
+      const item = { forma_entrega: r.forma_entrega, total_amount: r.total_amount };
+      try {
+        const d = await shopeeGet(conta, '/api/v2/payment/get_escrow_detail', { order_sn: r.order_id });
+        const inc = d.response && d.response.order_income;
+        item.order_income = so(inc);
+        item.itens = ((inc && inc.items) || []).map(so);
+        if (!inc) item.erro = d.error || d.message || 'sem order_income';
+      } catch (e) { item.erro = e.message; }
+      shopee.push(item);
+    }
+  } catch (e) { shopee.push({ erro: e.message }); }
+
+  res.status(200).json({ ok: true, tipo: 'lucro-amostra', conta, mercado_livre: ml, shopee });
+}
+
 async function debugMlOrderRaw(req, res) {
   const conta = req.query.conta;
   const orderId = req.query.order_id;
@@ -4154,6 +4222,7 @@ module.exports = async (req, res) => {
     if (req.query.tipo === 'aguardando-resumo') return await debugAguardandoResumo(req, res);
     if (req.query.tipo === 'ml-recuperar-sem-shipment-id') return await debugMlRecuperarSemShipmentId(req, res);
     if (req.query.tipo === 'ml-order-raw') return await debugMlOrderRaw(req, res);
+    if (req.query.tipo === 'lucro-amostra') return await debugLucroAmostra(req, res);
     if (req.query.tipo === 'flex-status') return await debugFlexStatus(req, res);
     if (req.query.tipo === 'ml-id-teste') return await debugMlIdTeste(req, res);
     if (req.query.tipo === 'historico-todos-row') return await debugHistoricoTodosRow(req, res);
