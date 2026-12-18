@@ -147,6 +147,7 @@ Throttles internos em `api/collect.js` (constantes no topo do arquivo):
 | Shopee | 15 min | cota limitada do proxy Fixie (IP fixo) |
 | Devoluções | 30 min | mudam devagar |
 | Conferência de entrega (pedidos já bipados, últimos 7 dias) | 1 h | antes ninguém conferia a entrega depois da bipagem (ver Status dos Pedidos). Cada parte tem teto de tempo (Flex 3s, ML 4s, Shopee 2,5s por loja, "quem bipou" 5s) — a 1ª rodada sem teto na Shopee levou ~45s |
+| Lucro por venda: comissão/frete de pedidos novos (últimos 7 dias, com mais de 2h) | 15 min | teto de 4s por marketplace; ML 2 chamadas/pedido, Shopee 1 (escrow, via Fixie). Ver "Lucro por venda" |
 
 ### Painel TV (`tv.html`) também mostra "geral" — não só pedidos com promessa expressa
 
@@ -1128,6 +1129,34 @@ administrativa).
 - As regras da nova jornada (42h a partir de 16/12/2026, 40h em dez/2027)
   são premissas informadas pela empresa, não validadas aqui.
 
+## Lucro por venda (`public/lucro.html`, dez/2026)
+
+Tela no estilo do Seconds: lucro de cada venda ML + Shopee. Regras decididas
+pelo Ricardo em 18/12/2026 (detalhe no topo de `lib/lucroVenda.js`):
+
+- lucro bruto = venda − comissão − frete − CMV − imposto; lucro líquido =
+  bruto − custo fixo. Venda = Σ preço × qtd (base do BI).
+- Comissão e frete **reais** por pedido, em `lucro_pedido` (tabela criada
+  sozinha), preenchida pela coleta a cada 15 min (`preencherCustosPedidos`):
+  ML `order_items[].sale_fee × qtd` + `/shipments/{id}/costs` (senders[0].cost);
+  Shopee `get_escrow_detail` (commission+service+transaction fee; frete =
+  −final_shipping_fee). Campos ainda **não conferidos com pedido real**:
+  comparar algumas vendas com o Seconds/marketplace antes de confiar.
+  Falha fica gravada com `erro` e é tentada de novo depois de 6h. Vendas de
+  antes da tela não têm custos (precisariam de reprocessamento, ainda não existe).
+- CMV = custo do SKU (TABELA_AUXILIAR) + "CMV extra" rateado (FIXO GERAL/
+  Comissão Costureiras, Insumos e Frete; grupos FRETE e MARKETING).
+- Imposto = 10% da venda (`IMPOSTO_PCT`).
+- Custo fixo rateado = FIXO COM PESSOAL, FIXO GERAL (menos os 3 acima), IOF,
+  PRESTADOR, SISTEMA, TARIFA BANCARIA, PRONAMP, RETIRADAS/APORTES e SOCIOS.
+  IMPOSTO fica fora. Grupo novo cai em "não classificado" (aviso na tela).
+- Rateio: custos do mês (lançamentos do **Fechamento Mensal**, que já são os
+  do Omie com grupo/categoria — zero chamada nova ao Omie) ÷ faturamento
+  válido ML+Shopee do mesmo mês (`bi_vendas_dia`). Mês sem fechamento usa o
+  último fechado, marcado "estimado"; mês incompleto no BI gera aviso.
+- Leitura: `api/analytics-todos-data.js?visao=lucro` (sessão + página `lucro`,
+  default-deny), no máximo 31 dias; cálculo no navegador.
+
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 
 Substitui o envio de etiquetas no grupo do WhatsApp (pedido do Ricardo): uma
@@ -1324,7 +1353,7 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`

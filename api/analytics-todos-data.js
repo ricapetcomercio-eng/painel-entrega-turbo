@@ -29,7 +29,8 @@ const { getDb } = require('../lib/db');
 const { obterAdminSessao } = require('../lib/pontoAuth');
 const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/registrosPonto');
 const { kvGet, kvSet } = require('../lib/kv');
-const { garantirTabelasBi, reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
+const { garantirTabelasBi, reagregarDias, hojeSaoPaulo, somarDias, pedidoCancelado } = require('../lib/biVendas');
+const { IMPOSTO_PCT, garantirTabelaLucro, somarCustosDoFechamento } = require('../lib/lucroVenda');
 
 const MES_LABELS_BASE = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -701,10 +702,113 @@ async function responderVisaoStatus(req, res) {
   });
 }
 
+// ?visao=lucro — tela "Lucro por venda" (public/lucro.html, dez/2026). Regras
+// no topo de lib/lucroVenda.js. Só lê: historico_todos + lucro_pedido do
+// período (índice de data), o Fechamento do mês (kv) e o faturamento do mês
+// já agregado no BI (bi_vendas_dia). O cálculo do lucro é feito na tela.
+const MAX_DIAS_LUCRO = 31;
+
+// Custo fixo e CMV extra do mês, e o faturamento ML+Shopee do MESMO mês (base
+// do rateio). Mês sem fechamento usa o último mês fechado (estimado).
+async function taxasDoMes(db, mes, indiceFechamento, cache) {
+  if (cache.has(mes)) return cache.get(mes);
+  const fechados = indiceFechamento.map((x) => x.mes).filter((m) => m <= mes).sort();
+  const base = fechados.length ? fechados[fechados.length - 1] : null;
+  let out = { mes, mes_base: base, estimado: base !== mes, custo_fixo: null, cmv_extra: null, faturamento: null, dias_com_faturamento: 0, dias_no_mes: 0, nao_classificados: [] };
+  if (base) {
+    const fech = await kvGet(`entrega_turbo:fechamento:${base}`);
+    const custos = somarCustosDoFechamento(fech);
+    const [ano, m] = base.split('-').map(Number);
+    const diasNoMes = new Date(Date.UTC(ano, m, 0)).getUTCDate();
+    const rs = await db.execute({
+      sql: `SELECT SUM(fat_bruto - fat_cancel - fat_devol) AS fat, COUNT(DISTINCT dia) AS dias
+            FROM bi_vendas_dia WHERE dia >= ? AND dia <= ?`,
+      args: [`${base}-01`, `${base}-${String(diasNoMes).padStart(2, '0')}`],
+    });
+    const linha = rs.rows[0] || {};
+    out = { ...out, custo_fixo: custos.custo_fixo, cmv_extra: custos.cmv_extra, nao_classificados: custos.nao_classificados,
+      faturamento: linha.fat != null ? Math.round(Number(linha.fat) * 100) / 100 : null,
+      dias_com_faturamento: Number(linha.dias) || 0, dias_no_mes: diasNoMes,
+      tem_lancamentos: !!(fech && Array.isArray(fech.lancamentos) && fech.lancamentos.length) };
+  }
+  cache.set(mes, out);
+  return out;
+}
+
+async function responderVisaoLucro(req, res) {
+  const db = getDb();
+  const sessao = await obterAdminSessao(req.query.sessao, db, 'lucro');
+  if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
+  const hoje = hojeSaoPaulo();
+  const de = ehDia(req.query.de) ? req.query.de : `${hoje.slice(0, 7)}-01`;
+  const ate = ehDia(req.query.ate) ? req.query.ate : hoje;
+  if (de > ate) { res.status(400).json({ error: 'Período inválido.' }); return; }
+  if (somarDias(de, MAX_DIAS_LUCRO - 1) < ate) { res.status(400).json({ error: `Escolha no máximo ${MAX_DIAS_LUCRO} dias.` }); return; }
+  const deMs = Date.parse(`${de}T00:00:00${OFFSET_LOJA}`);
+  const ateMs = Date.parse(`${somarDias(ate, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
+
+  await Promise.all([garantirTabelasBi(db), garantirTabelaLucro(db)]);
+  const [pedidos, rsCustos, indice] = await Promise.all([
+    buscarPorPeriodo(deMs, ateMs),
+    db.execute({
+      sql: 'SELECT id_unico, comissao, frete, recebido, erro FROM lucro_pedido WHERE date_created_ts >= ? AND date_created_ts <= ?',
+      args: [deMs, ateMs],
+    }),
+    kvGet('entrega_turbo:fechamento_indice'),
+  ]);
+  const custos = new Map(rsCustos.rows.map((r) => [r.id_unico, r]));
+
+  const vendas = pedidos.map((p) => {
+    const itens = (p.itens || []).map((i) => {
+      const qtd = Number(i.quantidade || i.quantity) || 1;
+      const prod = buscarProdutoPorSku(i.sku);
+      return {
+        sku: i.sku || null,
+        produto: prod.produto !== 'Não mapeado' ? [prod.produto, prod.cor !== '-' ? prod.cor : null, prod.tamanho !== '-' ? prod.tamanho : null].filter(Boolean).join(' · ') : (i.titulo || i.sku || '—'),
+        qtd,
+        preco: typeof i.valor_unitario === 'number' ? i.valor_unitario : null,
+        custo: typeof prod.custo === 'number' ? prod.custo : null,
+      };
+    });
+    const idUnico = `${p.marketplace}:${p.order_id}`;
+    const c = custos.get(idUnico);
+    let situacao = 'ok';
+    if (pedidoCancelado(p)) situacao = 'cancelado';
+    else if (Number(p.devolvido) === 1 || p.devolvido === true) situacao = 'devolvido';
+    else if (!c || c.erro || c.comissao == null) situacao = 'pendente';
+    return {
+      id: idUnico,
+      marketplace: p.marketplace,
+      conta: p.conta,
+      order_id: p.order_id,
+      data: p.date_created,
+      forma_entrega: p.forma_entrega || null,
+      total: typeof p.total_amount === 'number' ? p.total_amount : null,
+      itens,
+      comissao: c && !c.erro ? c.comissao : null,
+      frete: c && !c.erro ? c.frete : null,
+      situacao,
+    };
+  }).sort((a, b) => (Date.parse(b.data) || 0) - (Date.parse(a.data) || 0));
+
+  const meses = [];
+  for (let m = de.slice(0, 7); m <= ate.slice(0, 7); m = somarMeses(m, 1)) meses.push(m);
+  const cache = new Map();
+  const taxas = {};
+  for (const m of meses) taxas[m] = await taxasDoMes(db, m, Array.isArray(indice) ? indice : [], cache);
+
+  const coleta = await kvGet('entrega_turbo:ultima_coleta_lucro');
+  res.status(200).json({ ok: true, periodo: { de, ate }, imposto_pct: IMPOSTO_PCT, taxas, vendas, ultima_coleta_custos: coleta || null });
+}
+
 module.exports = async (req, res) => {
   try {
     if (req.query && req.query.visao === 'bi') {
       await responderVisaoBi(req, res);
+      return;
+    }
+    if (req.query && req.query.visao === 'lucro') {
+      await responderVisaoLucro(req, res);
       return;
     }
     if (req.query && req.query.visao === 'status') {
