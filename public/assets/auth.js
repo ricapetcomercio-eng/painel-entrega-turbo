@@ -26,7 +26,8 @@
   // mais abaixo. Isso aqui é só uma conferência client-side pra reagir na
   // hora (sem esperar uma chamada de API falhar com 401) -- quem realmente
   // barra é o backend (obterAdminSessao), mesmo se essa conta aqui divergir.
-  const DURACAO_INATIVIDADE_MS = 4 * 60 * 60 * 1000; // era 5min; 4h a pedido do dono (04/12/2026)
+  // (sem uso desde dez/2026: a sessão agora vale o dia inteiro, ver tokenExpirado)
+  const DURACAO_INATIVIDADE_MS = 4 * 60 * 60 * 1000;
   const INTERVALO_RENOVAR_MS = 60 * 1000; // renova o token nesse ritmo, só enquanto há atividade
   const INTERVALO_CHECAR_MS = 15 * 1000; // confere expiração nesse ritmo, mesmo sem clique nenhum
   // Mesmo valor de login.html (PONTO_PUBLIC_SECRET) -- gate fraco,
@@ -48,7 +49,11 @@
 
   function tokenExpirado(token) {
     const dados = decodificarToken(token);
-    return !dados || !dados.emissao || (Date.now() - dados.emissao) > DURACAO_INATIVIDADE_MS;
+    // Dez/2026: sessão vale o dia inteiro (fuso de SP), igual a
+    // lib/pontoAuth.js (sessaoDoDiaDeHoje); virou o dia, pede login.
+    if (!dados || !dados.emissao) return true;
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+    return fmt.format(new Date(dados.emissao)) !== fmt.format(new Date());
   }
 
   // Log de segurança (logout/sessão expirada) -- fire-and-forget, nunca

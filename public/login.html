@@ -128,8 +128,9 @@
       if (!sessao || !sessao.token) return false;
       const payload = String(sessao.token).split('.')[0];
       const emissao = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).emissao;
-      const DURACAO_INATIVIDADE_MS = 4 * 60 * 60 * 1000;
-      return !!emissao && (Date.now() - emissao) <= DURACAO_INATIVIDADE_MS;
+      // Dez/2026: vale o dia inteiro (fuso de SP), igual a lib/pontoAuth.js.
+      const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+      return !!emissao && fmt.format(new Date(emissao)) === fmt.format(new Date());
     } catch (e) { return false; }
   }
 

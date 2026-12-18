@@ -1223,6 +1223,12 @@ há cálculo de adicional noturno implementado.
 
 ## Controle de acesso por página (tela Acessos, só super_admin)
 
+**Sessão do painel vale o dia inteiro (dez/2026, pedido do Ricardo)**: o
+login não expira mais por 4h de inatividade; vale até virar o dia no fuso de
+São Paulo (`sessaoDoDiaDeHoje` em `lib/pontoAuth.js`, repetido em
+`assets/auth.js` e `login.html`). Continua em `sessionStorage`: fechar a aba
+ainda pede o PIN de novo.
+
 Além da flag `admin` (que sozinha sempre controlou 100% do acesso ao login
 do painel — quem não tem `admin = 1` nem consegue entrar, só bate ponto),
 existe agora uma camada mais fina: **quais páginas** cada admin pode ver
