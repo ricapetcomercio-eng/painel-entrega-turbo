@@ -1228,8 +1228,8 @@ de fato tinha acesso. `login.html` (`irParaDestino`/`destinoPadrao`) agora
 usa o `paginas`/`super_admin` que `debugPontoLogin` já devolve no login pra
 escolher o destino: super_admin ou quem tem `dashboard` continua caindo em
 `/` como antes; quem não tem, cai na primeira página que tiver, na ordem
-`bipagem` → `estoque` → `ponto` → `projecao-financeira` → `fechamento` → `bi` →
-`transparencia` → `status-pedidos` → `tv` → `concorrencia`. Sem
+`status-pedidos` → `ponto` → `projecao-financeira` → `bipagem` → `estoque` →
+`fechamento` → `bi` → `transparencia` → `tv` → `concorrencia` (ordem do menu, dez/2026). Sem
 nenhuma página liberada, continua caindo no Dashboard (mesmo resultado de
 antes — a tela de "Acesso restrito" com a instrução de pedir liberação ao
 Ricardo). `?redirect=` explícito só tem prioridade quando aponta pra uma
@@ -1256,8 +1256,13 @@ Transparência Financeira. Regra no fim de `public/assets/tokens-admin.css`
 (e repetida no `<style>` de `bipagem-v2.html`, que não linka esse CSS)
 esconde os links em todas as páginas; o endereço direto continua abrindo
 (a TV do galpão abre `tv.html` direto). `login.html` (`PAGINAS_DESATIVADAS`)
-não manda mais ninguém para eles por padrão: super_admin cai em Expedição,
-e quem abre a raiz `/` sem sessão vai para a 1ª página ativa liberada. Para
+não manda mais ninguém para eles por padrão: super_admin cai em Status dos
+Pedidos, e quem abre a raiz `/` sem sessão vai para a 1ª página ativa
+liberada. Ordem padrão do menu (e do destino depois do login): Status dos
+Pedidos, Controle de Ponto, Fluxo de Caixa, Performance Expedição, Estoque
+Adesivo, Acessos. A ordem que cada pessoa arrasta com o lápis fica em
+`localStorage['ricapet_ordem_menu_sidebar_v2']` (chave trocada quando a
+ordem padrão mudou, para ninguém ficar preso na ordem antiga). Para
 reativar um painel, apagar a linha dele nas duas regras de CSS e tirar a
 chave de `PAGINAS_DESATIVADAS`.
 
