@@ -101,7 +101,7 @@ KPI, `--radius-sm`/8px em botão e input, `--radius-pill` em badge e chip.
 Sombra sempre leve (`0 1px 3px var(--shadow)`, um pouco mais no hover).
 Espaçamento em passos de 4 (4, 8, 12, 16, 18/20, 24); conteúdo em `.shell`
 com `max-width: 1320px`, padding `20px 24px`, `gap: 18px` entre blocos.
-Bordas de 1px; tracejada só em `.alert`.
+Bordas de 1px; tracejada só em `.empty-state` (o `.alert` usa borda cheia suave + faixa de 3px à esquerda na cor do tom).
 
 **Ícones:** SVG inline, traço (`fill="none" stroke="currentColor"
 stroke-width="2"`, viewBox 24), 16-18px. Herdam a cor do texto. Emoji é

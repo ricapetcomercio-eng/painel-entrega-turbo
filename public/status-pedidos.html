@@ -87,6 +87,8 @@
   .kc-cont { font-size: 17px; font-weight: 800; color: var(--text-primary); }
   .kcard.zona-preto .kc-cont { color: var(--danger-text); font-size: 19px; }
   .kc-feito { font-weight: 600; }
+  .kc-quem { font-size: 12px; color: var(--text-primary); background: var(--bg-card-2); border-radius: var(--radius-sm); padding: 4px 8px; margin-top: 2px; }
+  .kc-quem.pendente { color: var(--text-secondary); font-style: italic; }
   .kcard.col-entregue .kc-feito { color: var(--success-text); }
   @media (max-width: 1000px) { .kanban { grid-template-columns: 1fr; } .kcol { max-height: none; } .kpi-row.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .kpi-row.cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -452,15 +454,18 @@
       if (c.zona === 'preto') faixa = '<div class="kc-faixa">⚠ ATRASADO</div>';
       rodape = `<span class="kc-cont" data-deadline="${c.deadlineMs}">${formatarContador(c.msRestante)}</span><span>prazo ${esc(fmtHora(c.deadlineMs, !ehHojeBrasil(c.deadlineMs)))}</span>`;
     } else if (c.col === 'bipado') {
-      rodape = `<span class="kc-feito">📦 Bipado${c.coletado_em ? ' ' + esc(fmtHora(c.coletado_em, true)) : ''}</span>${c.bipado_por ? `<span>por ${esc(c.bipado_por)}</span>` : ''}`;
+      rodape = `<span class="kc-feito">📦 Bipado${c.coletado_em ? ' ' + esc(fmtHora(c.coletado_em, true)) : ''}</span>`;
     } else {
-      rodape = `<span class="kc-feito">✓ Entregue${c.entregue_em ? ' ' + esc(fmtHora(c.entregue_em, true)) : ''}</span>${c.bipado_por ? `<span>bipou: ${esc(c.bipado_por)}</span>` : ''}`;
+      rodape = `<span class="kc-feito">✓ Entregue${c.entregue_em ? ' ' + esc(fmtHora(c.entregue_em, true)) : ''}</span>`;
     }
+    // Quem bipou sempre visível em Bipado/Entregue (pedido do Ricardo, dez/2026).
+    const quem = c.col === 'aguardando' ? ''
+      : `<div class="kc-quem${c.bipado_por ? '' : ' pendente'}">👤 ${c.bipado_por ? 'Bipado por <b>' + esc(c.bipado_por) + '</b>' : 'Quem bipou: ainda não identificado'}</div>`;
     return `<article class="${cls}">${faixa}
       <div class="kc-top"><span class="selo ${seloCls}">${seloTxt}</span><span class="kc-id">#${esc(c.order_id)}</span><span class="kc-conta">${esc(nomeConta(c.conta))}</span></div>
       <div class="kc-sku" title="${esc(sku)}">${esc(sku)}</div>
       ${prod ? `<div class="kc-prod" title="${esc(prod)}">${esc(prod)}</div>` : ''}
-      <div class="kc-rodape">${rodape}</div></article>`;
+      <div class="kc-rodape">${rodape}</div>${quem}</article>`;
   }
 
   function renderQuadro() {
