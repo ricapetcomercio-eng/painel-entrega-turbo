@@ -31,6 +31,7 @@ const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/re
 const { kvGet, kvSet } = require('../lib/kv');
 const { garantirTabelasBi, reagregarDias, hojeSaoPaulo, somarDias, pedidoCancelado } = require('../lib/biVendas');
 const { IMPOSTO_PCT, garantirTabelaLucro, somarCustosDoFechamento } = require('../lib/lucroVenda');
+const { lerMetasLucro } = require('../lib/lucroMetas');
 const { CHAVE: CHAVE_CUSTOS_OMIE, custosOmieDoMes } = require('../lib/lucroOmie');
 
 const MES_LABELS_BASE = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -771,7 +772,7 @@ async function responderVisaoLucro(req, res) {
   const ateMs = Date.parse(`${somarDias(ate, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
 
   await Promise.all([garantirTabelasBi(db), garantirTabelaLucro(db)]);
-  const [pedidos, rsCustos, indice, omieSalvo] = await Promise.all([
+  const [pedidos, rsCustos, indice, omieSalvo, metas] = await Promise.all([
     buscarPorPeriodo(deMs, ateMs),
     db.execute({
       sql: 'SELECT id_unico, comissao, frete, recebido, erro FROM lucro_pedido WHERE date_created_ts >= ? AND date_created_ts <= ?',
@@ -779,6 +780,7 @@ async function responderVisaoLucro(req, res) {
     }),
     kvGet('entrega_turbo:fechamento_indice'),
     kvGet(CHAVE_CUSTOS_OMIE),
+    lerMetasLucro(),
   ]);
   const custos = new Map(rsCustos.rows.map((r) => [r.id_unico, r]));
 
@@ -822,7 +824,7 @@ async function responderVisaoLucro(req, res) {
   for (const m of meses) taxas[m] = await taxasDoMes(db, m, Array.isArray(indice) ? indice : [], cache, omieSalvo);
 
   const coleta = await kvGet('entrega_turbo:ultima_coleta_lucro');
-  res.status(200).json({ ok: true, periodo: { de, ate }, imposto_pct: IMPOSTO_PCT, taxas, vendas, ultima_coleta_custos: coleta || null });
+  res.status(200).json({ ok: true, periodo: { de, ate }, imposto_pct: IMPOSTO_PCT, taxas, vendas, metas, ultima_coleta_custos: coleta || null });
 }
 
 module.exports = async (req, res) => {
