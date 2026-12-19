@@ -31,6 +31,7 @@ const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/re
 const { kvGet, kvSet } = require('../lib/kv');
 const { garantirTabelasBi, reagregarDias, hojeSaoPaulo, somarDias, pedidoCancelado } = require('../lib/biVendas');
 const { IMPOSTO_PCT, garantirTabelaLucro, somarCustosDoFechamento } = require('../lib/lucroVenda');
+const { CHAVE: CHAVE_CUSTOS_OMIE, custosOmieDoMes } = require('../lib/lucroOmie');
 
 const MES_LABELS_BASE = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -710,26 +711,48 @@ const MAX_DIAS_LUCRO = 31;
 
 // Custo fixo e CMV extra do mês, e o faturamento ML+Shopee do MESMO mês (base
 // do rateio). Mês sem fechamento usa o último mês fechado (estimado).
-async function taxasDoMes(db, mes, indiceFechamento, cache) {
+async function faturamentoDoMes(db, mes) {
+  const [ano, m] = mes.split('-').map(Number);
+  const diasNoMes = new Date(Date.UTC(ano, m, 0)).getUTCDate();
+  const rs = await db.execute({
+    sql: `SELECT SUM(fat_bruto - fat_cancel - fat_devol) AS fat, COUNT(DISTINCT dia) AS dias
+          FROM bi_vendas_dia WHERE dia >= ? AND dia <= ?`,
+    args: [`${mes}-01`, `${mes}-${String(diasNoMes).padStart(2, '0')}`],
+  });
+  const linha = rs.rows[0] || {};
+  return {
+    faturamento: linha.fat != null ? Math.round(Number(linha.fat) * 100) / 100 : null,
+    dias_com_faturamento: Number(linha.dias) || 0,
+    dias_no_mes: diasNoMes,
+  };
+}
+
+// Fonte dos custos do mês (Ricardo, 18/12/2026): o Omie (contas pagas no mês,
+// buscadas 1x/dia, lib/lucroOmie.js) vale sempre que tiver o mês; sem Omie,
+// usa o último Fechamento Mensal até o mês (marcado "estimado" se for outro).
+async function taxasDoMes(db, mes, indiceFechamento, cache, omieSalvo) {
   if (cache.has(mes)) return cache.get(mes);
-  const fechados = indiceFechamento.map((x) => x.mes).filter((m) => m <= mes).sort();
-  const base = fechados.length ? fechados[fechados.length - 1] : null;
-  let out = { mes, mes_base: base, estimado: base !== mes, custo_fixo: null, cmv_extra: null, faturamento: null, dias_com_faturamento: 0, dias_no_mes: 0, nao_classificados: [] };
-  if (base) {
-    const fech = await kvGet(`entrega_turbo:fechamento:${base}`);
-    const custos = somarCustosDoFechamento(fech);
-    const [ano, m] = base.split('-').map(Number);
-    const diasNoMes = new Date(Date.UTC(ano, m, 0)).getUTCDate();
-    const rs = await db.execute({
-      sql: `SELECT SUM(fat_bruto - fat_cancel - fat_devol) AS fat, COUNT(DISTINCT dia) AS dias
-            FROM bi_vendas_dia WHERE dia >= ? AND dia <= ?`,
-      args: [`${base}-01`, `${base}-${String(diasNoMes).padStart(2, '0')}`],
-    });
-    const linha = rs.rows[0] || {};
-    out = { ...out, custo_fixo: custos.custo_fixo, cmv_extra: custos.cmv_extra, nao_classificados: custos.nao_classificados,
-      faturamento: linha.fat != null ? Math.round(Number(linha.fat) * 100) / 100 : null,
-      dias_com_faturamento: Number(linha.dias) || 0, dias_no_mes: diasNoMes,
-      tem_lancamentos: !!(fech && Array.isArray(fech.lancamentos) && fech.lancamentos.length) };
+  const hojeMes = hojeSaoPaulo().slice(0, 7);
+  const omie = custosOmieDoMes(omieSalvo, mes);
+  let out;
+  if (omie) {
+    const custos = somarCustosDoFechamento({ lancamentos: omie.lancamentos });
+    out = { mes, mes_base: mes, fonte: 'omie', estimado: false, mes_em_andamento: mes === hojeMes,
+      omie_em: omie.em, omie_contas: omie.contas, omie_faltando: omie.faltando, omie_erros: omie.erros, omie_truncado: omie.truncado,
+      custo_fixo: custos.custo_fixo, cmv_extra: custos.cmv_extra, nao_classificados: custos.nao_classificados,
+      tem_lancamentos: omie.lancamentos.length > 0, ...(await faturamentoDoMes(db, mes)) };
+    // Mês em andamento: compara custo pago até hoje com o faturamento até hoje.
+    if (out.mes_em_andamento) out.dias_no_mes = Number(hojeSaoPaulo().slice(8, 10));
+  } else {
+    const fechados = indiceFechamento.map((x) => x.mes).filter((m) => m <= mes).sort();
+    const base = fechados.length ? fechados[fechados.length - 1] : null;
+    out = { mes, mes_base: base, fonte: base ? 'fechamento' : null, estimado: base !== mes, custo_fixo: null, cmv_extra: null, faturamento: null, dias_com_faturamento: 0, dias_no_mes: 0, nao_classificados: [] };
+    if (base) {
+      const fech = await kvGet(`entrega_turbo:fechamento:${base}`);
+      const custos = somarCustosDoFechamento(fech);
+      out = { ...out, custo_fixo: custos.custo_fixo, cmv_extra: custos.cmv_extra, nao_classificados: custos.nao_classificados,
+        tem_lancamentos: !!(fech && Array.isArray(fech.lancamentos) && fech.lancamentos.length), ...(await faturamentoDoMes(db, base)) };
+    }
   }
   cache.set(mes, out);
   return out;
@@ -748,13 +771,14 @@ async function responderVisaoLucro(req, res) {
   const ateMs = Date.parse(`${somarDias(ate, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
 
   await Promise.all([garantirTabelasBi(db), garantirTabelaLucro(db)]);
-  const [pedidos, rsCustos, indice] = await Promise.all([
+  const [pedidos, rsCustos, indice, omieSalvo] = await Promise.all([
     buscarPorPeriodo(deMs, ateMs),
     db.execute({
       sql: 'SELECT id_unico, comissao, frete, recebido, erro FROM lucro_pedido WHERE date_created_ts >= ? AND date_created_ts <= ?',
       args: [deMs, ateMs],
     }),
     kvGet('entrega_turbo:fechamento_indice'),
+    kvGet(CHAVE_CUSTOS_OMIE),
   ]);
   const custos = new Map(rsCustos.rows.map((r) => [r.id_unico, r]));
 
@@ -795,7 +819,7 @@ async function responderVisaoLucro(req, res) {
   for (let m = de.slice(0, 7); m <= ate.slice(0, 7); m = somarMeses(m, 1)) meses.push(m);
   const cache = new Map();
   const taxas = {};
-  for (const m of meses) taxas[m] = await taxasDoMes(db, m, Array.isArray(indice) ? indice : [], cache);
+  for (const m of meses) taxas[m] = await taxasDoMes(db, m, Array.isArray(indice) ? indice : [], cache, omieSalvo);
 
   const coleta = await kvGet('entrega_turbo:ultima_coleta_lucro');
   res.status(200).json({ ok: true, periodo: { de, ate }, imposto_pct: IMPOSTO_PCT, taxas, vendas, ultima_coleta_custos: coleta || null });

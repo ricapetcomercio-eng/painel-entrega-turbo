@@ -47,6 +47,7 @@ const { calcularAtrasoSemana } = require('../lib/atrasoSemanal');
 const { reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
 const { resolverBipagensPendentes } = require('../lib/bipagemResolver');
 const { preencherCustosPedidos } = require('../lib/lucroVenda');
+const { atualizarCustosOmie } = require('../lib/lucroOmie');
 
 // Janela de DESCOBERTA de pedidos Turbo novos (não confundir com a
 // reverificação, que cobre qualquer "aguardando" sem limite de idade).
@@ -123,6 +124,11 @@ const TEMPO_MAXIMO_RESOLVER_BIPAGEM_MS = 5000;
 // teto de 4s por marketplace. Ver lib/lucroVenda.js.
 const INTERVALO_MINIMO_LUCRO_MS = 15 * 60 * 1000;
 const TEMPO_MAXIMO_LUCRO_MS = 4000;
+// Custos do mês no Omie para o Lucro por venda (Ricardo, 18/12/2026: 1x por
+// dia). A cada 10 min o coletor confere se alguma das 4 combinações (mês atual
+// e anterior × Ricapet/Thapets) ainda não foi buscada hoje e busca UMA.
+const INTERVALO_MINIMO_LUCRO_OMIE_MS = 10 * 60 * 1000;
+const TEMPO_MAXIMO_LUCRO_OMIE_MS = 8000;
 
 // Processamento em lotes paralelos — bem mais rápido que um por um, ainda
 // gentil com a API do ML (pausa entre lotes, poucas chamadas simultâneas).
@@ -1102,6 +1108,19 @@ module.exports = async (req, res) => {
         await kvSet('entrega_turbo:ultima_coleta_lucro', { ...r, em: new Date().toISOString() });
       } catch (err) {
         erros.push({ fonte: 'lucro_custos', mensagem: err.message });
+      }
+    });
+  }
+
+  const ultimaExecucaoLucroOmie = await kvGet('entrega_turbo:ultima_execucao_lucro_omie_ts');
+  if (!ultimaExecucaoLucroOmie || (agora - ultimaExecucaoLucroOmie >= INTERVALO_MINIMO_LUCRO_OMIE_MS)) {
+    await medirTempo('lucro_omie', async () => {
+      await kvSet('entrega_turbo:ultima_execucao_lucro_omie_ts', agora);
+      try {
+        const r = await atualizarCustosOmie({ tempoMaxMs: TEMPO_MAXIMO_LUCRO_OMIE_MS });
+        if (r && r.erro) erros.push({ fonte: `lucro_omie:${r.conta}:${r.mes}`, mensagem: r.erro });
+      } catch (err) {
+        erros.push({ fonte: 'lucro_omie', mensagem: err.message });
       }
     });
   }

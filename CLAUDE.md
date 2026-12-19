@@ -147,6 +147,7 @@ Throttles internos em `api/collect.js` (constantes no topo do arquivo):
 | Shopee | 15 min | cota limitada do proxy Fixie (IP fixo) |
 | Devoluções | 30 min | mudam devagar |
 | Conferência de entrega (pedidos já bipados, últimos 7 dias) | 1 h | antes ninguém conferia a entrega depois da bipagem (ver Status dos Pedidos). Cada parte tem teto de tempo (Flex 3s, ML 4s, Shopee 2,5s por loja, "quem bipou" 5s) — a 1ª rodada sem teto na Shopee levou ~45s |
+| Lucro por venda: custos do mês no Omie (contas pagas, mês atual e anterior) | 1x/dia por mês × conta (confere a cada 10 min) | teto de 8s, 1 combinação por rodada |
 | Lucro por venda: comissão/frete de pedidos (últimos 35 dias, com mais de 2h) | 15 min | teto de 4s por marketplace; ML 2 chamadas/pedido, Shopee 1 (escrow, via Fixie). Ver "Lucro por venda" |
 
 ### Painel TV (`tv.html`) também mostra "geral" — não só pedidos com promessa expressa
@@ -1153,10 +1154,17 @@ pelo Ricardo em 18/12/2026 (detalhe no topo de `lib/lucroVenda.js`):
   mais (Ricardo, 18/12/2026) grupos que começam com ADS, AFILIADOS, FULL ou
   MINHA PAGINA, CANCELAMENTO DE TARIFAS, SITE e lançamento sem REFERENCIA,
   de qualquer conta. IMPOSTO e IMPOSTOS ML (prefixo IMPOSTO) ficam fora. Grupo novo cai em "não classificado" (aviso na tela).
-- Rateio: custos do mês (lançamentos do **Fechamento Mensal**, que já são os
-  do Omie com grupo/categoria — zero chamada nova ao Omie) ÷ faturamento
-  válido ML+Shopee do mesmo mês (`bi_vendas_dia`). Mês sem fechamento usa o
-  último fechado, marcado "estimado"; mês incompleto no BI gera aviso.
+- Rateio: custos do mês ÷ faturamento válido ML+Shopee do mesmo mês
+  (`bi_vendas_dia`). Fonte dos custos (Ricardo, 18/12/2026): **Omie direto**
+  (`lib/lucroOmie.js`) — contas PAGAS no mês pela data do pagamento,
+  Ricapet + Thapets, `ListarMovimentos` + `ListarCategorias` (grupo =
+  categoria "pai"). Vale sempre que o Omie tiver o mês. O coletor confere a
+  cada 10 min e busca 1 vez por dia cada combinação (mês atual e anterior ×
+  conta), uma por rodada, teto de 8s; guarda só o total por grupo/categoria
+  em kv `entrega_turbo:lucro_custos_omie` (com `diagnostico` dos campos,
+  ainda **não conferidos com resposta real**). Mês atual compara o pago até
+  hoje com o faturamento até hoje. Sem Omie, usa o último **Fechamento
+  Mensal** até o mês, marcado "estimado"; mês incompleto no BI gera aviso.
 - Leitura: `api/analytics-todos-data.js?visao=lucro` (sessão + página `lucro`,
   default-deny), no máximo 31 dias; cálculo no navegador.
 
