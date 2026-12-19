@@ -1167,6 +1167,17 @@ pelo Ricardo em 18/12/2026 (detalhe no topo de `lib/lucroVenda.js`):
   Mensal** até o mês, marcado "estimado"; mês incompleto no BI gera aviso.
 - Leitura: `api/analytics-todos-data.js?visao=lucro` (sessão + página `lucro`,
   default-deny), no máximo 31 dias; cálculo no navegador.
+- **Aba "Meta × atingido" (dez/2026)**: a partir do modelo de planilha do
+  Ricardo. Meta = % sobre o faturamento (comissão **+ frete**, CMV do produto,
+  imposto, custo variável = CMV extra do Omie) + custo fixo em R$/mês, meta de
+  faturamento opcional e faturamentos da simulação — digitados na própria aba
+  e salvos em kv `entrega_turbo:lucro_metas` (`lib/lucroMetas.js`, rota
+  `?tipo=lucro-metas-set`, sessão + página `lucro`). Valores em R$ nunca ficam
+  no código (repo público). Atingido = mesmos números da aba Vendas, só das
+  vendas com lucro calculado (ML + Shopee). Custo fixo da meta no período =
+  meta do mês × fração de dias × parte das vendas do filtro. Mostra também
+  ponto de equilíbrio (custo fixo ÷ (1 − soma dos %)) e a simulação por
+  faturamento. Tudo calculado no navegador.
 
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 

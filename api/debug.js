@@ -21,6 +21,7 @@ const { importarContagemFisica, importarSaldoDaPlanilha, completarCatalogoFaltan
 const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/registrosPonto');
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
+const { gravarMetasLucro } = require('../lib/lucroMetas');
 
 const TABELAS_SQL = [
   `CREATE TABLE IF NOT EXISTS kv_simples (
@@ -3322,6 +3323,17 @@ async function debugTransparenciaPremissasSet(req, res) {
   res.status(200).json({ ok: true, tipo: 'transparencia-premissas-set', premissas });
 }
 
+// Metas da aba "Metas" do Lucro por venda (public/lucro.html). Grava só o
+// objeto de metas (lista de permissão em lib/lucroMetas.js).
+async function debugLucroMetasSet(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, metas }' }); return; }
+  const db = getDb();
+  const admin = await exigirAdmin(req, res, db, 'lucro');
+  if (!admin) return;
+  const metas = await gravarMetasLucro((req.body && req.body.metas) || {}, admin.nome);
+  res.status(200).json({ ok: true, tipo: 'lucro-metas-set', metas });
+}
+
 // Fluxo de Caixa: pedaços de dado mantidos manualmente (não vêm de nenhuma
 // API) — o saldo bancário atual de cada empresa (ponto de partida do saldo
 // acumulado projetado), a previsão diária de vendas do site próprio
@@ -3531,7 +3543,7 @@ const TIPOS_PUBLICOS_APPMAX = new Set(['appmax-webhook']);
 const TIPOS_SESSAO_ADMIN = new Set([
   'fluxo-caixa-config-get', 'fluxo-caixa-config-set', 'acessos-listar', 'acessos-definir',
   'bipagem-resolver-pendentes', 'ponto-renovar-sessao', 'acessos-historico', 'fechamento-dados',
-  'transparencia-dados', 'transparencia-premissas-set',
+  'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set',
 ]);
 
 module.exports = async (req, res) => {
@@ -3547,6 +3559,7 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'fechamento-dados') return await debugFechamentoDados(req, res);
       if (req.query.tipo === 'transparencia-dados') return await debugTransparenciaDados(req, res);
       if (req.query.tipo === 'transparencia-premissas-set') return await debugTransparenciaPremissasSet(req, res);
+      if (req.query.tipo === 'lucro-metas-set') return await debugLucroMetasSet(req, res);
     } catch (err) {
       res.status(500).json({ error: err.message });
       return;
