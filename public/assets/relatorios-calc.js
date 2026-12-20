@@ -69,7 +69,38 @@
     return out;
   }
 
-  const api = { STATUS_SHOPEE, chaveConta, calcularVenda, passaStatus, somar, faixas };
+  // Lucratividade de um anúncio (1 unidade, preço de hoje). ML: comissão, T.O.
+  // e frete vêm do marketplace; Shopee: % médio real das vendas da loja
+  // (taxasShopee[conta]), marcado como estimado.
+  function calcularAnuncio(a, cfg, taxasShopee) {
+    const c = (cfg && cfg.contas && cfg.contas[chaveConta(a)]) || { custo_fixo_pct: 0, imposto_pct: 0, lucro_ideal_pct: 0 };
+    const venda = typeof a.preco === 'number' ? a.preco : 0;
+    let comissao; let to; let frete; let estimado = false; let semTaxa = false;
+    if (a.marketplace === 'shopee') {
+      const t = taxasShopee && taxasShopee[String(a.conta || '').toLowerCase()];
+      estimado = true; semTaxa = !t;
+      comissao = t ? venda * t.comissao_pct / 100 : 0;
+      frete = t ? venda * t.frete_pct / 100 : 0;
+      to = 0;
+    } else {
+      comissao = typeof a.comissao === 'number' ? a.comissao : 0;
+      to = typeof a.taxa_fixa === 'number' ? a.taxa_fixa : 0;
+      frete = typeof a.frete === 'number' ? a.frete : 0;
+    }
+    const semCmv = typeof a.custo !== 'number';
+    const cmv = semCmv ? 0 : a.custo;
+    const bruto = venda - comissao - to - frete;
+    const fixo = venda * c.custo_fixo_pct / 100;
+    const imposto = venda * c.imposto_pct / 100;
+    const lucro = bruto - cmv - fixo - imposto;
+    const pct = venda ? lucro / venda : 0;
+    const faixa = lucro < 0 ? 'prejuizo' : (pct * 100 < c.lucro_ideal_pct ? 'abaixo' : 'acima');
+    const vendidos = typeof a.vendidos_30d === 'number' ? a.vendidos_30d : 0;
+    return { ...a, chave_conta: chaveConta(a), venda, comissao, to, frete, bruto, cmv, semCmv, fixo, imposto, lucro, pct, faixa, estimado, semTaxa,
+      lucro_ideal_pct: c.lucro_ideal_pct, lucro_estimado: lucro * vendidos, faturamento_estimado: venda * vendidos };
+  }
+
+  const api = { STATUS_SHOPEE, chaveConta, calcularVenda, calcularAnuncio, passaStatus, somar, faixas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.RelatoriosCalc = api;
 })(typeof window !== 'undefined' ? window : this);

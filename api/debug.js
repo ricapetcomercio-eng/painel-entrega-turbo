@@ -3336,8 +3336,8 @@ async function debugLucroMetasSet(req, res) {
 }
 
 // Configuração dos Relatórios (% de custo fixo, imposto e lucro ideal por
-// conta + metas). Vale para Indicadores Financeiros e Vendas: basta ter uma
-// das duas páginas liberadas.
+// conta + metas). Vale para Indicadores Financeiros, Vendas e Lucratividade:
+// basta ter uma das páginas liberadas.
 async function debugRelatoriosConfigSet(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, config }' }); return; }
   const db = getDb();
@@ -3345,6 +3345,7 @@ async function debugRelatoriosConfigSet(req, res) {
   const token = req.body && req.body.token;
   let r = await obterAdminSessao(token, db, 'indicadores');
   if (r.erro && r.status === 403) r = await obterAdminSessao(token, db, 'vendas');
+  if (r.erro && r.status === 403) r = await obterAdminSessao(token, db, 'lucratividade');
   if (r.erro) { res.status(r.status).json({ ok: false, error: r.erro }); return; }
   const config = await gravarConfigRelatorios((req.body && req.body.config) || {}, r.funcionario.nome);
   res.status(200).json({ ok: true, tipo: 'relatorios-config-set', config });

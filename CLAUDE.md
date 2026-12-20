@@ -148,6 +148,7 @@ Throttles internos em `api/collect.js` (constantes no topo do arquivo):
 | Devoluções | 30 min | mudam devagar |
 | Conferência de entrega (pedidos já bipados, últimos 7 dias) | 1 h | antes ninguém conferia a entrega depois da bipagem (ver Status dos Pedidos). Cada parte tem teto de tempo (Flex 3s, ML 4s, Shopee 2,5s por loja, "quem bipou" 5s) — a 1ª rodada sem teto na Shopee levou ~45s |
 | Lucro por venda: custos do mês no Omie (contas pagas, mês atual e anterior) | 1x/dia por mês × conta (confere a cada 10 min) | teto de 8s, 1 combinação por rodada |
+| Anúncios ativos ML + Shopee (Lucratividade) | 1 passada/dia, em partes (confere a cada 10 min, teto 8s) | ver "Relatórios: Lucratividade" |
 | Lucro por venda: comissão/frete de pedidos (últimos 35 dias, com mais de 2h) | 15 min | teto de 4s por marketplace; ML 2 chamadas/pedido, Shopee 1 (escrow, via Fixie). Ver "Lucro por venda" |
 
 ### Painel TV (`tv.html`) também mostra "geral" — não só pedidos com promessa expressa
@@ -1185,8 +1186,7 @@ Cópia das telas Relatórios > Indicadores Financeiros e Relatórios > Vendas do
 Seconds, pedida pelo Ricardo ("clone exatamente"), com o visual do nosso
 design system. **Fase 1** (estas duas telas). Fase 2: data de aprovação do
 pagamento, janelas de detalhe da comissão/frete e T.O. (taxa operacional ML).
-Fase 3: Lucratividade por anúncio (precisa sincronizar os anúncios do ML/
-Shopee; planejar o custo antes).
+Fase 3: Lucratividade por anúncio — feita, ver seção seguinte.
 
 - **Fonte:** a mesma do Lucro por venda — `historico_todos` + `lucro_pedido`
   (comissão/frete reais), via `montarVendasPeriodo` em
@@ -1219,6 +1219,38 @@ Shopee; planejar o custo antes).
   combinar antes com o Ricardo.
 - Páginas `indicadores` e `vendas` em `PAGINAS_PAINEL` (default-deny):
   precisam ser liberadas em `/acessos.html`.
+
+## Relatórios: Lucratividade (`public/lucratividade.html`, dez/2026)
+
+Cópia da tela Relatórios > Lucratividade do Seconds (Ricardo, 20/12/2026:
+"clonar igual", com todos os anúncios ativos e o preço de hoje). Lucro de 1
+unidade de cada anúncio: venda − comissão − T.O. − frete = L. bruto; − CMV −
+fixo − imposto = lucro (% da conta, mesma Parametrização % dos Relatórios).
+Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
+(mesmo SKU e conta, de `bi_vendas_dia`).
+
+- **Busca dos anúncios** (`lib/anuncios.js`, tabela `anuncio`, criada
+  sozinha): **1 passada por dia** por marketplace × conta, em partes — a
+  coleta chama `sincronizarAnuncios` a cada 10 min com teto de 8s, uma
+  combinação por rodada, retomando de onde parou (estado em kv
+  `entrega_turbo:anuncios_sync`). Terminadas as 4 no dia, não chama API.
+  Ao terminar uma combinação, apaga o anúncio que não apareceu na passada
+  (só se a passada achou algum). 5 falhas seguidas = combinação marcada
+  "erro" até o dia seguinte (aviso na tela).
+- **ML:** `/users/{id}/items/search?search_type=scan` (100 por chamada),
+  `/items/bulk` (20 por chamada), `/sites/MLB/listing_prices` (1 por
+  combinação preço × tipo × categoria; comissão = `sale_fee_amount` −
+  `fixed_fee`, T.O. = `fixed_fee`) e `/users/{id}/shipping_options/free`
+  (1 por anúncio com frete grátis; frete = `list_cost`). Variação com SKU
+  próprio vira linha própria.
+- **Shopee:** `get_item_list` (100), `get_item_base_info` (50) e
+  `get_model_list` (1 por anúncio com variação), pelo Fixie. A API não informa
+  comissão/frete por anúncio: a tela usa a **média real** das vendas Shopee da
+  loja nos últimos 30 dias (`lucro_pedido` ÷ `total_amount`), marcada "est.".
+- Campos das respostas ainda **não conferidos com resposta real**: comparar
+  alguns anúncios com o Seconds antes de confiar.
+- Leitura: `api/analytics-todos-data.js?visao=lucratividade` (sessão +
+  página `lucratividade`, default-deny). Preço é só leitura.
 
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 
@@ -1416,7 +1448,7 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`
