@@ -1190,15 +1190,18 @@ que já foi atingido. Tela própria no menu (depois de Lucratividade), página
 - **Mesmos dados e cálculo da aba "Meta × atingido" do Lucro por venda**
   (`?visao=lucro` e `?tipo=lucro-metas-set`, que aceitam a página `lucro` OU
   `metas`). Nenhuma chamada de API nova; tudo calculado no navegador.
-- Tabela principal no desenho da planilha: Lucro líquido %, Faturamento,
-  Comissão + frete, CMV, Imposto, Custo variável (% da meta × faturamento),
-  Custo fixo (R$/mês, não altera), Total de custos e Lucro líquido R$. 1ª
-  coluna "Atingido" = período escolhido, só vendas com lucro calculado (custo
-  fixo real do Omie rateado). Colunas = "Faturamentos da simulação"; vazio =
-  500 mil a 1 milhão (`CENARIOS_PADRAO`). Com 24/22/8/10% e custo fixo de
-  130.180 dá exatamente os números da planilha (49.820 … 229.820).
-- Abaixo: Meta × atingido do período, ponto de equilíbrio e o formulário das
-  metas (kv `entrega_turbo:lucro_metas`, o mesmo do Lucro por venda).
+- Topo: objetivo do mês (`faturamento_meta_mes`; vazio = 500 mil), lucro no
+  objetivo, faturado até agora (% do objetivo) e ritmo do mês.
+- Tabela no desenho da planilha (dez/2026, "idêntica ao print"): colunas do
+  objetivo até 1 milhão, de 100 mil em 100 mil (objetivo destacado). Linhas:
+  Lucro líquido %, Faturamento, Comissão + frete, CMV, Imposto, Custo fixo
+  (não altera), Custo variável, Total de custos, Lucro líquido R$ e "Lucro a
+  mais" (diferença para a coluna anterior). Com 24/22/8/10% e custo fixo de
+  130.180 dá exatamente os números da planilha (49.820 … 229.820, +36.000 a
+  cada 100 mil).
+- Meta × atingido linha a linha, ponto de equilíbrio e avisos ficam em
+  "Detalhes" (recolhido), no fim. Metas no kv `entrega_turbo:lucro_metas`
+  (o mesmo do Lucro por venda; a tela Metas não mexe em `cenarios`).
 
 ## Relatórios: Indicadores Financeiros e Vendas (`public/indicadores.html`, `public/vendas.html`, dez/2026)
 
