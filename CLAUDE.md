@@ -1426,7 +1426,7 @@ não está no mapa de permissão conhecido.
 
 **Dez/2026: painéis desativados no menu** (pedido do Ricardo): Análise de
 Concorrência, Dashboard, Painel TV, Fechamento Mensal, BI Estratégico e
-Transparência Financeira. Regra no fim de `public/assets/tokens-admin.css`
+Transparência Financeira; depois também Lucro por venda (20/12/2026). Regra no fim de `public/assets/tokens-admin.css`
 (e repetida no `<style>` de `bipagem-v2.html`, que não linka esse CSS)
 esconde os links em todas as páginas; o endereço direto continua abrindo
 (a TV do galpão abre `tv.html` direto). `login.html` (`PAGINAS_DESATIVADAS`)
