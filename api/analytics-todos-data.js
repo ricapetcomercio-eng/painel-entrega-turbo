@@ -35,6 +35,7 @@ const { lerMetasLucro } = require('../lib/lucroMetas');
 const { lerConfigRelatorios, CONTAS: CONTAS_RELATORIOS } = require('../lib/relatoriosConfig');
 const RelatoriosCalc = require('../public/assets/relatorios-calc.js');
 const { CHAVE: CHAVE_CUSTOS_OMIE, custosOmieDoMes } = require('../lib/lucroOmie');
+const { listarAnuncios, lerEstadoSync, garantirTabelaAnuncios } = require('../lib/anuncios');
 
 const MES_LABELS_BASE = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -907,6 +908,50 @@ async function responderVisaoRelatorios(req, res) {
   res.status(200).json({ ok: true, periodo: { de, ate }, config, vendas, ultima_coleta_custos: coleta || null });
 }
 
+// Relatórios > Lucratividade: anúncios ativos (tabela `anuncio`, preenchida 1x
+// por dia pela coleta) + unidades vendidas nos últimos 30 dias por SKU
+// (bi_vendas_dia) + taxa média real de comissão/frete da Shopee (a API da
+// Shopee não informa por anúncio). Cálculo do lucro no navegador.
+async function responderVisaoLucratividade(req, res) {
+  const db = getDb();
+  const sessao = await obterAdminSessao(req.query.sessao, db, 'lucratividade');
+  if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
+  await Promise.all([garantirTabelasBi(db), garantirTabelaLucro(db), garantirTabelaAnuncios(db)]);
+  const hoje = hojeSaoPaulo();
+  const de30 = somarDias(hoje, -29);
+  const desdeMs = Date.parse(`${de30}T00:00:00${OFFSET_LOJA}`);
+  const [anuncios, config, sync, rsVend, rsShopee] = await Promise.all([
+    listarAnuncios(db),
+    lerConfigRelatorios(),
+    lerEstadoSync(),
+    db.execute({
+      sql: `SELECT marketplace, conta, sku, SUM(unidades - unid_cancel - unid_devol) AS unid
+            FROM bi_vendas_dia WHERE dia >= ? AND dia <= ? GROUP BY marketplace, conta, sku`,
+      args: [de30, hoje],
+    }),
+    db.execute({
+      sql: `SELECT l.conta AS conta, SUM(l.comissao) AS comissao, SUM(l.frete) AS frete, SUM(h.total_amount) AS venda, COUNT(*) AS pedidos
+            FROM lucro_pedido l JOIN historico_todos h ON h.id_unico = l.id_unico
+            WHERE l.date_created_ts >= ? AND l.marketplace = 'shopee' AND l.erro IS NULL AND l.comissao IS NOT NULL
+              AND COALESCE(h.cancelado, 0) = 0 AND h.total_amount > 0
+            GROUP BY l.conta`,
+      args: [desdeMs],
+    }),
+  ]);
+  const vendidos30 = {};
+  rsVend.rows.forEach((r) => { vendidos30[`${r.marketplace}|${String(r.conta).toLowerCase()}|${r.sku}`] = Number(r.unid) || 0; });
+  const taxasShopee = {};
+  rsShopee.rows.forEach((r) => {
+    const venda = Number(r.venda) || 0;
+    if (venda > 0) taxasShopee[String(r.conta).toLowerCase()] = { comissao_pct: (Number(r.comissao) || 0) / venda * 100, frete_pct: (Number(r.frete) || 0) / venda * 100, pedidos: Number(r.pedidos) || 0 };
+  });
+  const comCusto = anuncios.map((a) => {
+    const prod = a.sku ? buscarProdutoPorSku(a.sku) : null;
+    return { ...a, custo: prod && typeof prod.custo === 'number' ? prod.custo : null, vendidos_30d: a.sku ? (vendidos30[`${a.marketplace}|${a.conta}|${a.sku}`] || 0) : 0 };
+  });
+  res.status(200).json({ ok: true, hoje, periodo_vendidos: { de: de30, ate: hoje }, config, sync, taxas_shopee: taxasShopee, anuncios: comCusto });
+}
+
 module.exports = async (req, res) => {
   try {
     if (req.query && req.query.visao === 'bi') {
@@ -915,6 +960,10 @@ module.exports = async (req, res) => {
     }
     if (req.query && req.query.visao === 'lucro') {
       await responderVisaoLucro(req, res);
+      return;
+    }
+    if (req.query && req.query.visao === 'lucratividade') {
+      await responderVisaoLucratividade(req, res);
       return;
     }
     if (req.query && req.query.visao === 'relatorios') {

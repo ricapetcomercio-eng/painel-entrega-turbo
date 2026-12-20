@@ -47,6 +47,7 @@ const { calcularAtrasoSemana } = require('../lib/atrasoSemanal');
 const { reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
 const { resolverBipagensPendentes } = require('../lib/bipagemResolver');
 const { preencherCustosPedidos } = require('../lib/lucroVenda');
+const { sincronizarAnuncios } = require('../lib/anuncios');
 const { atualizarCustosOmie } = require('../lib/lucroOmie');
 
 // Janela de DESCOBERTA de pedidos Turbo novos (não confundir com a
@@ -129,6 +130,12 @@ const TEMPO_MAXIMO_LUCRO_MS = 4000;
 // e anterior × Ricapet/Thapets) ainda não foi buscada hoje e busca UMA.
 const INTERVALO_MINIMO_LUCRO_OMIE_MS = 10 * 60 * 1000;
 const TEMPO_MAXIMO_LUCRO_OMIE_MS = 8000;
+// Anúncios ativos ML + Shopee para Relatórios > Lucratividade (Ricardo,
+// 20/12/2026: "igual ao Seconds", preço de hoje). 1 passada por dia por
+// marketplace × conta, em partes: a cada 10 min avança uma combinação, teto 8s.
+// Depois que as 4 terminam no dia, não chama API nenhuma. Ver lib/anuncios.js.
+const INTERVALO_MINIMO_ANUNCIOS_MS = 10 * 60 * 1000;
+const TEMPO_MAXIMO_ANUNCIOS_MS = 8000;
 
 // Processamento em lotes paralelos — bem mais rápido que um por um, ainda
 // gentil com a API do ML (pausa entre lotes, poucas chamadas simultâneas).
@@ -1121,6 +1128,20 @@ module.exports = async (req, res) => {
         if (r && r.erro) erros.push({ fonte: `lucro_omie:${r.conta}:${r.mes}`, mensagem: r.erro });
       } catch (err) {
         erros.push({ fonte: 'lucro_omie', mensagem: err.message });
+      }
+    });
+  }
+
+  // -------- Anúncios ativos (Lucratividade) — 1 passada por dia, em partes --------
+  const ultimaExecucaoAnuncios = await kvGet('entrega_turbo:ultima_execucao_anuncios_ts');
+  if (!ultimaExecucaoAnuncios || (agora - ultimaExecucaoAnuncios >= INTERVALO_MINIMO_ANUNCIOS_MS)) {
+    await medirTempo('anuncios', async () => {
+      await kvSet('entrega_turbo:ultima_execucao_anuncios_ts', agora);
+      try {
+        const r = await sincronizarAnuncios({ tempoMaxMs: TEMPO_MAXIMO_ANUNCIOS_MS });
+        (r.passos || []).filter((x) => x.erro).forEach((x) => erros.push({ fonte: `anuncios:${x.chave}`, mensagem: x.erro }));
+      } catch (err) {
+        erros.push({ fonte: 'anuncios', mensagem: err.message });
       }
     });
   }
