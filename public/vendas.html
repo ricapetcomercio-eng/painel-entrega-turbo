@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vendas — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg-page); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 8px 24px; min-height: 64px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hrow h1 { font-size: 1.05rem; font-weight: 700; margin: 0 auto 0 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); }
+  .updated-note { font-size: 11.5px; color: var(--text-secondary); }
+  .periodo { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-soft); }
+  .periodo input, .filtro select, .filtro input { font: inherit; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .filtro { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+  .alertas { display: flex; flex-direction: column; gap: 10px; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .neg { color: var(--danger); }
+  .pos { color: var(--success-text, var(--success)); }
+  .sub { display: block; font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+  th.ordena { cursor: pointer; user-select: none; }
+  th.ordena:hover { color: var(--brand-primary-dark); }
+  th.ordena::after { content: " ⇅"; opacity: .45; }
+  th.ordena[aria-sort="ascending"]::after { content: " ▲"; opacity: 1; }
+  th.ordena[aria-sort="descending"]::after { content: " ▼"; opacity: 1; }
+  .faixas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .faixa { text-align: left; font: inherit; color: inherit; background: var(--bg-card); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+  button.faixa { cursor: pointer; }
+  button.faixa[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--brand-primary); }
+  .faixa.prejuizo { border-left-color: var(--danger); }
+  .faixa.abaixo { border-left-color: var(--warning); }
+  .faixa.acima { border-left-color: var(--info); }
+  .faixa .f-rot { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); }
+  .faixa .f-val { font-size: 18px; font-weight: 800; }
+  .faixa .f-sub { font-size: 11.5px; color: var(--text-secondary); }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-card-2); border: 1px solid var(--border-soft); }
+  .seg button { font: inherit; font-size: 12px; font-weight: 700; border: 0; background: transparent; color: var(--text-soft); padding: 5px 12px; border-radius: 8px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--bg-card); color: var(--brand-primary-dark); box-shadow: 0 1px 3px var(--shadow); }
+  .seg button:focus-visible, .faixa:focus-visible, th.ordena:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .rel-input { font: inherit; width: 90px; padding: 5px 7px; text-align: right; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .rel-input[aria-invalid="true"] { border-color: var(--danger); }
+  .table-card-head.com-acao { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .table-card-head .acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  tr.total td { font-weight: 800; background: var(--bg-card-2); }
+  @media (max-width: 720px) { .faixas { grid-template-columns: 1fr; } .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
+  .abas { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+  .abas button { font: inherit; font-size: 13px; font-weight: 700; border: 0; background: transparent; color: var(--text-soft); padding: 9px 14px; border-bottom: 3px solid transparent; cursor: pointer; }
+  .abas button[aria-selected="true"] { color: var(--brand-primary-dark); border-bottom-color: var(--brand-primary); }
+  .abas button:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+  .busca { display: flex; gap: 6px; align-items: flex-end; flex: 1 1 280px; }
+  .busca input { flex: 1; min-width: 0; }
+  details.avancado { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; }
+  details.avancado summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--text-soft); }
+  details.avancado .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+  .par { display: flex; gap: 6px; } .par input { width: 100%; min-width: 0; }
+  #tabela td { vertical-align: top; font-size: 12.5px; }
+  .anuncio { min-width: 260px; max-width: 380px; }
+  .anuncio .tit { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .selo { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--bg-card-2); color: var(--text-soft); margin-right: 4px; }
+  .selo.cancelado { background: var(--danger-bg, var(--bg-card-2)); color: var(--danger-text, var(--danger)); }
+  .selo.pendente { color: var(--warning-text, var(--warning)); }
+  tfoot td { font-weight: 800; background: var(--bg-card-2); }
+  .pagination .paginas { display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/status-pedidos.html" data-menu-key="status-pedidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M8 13l2.5 2.5L16 10"/></svg>
+    Status dos Pedidos
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link" href="/lucro.html" data-menu-key="lucro">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6"/><path d="M12 6.5V8M12 16v1.5"/></svg>
+    Lucro por venda
+  </a>
+  <a class="sidebar-link" href="/indicadores.html" data-menu-key="indicadores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Indicadores Financeiros
+  </a>
+  <a class="sidebar-link ativo" href="/vendas.html" data-menu-key="vendas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+    Vendas
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Performance Expedição
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+  <a class="sidebar-link" href="/?painel=concorrencia" data-menu-key="concorrencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-6 3 3 5-7"/></svg>
+    Análise de Concorrência
+  </a>
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link" href="/transparencia.html" data-menu-key="transparencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 006 0L5 7z"/><path d="M19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>
+    Transparência Financeira
+  </a>
+
+  <a class="sidebar-link" href="/tv.html?token=8IZtk2mmDv2dBiLV8T7kiLHfSzkoMjsD" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>Vendas<span class="h-sub">Mercado Livre + Shopee · lucro de cada venda · considera a data do pedido</span></h1>
+    <span class="updated-note" id="atualizado"></span>
+    <div class="periodo">
+      <label for="f-de">De</label><input type="date" id="f-de">
+      <label for="f-ate">até</label><input type="date" id="f-ate">
+    </div>
+    <button type="button" class="btn" id="btn-mes">Este mês</button>
+    <button type="button" class="btn" id="btn-config">Parametrização %</button>
+    <button type="button" class="btn primary" id="btn-pesquisar">Pesquisar</button>
+  </div>
+</header>
+<div class="shell">
+  <div class="abas" role="tablist" aria-label="Visão">
+    <button type="button" role="tab" data-aba="vendas" aria-selected="true">Vendas</button>
+    <button type="button" role="tab" data-aba="anuncio" aria-selected="false">Vendas por anúncio</button>
+    <button type="button" role="tab" data-aba="media" aria-selected="false">Média por anúncio</button>
+  </div>
+  <div class="filter-bar">
+    <div class="busca">
+      <label class="filtro" style="flex:1">Localizar<input type="search" id="f-busca" placeholder="Digite e tecle Enter"></label>
+      <label class="filtro">Buscar em<select id="f-campo"><option value="todos">Todos</option><option value="anuncio">Anúncio (MLB / ID)</option><option value="sku">SKU</option><option value="titulo">Título</option><option value="pedido">Nº do pedido</option></select></label>
+    </div>
+    <label class="filtro">Ordenação<select id="f-ordem"><option value="novos">Mais novos</option><option value="faturamento">Maior faturamento</option><option value="menor_lucro">Menor lucratividade</option><option value="maior_lucro">Maior lucratividade</option><option value="maior_venda">Maior venda</option></select></label>
+    <label class="filtro">UF<select id="f-uf"><option value="">Todas</option></select></label>
+    <button type="button" class="btn" id="btn-exportar" style="align-self:flex-end">Exportar planilha</button>
+  </div>
+  <div class="filter-chips" id="f-contas"></div>
+  <details class="avancado">
+    <summary>Filtros avançados</summary>
+    <div class="grade">
+      <label class="filtro">Logística<select id="f-log"><option value="">Todas</option></select></label>
+      <label class="filtro">Pagamento ML<select id="f-pag"><option value="todos">Todos</option><option value="confirmado">Confirmado</option><option value="cancelado">Cancelado</option></select></label>
+      <label class="filtro">Status Shopee<select id="f-shopee"><option value="todos">Todos</option><option value="concluidos">Concluídos</option><option value="enviados">Enviados</option><option value="a_enviar">A enviar</option><option value="nao_pagos">Não pagos</option><option value="cancelados">Cancelados</option></select></label>
+      <label class="filtro">CMV<select id="f-cmv"><option value="">Todos</option><option value="com">Com CMV</option><option value="sem">Sem CMV</option></select></label>
+      <div class="filtro">Lucratividade (%)<div class="par"><input id="f-lmin" inputmode="decimal" placeholder="Menor que" aria-label="Lucratividade menor que (%)"><input id="f-lmax" inputmode="decimal" placeholder="Maior que" aria-label="Lucratividade maior que (%)"></div></div>
+      <div class="filtro">Preço de venda (R$)<div class="par"><input id="f-pmin" inputmode="decimal" placeholder="De" aria-label="Preço de venda a partir de"><input id="f-pmax" inputmode="decimal" placeholder="Até" aria-label="Preço de venda até"></div></div>
+    </div>
+  </details>
+  <div class="alertas" id="alertas" aria-live="polite"></div>
+  <div class="faixas" id="faixas"></div>
+  <div class="table-card">
+    <div class="table-scroll" id="tabela"><div class="loading-note" style="padding:18px">Carregando…</div></div>
+    <div class="pagination"><span class="info" id="info"></span><div class="paginas"><button type="button" class="btn" id="pg-ant">Anterior</button><span id="pg-num" class="updated-note"></span><button type="button" class="btn" id="pg-prox">Próxima</button></div></div>
+  </div>
+</div>
+</div>
+</div>
+<script src="assets/relatorios-calc.js"></script>
+<script src="assets/relatorios-ui.js"></script>
+<script>
+(function () {
+  const U = window.RelUI, C = window.RelatoriosCalc;
+  U.iniciarSidebar();
+  const el = (id) => document.getElementById(id);
+  const POR_PAGINA = 250;
+  const estado = { dados: null, linhas: [], aba: 'vendas', faixa: null, pagina: 1, busca: '' };
+  const q = new URLSearchParams(location.search);
+  function definirMes() { const h = U.hojeSP(); el('f-de').value = h.slice(0, 7) + '-01'; el('f-ate').value = h; }
+  if (q.get('de') && q.get('ate')) { el('f-de').value = q.get('de'); el('f-ate').value = q.get('ate'); } else definirMes();
+  const contasSel = U.montarSeletorContas(el('f-contas'), () => refiltrar());
+  if (q.get('contas')) {
+    const pedidas = q.get('contas').split(',');
+    const caixas = [...el('f-contas').querySelectorAll('input')];
+    caixas.slice(1).forEach((c) => { c.checked = pedidas.includes(c.value); });
+    caixas[0].checked = caixas.slice(1).every((c) => c.checked);
+  }
+
+  async function carregar() {
+    el('btn-pesquisar').disabled = true;
+    try {
+      const d = await U.buscar({ pagina: 'vendas', de: el('f-de').value, ate: el('f-ate').value });
+      estado.dados = d;
+      recalcular();
+      const c = d.ultima_coleta_custos;
+      el('atualizado').textContent = c && c.em ? 'Comissão/frete buscados às ' + U.fmtDataHora(c.em).slice(-5) : '';
+      preencherOpcoes();
+      refiltrar();
+    } catch (e) {
+      el('alertas').innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar as vendas</b><p>${U.esc(e.message)}. Clique em "Pesquisar" de novo; se continuar, avise o Ricardo.</p></div></div>`;
+      el('tabela').innerHTML = '';
+    } finally { el('btn-pesquisar').disabled = false; }
+  }
+  function recalcular() { estado.linhas = estado.dados.vendas.map((v) => C.calcularVenda(v, estado.dados.config)); }
+
+  function preencherOpcoes() {
+    const ufs = [...new Set(estado.linhas.map((v) => v.estado).filter(Boolean))].sort();
+    const logs = [...new Set(estado.linhas.map((v) => v.forma_entrega).filter(Boolean))].sort();
+    const manter = (sel, ops, rotuloVazio) => { const atual = sel.value; sel.innerHTML = `<option value="">${rotuloVazio}</option>` + ops.map((o) => `<option value="${U.esc(o)}">${U.esc(o)}</option>`).join(''); if (ops.includes(atual)) sel.value = atual; };
+    manter(el('f-uf'), ufs, 'Todas'); manter(el('f-log'), logs, 'Todas');
+  }
+
+  function texto(v) { return v.trim().toLowerCase(); }
+  function passaBusca(v) {
+    const t = texto(estado.busca); if (!t) return true;
+    const campo = el('f-campo').value;
+    const tem = (s) => String(s || '').toLowerCase().includes(t);
+    const itens = v.itens;
+    if (campo === 'anuncio') return itens.some((i) => tem(i.item_id));
+    if (campo === 'sku') return itens.some((i) => tem(i.sku));
+    if (campo === 'titulo') return itens.some((i) => tem(i.titulo) || tem(i.produto));
+    if (campo === 'pedido') return tem(v.order_id);
+    return tem(v.order_id) || itens.some((i) => tem(i.item_id) || tem(i.sku) || tem(i.titulo) || tem(i.produto));
+  }
+  function filtradasSemFaixa() {
+    const contas = new Set(contasSel());
+    const pag = el('f-pag').value, sh = el('f-shopee').value, uf = el('f-uf').value, log = el('f-log').value, cmv = el('f-cmv').value;
+    const lmin = U.lerNumero(el('f-lmin').value), lmax = U.lerNumero(el('f-lmax').value);
+    const pmin = U.lerNumero(el('f-pmin').value), pmax = U.lerNumero(el('f-pmax').value);
+    const ok = (n) => n != null && !Number.isNaN(n);
+    return estado.linhas.filter((v) => contas.has(v.chave_conta) && C.passaStatus(v, pag, sh)
+      && (!uf || v.estado === uf) && (!log || v.forma_entrega === log)
+      && (!cmv || (cmv === 'sem' ? v.semCmv : !v.semCmv))
+      && (!ok(lmin) || v.pct * 100 < lmin) && (!ok(lmax) || v.pct * 100 > lmax)
+      && (!ok(pmin) || v.venda >= pmin) && (!ok(pmax) || v.venda <= pmax)
+      && passaBusca(v));
+  }
+
+  function refiltrar() { estado.pagina = 1; render(); }
+
+  function render() {
+    if (!estado.dados) return;
+    const base = filtradasSemFaixa();
+    renderAlertas(base);
+    renderFaixas(base);
+    const lista = estado.faixa ? base.filter((v) => v.faixa === estado.faixa) : base;
+    if (estado.aba === 'vendas') renderVendas(lista); else renderAnuncios(lista, estado.aba === 'media');
+  }
+
+  function renderAlertas(base) {
+    const out = [];
+    const pend = base.filter((v) => v.pendente);
+    if (pend.length) out.push(`<div class="alert"><div><b>${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete</b><p>Aparecem com o selo "sem comissão/frete" e entram zeradas até a coleta buscar (a cada 15 min). O lucro dessas vendas aparece maior.</p></div></div>`);
+    if (estado.aba !== 'vendas' && base.some((v) => v.itens.some((i) => !i.item_id))) out.push('<div class="alert"><div><b>Vendas antigas sem o código do anúncio</b><p>O código do anúncio (MLB) passou a ser guardado agora. Vendas coletadas antes ficam agrupadas pelo SKU ou pelo título.</p></div></div>');
+    el('alertas').innerHTML = out.join('');
+  }
+
+  function renderFaixas(base) {
+    const f = C.faixas(base); const n = base.length;
+    const card = (k, rot) => `<button type="button" class="faixa ${k}" data-faixa="${k}" aria-pressed="${estado.faixa === k}" title="Clique para mostrar só estas vendas"><span class="f-rot">${rot}</span><span class="f-val ${f[k].lucro < 0 ? 'neg' : ''}">${U.brl(f[k].lucro)}</span><span class="f-sub">${U.num(f[k].vendas)} vendas · ${U.pct(n ? f[k].vendas / n : null)}${estado.faixa === k ? ' · filtrando' : ''}</span></button>`;
+    el('faixas').innerHTML = card('prejuizo', 'Vendas com prejuízo') + card('abaixo', 'Abaixo do lucro ideal') + card('acima', 'Acima do lucro ideal');
+  }
+  el('faixas').addEventListener('click', (ev) => { const b = ev.target.closest('[data-faixa]'); if (!b) return; estado.faixa = estado.faixa === b.dataset.faixa ? null : b.dataset.faixa; refiltrar(); });
+
+  const ORDEM = {
+    novos: (a, b) => (Date.parse(b.data) || 0) - (Date.parse(a.data) || 0),
+    faturamento: (a, b) => b.venda - a.venda,
+    maior_venda: (a, b) => b.venda - a.venda,
+    menor_lucro: (a, b) => a.pct - b.pct,
+    maior_lucro: (a, b) => b.pct - a.pct,
+  };
+  const COLS = [['venda', 'Venda'], ['comissao', 'Comissão'], ['frete', 'Frete'], ['bruto', 'L. bruto'], ['cmv', 'CMV'], ['fixo', 'Fixo'], ['imposto', 'Imposto'], ['lucro', 'Lucro']];
+  const celulas = (t) => COLS.map(([k]) => `<td class="num${k === 'lucro' && t[k] < 0 ? ' neg' : ''}">${U.brl(t[k])}</td>`).join('') + `<td class="num${t.lucro < 0 ? ' neg' : ''}">${U.pct(t.venda ? t.lucro / t.venda : null)}</td>`;
+  function linkAnuncio(i, mkt) {
+    if (!i.item_id) return '';
+    const id = String(i.item_id);
+    if (mkt !== 'shopee' && /^MLB\d+$/.test(id)) return `<a href="https://produto.mercadolivre.com.br/MLB-${id.slice(3)}" target="_blank" rel="noopener">${U.esc(id)}</a>`;
+    return U.esc(id);
+  }
+  function paginar(lista) {
+    const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+    if (estado.pagina > paginas) estado.pagina = paginas;
+    el('pg-num').textContent = `Página ${estado.pagina} de ${paginas}`;
+    el('pg-ant').disabled = estado.pagina <= 1; el('pg-prox').disabled = estado.pagina >= paginas;
+    return lista.slice((estado.pagina - 1) * POR_PAGINA, estado.pagina * POR_PAGINA);
+  }
+
+  function renderVendas(lista) {
+    lista = lista.slice().sort(ORDEM[el('f-ordem').value]);
+    const pagina = paginar(lista);
+    const total = C.somar(lista), sub = C.somar(pagina);
+    if (!lista.length) { el('tabela').innerHTML = '<div class="empty-state"><b>Nenhuma venda encontrada</b><p>Mude o período ou os filtros.</p></div>'; el('info').textContent = ''; return; }
+    const linha = (v) => {
+      const i0 = v.itens[0] || {};
+      const selos = [v.situacao === 'cancelado' ? '<span class="selo cancelado">Cancelada</span>' : '', v.situacao === 'devolvido' ? '<span class="selo cancelado">Devolvida</span>' : '', v.pendente ? '<span class="selo pendente">sem comissão/frete</span>' : '', v.semCmv ? '<span class="selo pendente">sem CMV</span>' : ''].join('');
+      const itens = v.itens.map((i) => `<div class="tit" title="${U.esc(i.titulo || i.produto)}">${U.esc(i.titulo || i.produto)}</div><span class="sub">${linkAnuncio(i, v.marketplace)}${i.item_id ? ' · ' : ''}SKU ${U.esc(i.sku || '—')} · ${U.num(i.qtd)} × ${U.brl(i.preco)}</span>`).join('');
+      return `<tr><td style="white-space:nowrap"><b>${U.esc(U.rotuloConta(v.chave_conta))}</b><span class="sub">Pedido ${U.esc(v.order_id)}</span><span class="sub">${U.fmtDataHora(v.data)}</span><span class="sub">${U.esc([v.cidade, v.estado].filter(Boolean).join(' / ') || '—')}${v.forma_entrega ? ' · ' + U.esc(v.forma_entrega) : ''}</span>${selos}</td><td class="anuncio">${itens || U.esc(i0.produto || '—')}</td>${celulas(v)}</tr>`;
+    };
+    el('tabela').innerHTML = `<table><thead><tr><th>Venda</th><th>Anúncio</th>${COLS.map(([, r]) => `<th class="num">${r}</th>`).join('')}<th class="num">%</th></tr></thead>
+      <tbody><tr class="total"><td colspan="2">TOTAL GERAL · ${U.num(total.vendas)} vendas · ${U.num(total.unidades)} unid.</td>${celulas(total)}</tr>${pagina.map(linha).join('')}</tbody>
+      <tfoot><tr><td colspan="2">Subtotal desta página · ${U.num(pagina.length)} vendas</td>${celulas(sub)}</tr></tfoot></table>`;
+    el('info').textContent = `${U.num(lista.length)} ${lista.length === 1 ? 'venda' : 'vendas'} · ${POR_PAGINA} por página`;
+  }
+
+  // Agrupa por anúncio. Comissão, frete, fixo e imposto do pedido são
+  // divididos entre os itens na proporção do valor de cada item.
+  function agruparAnuncios(lista) {
+    const g = new Map();
+    lista.forEach((v) => {
+      const totalItens = v.itens.reduce((s, i) => s + (typeof i.preco === 'number' ? i.preco * i.qtd : 0), 0);
+      v.itens.forEach((i) => {
+        const chave = v.marketplace + ':' + (i.item_id || 'sku:' + (i.sku || i.titulo || '?'));
+        const parte = totalItens ? (i.preco * i.qtd) / totalItens : 1 / v.itens.length;
+        if (!g.has(chave)) g.set(chave, { marketplace: v.marketplace, item: i, contas: new Set(), pedidos: 0, unidades: 0, venda: 0, comissao: 0, frete: 0, bruto: 0, cmv: 0, fixo: 0, imposto: 0, lucro: 0, ultima: v.data });
+        const a = g.get(chave);
+        const cmvItem = typeof i.custo === 'number' ? i.custo * i.qtd : 0;
+        a.contas.add(v.chave_conta); a.pedidos += 1; a.unidades += i.qtd;
+        ['venda', 'comissao', 'frete', 'fixo', 'imposto'].forEach((k) => { a[k] += v[k] * parte; });
+        a.cmv += cmvItem;
+        if ((Date.parse(v.data) || 0) > (Date.parse(a.ultima) || 0)) a.ultima = v.data;
+      });
+    });
+    return [...g.values()].map((a) => { a.bruto = a.venda - a.comissao - a.frete; a.lucro = a.bruto - a.cmv - a.fixo - a.imposto; a.pct = a.venda ? a.lucro / a.venda : 0; return a; });
+  }
+
+  function renderAnuncios(lista, media) {
+    let grupos = agruparAnuncios(lista);
+    const ord = el('f-ordem').value;
+    const cmp = { novos: (a, b) => (Date.parse(b.ultima) || 0) - (Date.parse(a.ultima) || 0), faturamento: (a, b) => b.venda - a.venda, maior_venda: (a, b) => b.unidades - a.unidades, menor_lucro: (a, b) => a.pct - b.pct, maior_lucro: (a, b) => b.pct - a.pct };
+    grupos.sort(cmp[ord]);
+    if (!grupos.length) { el('tabela').innerHTML = '<div class="empty-state"><b>Nenhum anúncio encontrado</b><p>Mude o período ou os filtros.</p></div>'; el('info').textContent = ''; return; }
+    const pagina = paginar(grupos);
+    const porUnid = (a) => { if (!media) return a; const o = { ...a }; COLS.forEach(([k]) => { o[k] = a.unidades ? a[k] / a.unidades : 0; }); return o; };
+    const somaG = (gs) => gs.reduce((t, a) => { t.pedidos += a.pedidos; t.unidades += a.unidades; COLS.forEach(([k]) => { t[k] += a[k]; }); return t; }, { pedidos: 0, unidades: 0, venda: 0, comissao: 0, frete: 0, bruto: 0, cmv: 0, fixo: 0, imposto: 0, lucro: 0 });
+    const total = somaG(grupos), sub = somaG(pagina);
+    const linha = (a) => `<tr><td class="anuncio"><div class="tit" title="${U.esc(a.item.titulo || a.item.produto)}">${U.esc(a.item.titulo || a.item.produto)}</div><span class="sub">${linkAnuncio(a.item, a.marketplace)}${a.item.item_id ? ' · ' : ''}SKU ${U.esc(a.item.sku || '—')} · ${[...a.contas].map(U.rotuloConta).map(U.esc).join(', ')}</span></td><td class="num">${U.num(a.pedidos)}</td><td class="num">${U.num(a.unidades)}</td>${celulas(porUnid(a))}</tr>`;
+    const rot = media ? ' (média por unidade)' : '';
+    el('tabela').innerHTML = `<table><thead><tr><th>Anúncio</th><th class="num">Vendas</th><th class="num">Unid.</th>${COLS.map(([, r]) => `<th class="num">${r}${rot}</th>`).join('')}<th class="num">%</th></tr></thead>
+      <tbody><tr class="total"><td>TOTAL GERAL · ${U.num(grupos.length)} anúncios</td><td class="num">${U.num(total.pedidos)}</td><td class="num">${U.num(total.unidades)}</td>${celulas(porUnid(total))}</tr>${pagina.map(linha).join('')}</tbody>
+      <tfoot><tr><td>Subtotal desta página</td><td class="num">${U.num(sub.pedidos)}</td><td class="num">${U.num(sub.unidades)}</td>${celulas(porUnid(sub))}</tr></tfoot></table>`;
+    el('info').textContent = `${U.num(grupos.length)} anúncios · comissão, frete, fixo e imposto de pedido com vários itens são divididos pelo valor de cada item`;
+  }
+
+  el('btn-exportar').addEventListener('click', () => {
+    if (!estado.dados) return;
+    const base = filtradasSemFaixa(); const lista = estado.faixa ? base.filter((v) => v.faixa === estado.faixa) : base;
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const nome = `${estado.aba}_${estado.dados.periodo.de}_${estado.dados.periodo.ate}.csv`;
+    if (estado.aba === 'vendas') {
+      U.baixarCsv(nome, ['Conta', 'Pedido', 'Data', 'UF', 'Logística', 'Situação', 'Anúncio', 'SKU', 'Título', 'Unidades', ...COLS.map(([, r]) => r), '% lucro'],
+        lista.slice().sort(ORDEM[el('f-ordem').value]).map((v) => [U.rotuloConta(v.chave_conta), v.order_id, U.fmtDataHora(v.data), v.estado || '', v.forma_entrega || '', v.situacao, v.itens.map((i) => i.item_id || '').join(' | '), v.itens.map((i) => i.sku || '').join(' | '), v.itens.map((i) => i.titulo || i.produto || '').join(' | '), v.unidades, ...COLS.map(([k]) => r2(v[k])), r2(v.pct * 100)]));
+    } else {
+      const media = estado.aba === 'media';
+      U.baixarCsv(nome, ['Anúncio', 'SKU', 'Título', 'Contas', 'Vendas', 'Unidades', ...COLS.map(([, r]) => r + (media ? ' (por unidade)' : '')), '% lucro'],
+        agruparAnuncios(lista).map((a) => [a.item.item_id || '', a.item.sku || '', a.item.titulo || a.item.produto || '', [...a.contas].map(U.rotuloConta).join(', '), a.pedidos, a.unidades, ...COLS.map(([k]) => r2(media && a.unidades ? a[k] / a.unidades : a[k])), r2(a.pct * 100)]));
+    }
+  });
+
+  document.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => { estado.aba = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach((x) => x.setAttribute('aria-selected', String(x === b))); refiltrar(); }));
+  el('f-busca').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { estado.busca = el('f-busca').value; refiltrar(); } });
+  el('f-busca').addEventListener('search', () => { estado.busca = el('f-busca').value; refiltrar(); });
+  ['f-campo', 'f-ordem', 'f-uf', 'f-log', 'f-pag', 'f-shopee', 'f-cmv'].forEach((id) => el(id).addEventListener('change', refiltrar));
+  ['f-lmin', 'f-lmax', 'f-pmin', 'f-pmax'].forEach((id) => el(id).addEventListener('change', refiltrar));
+  el('pg-ant').addEventListener('click', () => { estado.pagina -= 1; render(); el('tabela').scrollIntoView({ block: 'start' }); });
+  el('pg-prox').addEventListener('click', () => { estado.pagina += 1; render(); el('tabela').scrollIntoView({ block: 'start' }); });
+  el('btn-pesquisar').addEventListener('click', carregar);
+  el('btn-mes').addEventListener('click', () => { definirMes(); carregar(); });
+  el('btn-config').addEventListener('click', () => { if (estado.dados) U.abrirConfig(estado.dados.config, (cfg) => { estado.dados.config = cfg; recalcular(); render(); }); });
+
+  carregar();
+})();
+
+</script>
+<script>
+// Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma
+// chave de localStorage usada nas outras páginas (ricapet_ordem_menu_sidebar).
+(function () {
+  const CHAVE_ORDEM = 'ricapet_ordem_menu_sidebar_v2';
+  const nav = document.querySelector('.sidebar');
+  const titulo = document.getElementById('tituloPaineis');
+  if (!nav || !titulo) return;
+
+  function coletarUnidades() {
+    const unidades = [];
+    let el = titulo.nextElementSibling;
+    while (el && !el.classList.contains('sidebar-separador') && !el.classList.contains('sidebar-footer')) {
+      if (el.dataset && el.dataset.menuKey) {
+        const unidade = [el];
+        if (el.nextElementSibling && el.nextElementSibling.classList.contains('sidebar-submenu')) {
+          unidade.push(el.nextElementSibling);
+        }
+        unidades.push(unidade);
+        el = unidade[unidade.length - 1].nextElementSibling;
+      } else {
+        el = el.nextElementSibling;
+      }
+    }
+    return unidades;
+  }
+
+  function salvarOrdemAtual() {
+    const chaves = coletarUnidades().map((u) => u[0].dataset.menuKey);
+    localStorage.setItem(CHAVE_ORDEM, JSON.stringify(chaves));
+  }
+
+  function aplicarOrdemSalva() {
+    let ordem;
+    try { ordem = JSON.parse(localStorage.getItem(CHAVE_ORDEM) || '[]'); } catch (e) { ordem = []; }
+    if (!ordem.length) return;
+    const unidades = coletarUnidades();
+    const mapa = new Map(unidades.map((u) => [u[0].dataset.menuKey, u]));
+    const usadas = new Set();
+    let ancora = titulo;
+    ordem.forEach((chave) => {
+      const u = mapa.get(chave);
+      if (!u) return;
+      usadas.add(chave);
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+    unidades.forEach((u) => {
+      if (usadas.has(u[0].dataset.menuKey)) return;
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+  }
+
+  let arrastando = null;
+
+  function configurarArrasto(u) {
+    const link = u[0];
+    link.addEventListener('dragstart', (e) => {
+      arrastando = u;
+      link.classList.add('arrastando');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    link.addEventListener('dragend', () => {
+      link.classList.remove('arrastando');
+      document.querySelectorAll('.alvo-antes, .alvo-depois').forEach((el) => el.classList.remove('alvo-antes', 'alvo-depois'));
+      arrastando = null;
+    });
+    link.addEventListener('dragover', (e) => {
+      if (!arrastando || arrastando[0] === link) return;
+      e.preventDefault();
+      const rect = link.getBoundingClientRect();
+      const depois = (e.clientY - rect.top) > rect.height / 2;
+      link.classList.toggle('alvo-antes', !depois);
+      link.classList.toggle('alvo-depois', depois);
+    });
+    link.addEventListener('dragleave', () => link.classList.remove('alvo-antes', 'alvo-depois'));
+    link.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const eraDepois = link.classList.contains('alvo-depois');
+      link.classList.remove('alvo-antes', 'alvo-depois');
+      if (!arrastando || arrastando[0] === link) return;
+      const ref = eraDepois ? u[u.length - 1].nextElementSibling : link;
+      arrastando.forEach((elemento) => link.parentNode.insertBefore(elemento, ref));
+      salvarOrdemAtual();
+    });
+  }
+
+  nav.addEventListener('click', (e) => {
+    if (!nav.classList.contains('modo-edicao')) return;
+    if (e.target.closest('.sidebar-link[data-menu-key]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  window.alternarEdicaoMenu = function () {
+    const btn = document.getElementById('btnEditarMenu');
+    const emEdicao = nav.classList.toggle('modo-edicao');
+    btn.textContent = emEdicao ? '✓' : '✎';
+    btn.classList.toggle('ativo', emEdicao);
+    btn.title = emEdicao ? 'Concluir edição do menu' : 'Reordenar menu';
+    coletarUnidades().forEach((u) => { u[0].draggable = emEdicao; });
+  };
+
+  aplicarOrdemSalva();
+  coletarUnidades().forEach(configurarArrasto);
+})();
+</script>
+</body>
+</html>

@@ -1179,6 +1179,47 @@ pelo Ricardo em 18/12/2026 (detalhe no topo de `lib/lucroVenda.js`):
   ponto de equilíbrio (custo fixo ÷ (1 − soma dos %)) e a simulação por
   faturamento. Tudo calculado no navegador.
 
+## Relatórios: Indicadores Financeiros e Vendas (`public/indicadores.html`, `public/vendas.html`, dez/2026)
+
+Cópia das telas Relatórios > Indicadores Financeiros e Relatórios > Vendas do
+Seconds, pedida pelo Ricardo ("clone exatamente"), com o visual do nosso
+design system. **Fase 1** (estas duas telas). Fase 2: data de aprovação do
+pagamento, janelas de detalhe da comissão/frete e T.O. (taxa operacional ML).
+Fase 3: Lucratividade por anúncio (precisa sincronizar os anúncios do ML/
+Shopee; planejar o custo antes).
+
+- **Fonte:** a mesma do Lucro por venda — `historico_todos` + `lucro_pedido`
+  (comissão/frete reais), via `montarVendasPeriodo` em
+  `api/analytics-todos-data.js` (`?visao=relatorios&pagina=indicadores|vendas`,
+  no máximo 31 dias; `&acao=metas` devolve dia/mês/ano atual × anterior).
+  Nenhuma chamada de API nova. Cálculo no navegador
+  (`public/assets/relatorios-calc.js`, também usado pelo servidor e testes).
+- **Regra (igual ao Seconds, conferida com os números dele):** venda = Σ preço
+  × qtd; L. bruto = venda − comissão − frete; lucro = L. bruto − CMV − custo
+  fixo − imposto; custo fixo e imposto = % da conta sobre a venda; faixas =
+  prejuízo (lucro < 0) / abaixo / acima do lucro ideal % da conta.
+  **Diferente do Lucro por venda** (que rateia o custo fixo real do Omie e usa
+  10% de imposto): aqui é % fixo por conta, como no Seconds.
+- **Parametrização %** (custo fixo, imposto e lucro ideal por conta) e metas
+  (faturamento e lucro líquido por conta, diário/mensal/anual): kv
+  `entrega_turbo:relatorios_config` (`lib/relatoriosConfig.js`, lista de
+  permissão), gravado por `?tipo=relatorios-config-set` (sessão + página
+  `indicadores` ou `vendas`). Valores iniciais = configuração por conta do
+  Seconds; o Seconds também tem % por anúncio, que **ainda não existe aqui**
+  — por isso os totais não batem centavo a centavo com ele.
+- **Data:** usa a data do pedido (o Seconds usa a data de aprovação do
+  pagamento — fase 2). Lucro anual das metas não é calculado (só faturamento,
+  de `bi_vendas_dia`).
+- **Código do anúncio:** `itens[].item_id` (MLB no ML, item_id na Shopee)
+  passou a ser gravado em `historico_todos` (`montarPedidoGenerico` e os
+  mapeadores de `lib/shopeeOrders.js`, sem chamada nova). Venda coletada antes
+  disso fica agrupada pelo SKU/título na aba "Vendas por anúncio".
+- **Preço é só leitura:** no Seconds o campo de preço altera o anúncio no ML
+  sem confirmação. Aqui nenhuma tela altera anúncio; se um dia for pedido,
+  combinar antes com o Ricardo.
+- Páginas `indicadores` e `vendas` em `PAGINAS_PAINEL` (default-deny):
+  precisam ser liberadas em `/acessos.html`.
+
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 
 Substitui o envio de etiquetas no grupo do WhatsApp (pedido do Ricardo): uma
@@ -1375,7 +1416,7 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`

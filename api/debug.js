@@ -22,6 +22,7 @@ const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/re
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
 const { gravarMetasLucro } = require('../lib/lucroMetas');
+const { gravarConfigRelatorios } = require('../lib/relatoriosConfig');
 
 const TABELAS_SQL = [
   `CREATE TABLE IF NOT EXISTS kv_simples (
@@ -3334,6 +3335,21 @@ async function debugLucroMetasSet(req, res) {
   res.status(200).json({ ok: true, tipo: 'lucro-metas-set', metas });
 }
 
+// Configuração dos Relatórios (% de custo fixo, imposto e lucro ideal por
+// conta + metas). Vale para Indicadores Financeiros e Vendas: basta ter uma
+// das duas páginas liberadas.
+async function debugRelatoriosConfigSet(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, config }' }); return; }
+  const db = getDb();
+  await garantirEsquemaPonto(db);
+  const token = req.body && req.body.token;
+  let r = await obterAdminSessao(token, db, 'indicadores');
+  if (r.erro && r.status === 403) r = await obterAdminSessao(token, db, 'vendas');
+  if (r.erro) { res.status(r.status).json({ ok: false, error: r.erro }); return; }
+  const config = await gravarConfigRelatorios((req.body && req.body.config) || {}, r.funcionario.nome);
+  res.status(200).json({ ok: true, tipo: 'relatorios-config-set', config });
+}
+
 // Fluxo de Caixa: pedaços de dado mantidos manualmente (não vêm de nenhuma
 // API) — o saldo bancário atual de cada empresa (ponto de partida do saldo
 // acumulado projetado), a previsão diária de vendas do site próprio
@@ -3543,7 +3559,7 @@ const TIPOS_PUBLICOS_APPMAX = new Set(['appmax-webhook']);
 const TIPOS_SESSAO_ADMIN = new Set([
   'fluxo-caixa-config-get', 'fluxo-caixa-config-set', 'acessos-listar', 'acessos-definir',
   'bipagem-resolver-pendentes', 'ponto-renovar-sessao', 'acessos-historico', 'fechamento-dados',
-  'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set',
+  'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set',
 ]);
 
 module.exports = async (req, res) => {
@@ -3560,6 +3576,7 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'transparencia-dados') return await debugTransparenciaDados(req, res);
       if (req.query.tipo === 'transparencia-premissas-set') return await debugTransparenciaPremissasSet(req, res);
       if (req.query.tipo === 'lucro-metas-set') return await debugLucroMetasSet(req, res);
+      if (req.query.tipo === 'relatorios-config-set') return await debugRelatoriosConfigSet(req, res);
     } catch (err) {
       res.status(500).json({ error: err.message });
       return;
