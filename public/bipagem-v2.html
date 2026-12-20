@@ -24,9 +24,9 @@
        agora é um verde PRÓPRIO, independente da marca (antes coincidia
        porque a própria marca era verde). */
     --accent: #00A9C7; --accent-ink: #007F98; --accent-soft: #E6F8FB; --accent-soft-2: #F3FBFD; --accent-soft-ink: #007F98;
-    --page-bg: #F7FAFC; --surface: #FFFFFF; --surface-2: #F1F5F9;
-    --border: #E2E8F0; --border-soft: #EDF2F6;
-    --ink: #0F1720; --ink-soft: #334155; --ink-muted: #64748B;
+    --page-bg: #F4F6F3; --surface: #FFFFFF; --surface-2: #F1F4F1;
+    --border: #E2E7E3; --border-soft: #ECEFEB;
+    --ink: #17211F; --ink-soft: #374341; --ink-muted: #5F6C69;
     --shadow: rgba(15, 23, 32, 0.08);
     --good: #16A34A; --good-bg: #DCFCE7;
     --warn: #C2410C; --warn-bg: #FFEDD5;
@@ -36,10 +36,14 @@
     /* Gradiente da sidebar (nova -- ver comentário na regra .sidebar mais
        abaixo) -- só varia entre claro/escuro, por isso redeclarado nos 3
        blocos de tema como os demais tokens desta página. */
-    --sidebar-gradient: linear-gradient(180deg, #00657A 0%, #00788F 52%, #006A80 100%);
+    --sidebar-gradient: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(250,251,249,0.88) 100%);
+    /* menu lateral claro no tema claro (dez/2026, mesmos valores de assets/tokens-admin.css) */
+    --sb-text: #22302E; --sb-muted: #5F6C69; --sb-line: #E6EAE6; --sb-hover: rgba(0,169,199,0.08); --sb-on: #007F98;
+    --sb-focus: #00A9C7; --sb-avatar-bg: #E5F6F8; --sb-toggle-bg: #EEF1ED; --sb-scroll: rgba(95,108,105,0.35);
+    --sb-shadow: 1px 0 0 rgba(22,40,37,0.04), 8px 0 30px -20px rgba(22,40,37,0.25);
     /* acabamento (mesmos valores de assets/tokens-admin.css) */
-    --cta-gradient: linear-gradient(135deg, #0098B4 0%, #007389 100%);
-    --sidebar-active-bg: rgba(255,255,255,0.16); --sidebar-indicator: #FFFFFF; --sidebar-line: rgba(255,255,255,0.14);
+    --cta-gradient: linear-gradient(135deg, #0A97AF 0%, #08788B 100%);
+    --sidebar-active-bg: #E5F6F8; --sidebar-indicator: #00A9C7; --sidebar-line: #E6EAE6;
     --toggle-ativo-ink: #007389; --toggle-ativo-bg: #FFFFFF;
     --elev-1: 0 1px 2px rgba(15,23,32,0.04), 0 1px 3px rgba(15,23,32,0.06);
     --elev-2: 0 2px 4px rgba(15,23,32,0.04), 0 8px 20px -6px rgba(15,23,32,0.12);
@@ -50,8 +54,8 @@
     :root:not([data-theme="light"]) {
       color-scheme: dark;
       --accent: #22C3E0; --accent-ink: #6EE9F5; --accent-soft: #0B2E36; --accent-soft-2: #081F24; --accent-soft-ink: #6EE9F5;
-      --page-bg: #0F171A; --surface: #19232A; --surface-2: #212E35;
-      --border: #2A3B44; --border-soft: #24343B;
+      --page-bg: #0F1617; --surface: #172123; --surface-2: #1E2A2C;
+      --border: #29393B; --border-soft: #223134;
       --ink: #F1F6F8; --ink-soft: #C3D0D6; --ink-muted: #93A4AD;
       --shadow: rgba(0,0,0,0.45);
       --good: #22C55E; --good-bg: #0F2E1B;
@@ -59,7 +63,10 @@
       --bad: #F87171;  --bad-bg: #3A1414;
       --info: #60A5FA; --info-bg: #142A4A; --info-ink: #93C5FD;
       --cat-1: #19C2D8; --cat-2: #00A9C7; --cat-3: #D4A24C;
-      --sidebar-gradient: linear-gradient(180deg, #0B2830 0%, #0D2C35 50%, #0A232A 100%);
+      --sidebar-gradient: linear-gradient(180deg, #0C262B 0%, #0B2226 55%, #091C20 100%);
+      --sb-text: #FFFFFF; --sb-muted: rgba(255,255,255,0.78); --sb-line: rgba(255,255,255,0.12); --sb-hover: rgba(255,255,255,0.08); --sb-on: #FFFFFF;
+      --sb-focus: #FFFFFF; --sb-avatar-bg: rgba(255,255,255,0.14); --sb-toggle-bg: rgba(0,0,0,0.18); --sb-scroll: rgba(255,255,255,0.22);
+      --sb-shadow: 6px 0 30px -18px rgba(0,0,0,0.6);
     --sidebar-active-bg: rgba(34,195,224,0.14); --sidebar-indicator: #22C3E0; --sidebar-line: rgba(255,255,255,0.09);
     --elev-1: 0 1px 2px rgba(0,0,0,0.3), 0 1px 3px rgba(0,0,0,0.25);
     --elev-2: 0 2px 4px rgba(0,0,0,0.3), 0 10px 24px -6px rgba(0,0,0,0.5);
@@ -69,8 +76,8 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
     --accent: #22C3E0; --accent-ink: #6EE9F5; --accent-soft: #0B2E36; --accent-soft-2: #081F24; --accent-soft-ink: #6EE9F5;
-    --page-bg: #0F171A; --surface: #19232A; --surface-2: #212E35;
-    --border: #2A3B44; --border-soft: #24343B;
+    --page-bg: #0F1617; --surface: #172123; --surface-2: #1E2A2C;
+    --border: #29393B; --border-soft: #223134;
     --ink: #F1F6F8; --ink-soft: #C3D0D6; --ink-muted: #93A4AD;
     --shadow: rgba(0,0,0,0.45);
     --good: #22C55E; --good-bg: #0F2E1B;
@@ -78,7 +85,10 @@
     --bad: #F87171;  --bad-bg: #3A1414;
     --info: #60A5FA; --info-bg: #142A4A; --info-ink: #93C5FD;
     --cat-1: #19C2D8; --cat-2: #00A9C7; --cat-3: #D4A24C;
-    --sidebar-gradient: linear-gradient(180deg, #0B2830 0%, #0D2C35 50%, #0A232A 100%);
+    --sidebar-gradient: linear-gradient(180deg, #0C262B 0%, #0B2226 55%, #091C20 100%);
+      --sb-text: #FFFFFF; --sb-muted: rgba(255,255,255,0.78); --sb-line: rgba(255,255,255,0.12); --sb-hover: rgba(255,255,255,0.08); --sb-on: #FFFFFF;
+      --sb-focus: #FFFFFF; --sb-avatar-bg: rgba(255,255,255,0.14); --sb-toggle-bg: rgba(0,0,0,0.18); --sb-scroll: rgba(255,255,255,0.22);
+      --sb-shadow: 6px 0 30px -18px rgba(0,0,0,0.6);
     --sidebar-active-bg: rgba(34,195,224,0.14); --sidebar-indicator: #22C3E0; --sidebar-line: rgba(255,255,255,0.09);
     --elev-1: 0 1px 2px rgba(0,0,0,0.3), 0 1px 3px rgba(0,0,0,0.25);
     --elev-2: 0 2px 4px rgba(0,0,0,0.3), 0 10px 24px -6px rgba(0,0,0,0.5);
@@ -106,44 +116,44 @@
   .sidebar {
     width: 212px; height: 100vh; position: fixed; top: 0; left: 0; z-index: 1000;
     background: var(--sidebar-gradient);
-    border-right: 1px solid var(--sidebar-line); box-shadow: 1px 0 0 rgba(0,0,0,0.04), 4px 0 24px -12px rgba(0,40,50,0.35);
-    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.25) transparent;
+    border-right: 1px solid var(--sidebar-line); box-shadow: var(--sb-shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    scrollbar-width: thin; scrollbar-color: var(--sb-scroll) transparent;
     padding: 16px 12px; box-sizing: border-box; overflow-y: auto;
     display: flex; flex-direction: column; font-family: inherit;
   }
-  .sidebar-brand { display: flex; align-items: center; gap: 8px; padding: 2px 8px 14px; margin-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.28); }
-  .sidebar-brand-icon { width: 32px; height: 32px; object-fit: contain; flex-shrink: 0; }
-  .sidebar-brand-name { font-size: 14px; font-weight: 800; color: #fff; line-height: 1.2; }
-  .sidebar-brand-sub { font-size: 11px; color: rgba(255,255,255,0.78); }
-  .sidebar-titulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255,255,255,0.78); padding: 0 10px; margin-bottom: 10px; }
+  .sidebar-brand { display: flex; align-items: center; gap: 8px; padding: 2px 8px 14px; margin-bottom: 10px; border-bottom: 1px solid var(--sb-line); }
+  .sidebar-brand-icon { width: 36px; height: 36px; padding: 5px; box-sizing: border-box; border-radius: 11px; object-fit: contain; flex-shrink: 0; background: var(--cta-gradient); box-shadow: 0 4px 12px -4px rgba(0,127,152,0.55); }
+  .sidebar-brand-name { font-size: 14px; font-weight: 800; color: var(--sb-text); line-height: 1.2; }
+  .sidebar-brand-sub { font-size: 11px; color: var(--sb-muted); }
+  .sidebar-titulo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sb-muted); padding: 0 10px; margin-bottom: 10px; }
   .sidebar-titulo-com-editar { display: flex; align-items: center; justify-content: space-between; }
   .sidebar-editar-btn {
-    background: none; border: none; color: rgba(255,255,255,0.78); cursor: pointer;
+    background: none; border: none; color: var(--sb-muted); cursor: pointer;
     font-size: 12px; opacity: 0.55; padding: 2px 5px; border-radius: 4px; line-height: 1;
     transition: opacity 0.15s, background 0.15s;
   }
-  .sidebar-editar-btn:hover { opacity: 1; background: rgba(255,255,255,0.16); }
-  .sidebar-editar-btn.ativo { opacity: 1; color: #fff; }
+  .sidebar-editar-btn:hover { opacity: 1; background: var(--sb-hover); }
+  .sidebar-editar-btn.ativo { opacity: 1; color: var(--sb-on); }
   .sidebar-link {
     display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px;
-    border-left: 2px solid transparent; color: #fff; text-decoration: none; font-size: 13px;
+    border-left: 2px solid transparent; color: var(--sb-text); text-decoration: none; font-size: 13px;
     font-weight: 500; margin-bottom: 2px; white-space: nowrap; transition: background .15s var(--ease), box-shadow .15s var(--ease);
   }
-  .sidebar-link:hover { background: rgba(255,255,255,0.09); }
-  .sidebar-link.ativo { background: var(--sidebar-active-bg); border-left-color: transparent; font-weight: 600; box-shadow: inset 3px 0 0 var(--sidebar-indicator), inset 0 0 0 1px rgba(255,255,255,0.08); }
+  .sidebar-link:hover { background: var(--sb-hover); }
+  .sidebar-link.ativo { background: var(--sidebar-active-bg); border-left-color: transparent; font-weight: 600; color: var(--sb-on); box-shadow: inset 3px 0 0 var(--sidebar-indicator); }
   .sidebar-link svg { flex-shrink: 0; opacity: .82; }
   .sidebar-link.ativo svg, .sidebar-link:hover svg { opacity: 1; }
-  .sidebar-link:focus-visible, .sidebar-editar-btn:focus-visible, .tema-toggle button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .sidebar-link:focus-visible, .sidebar-editar-btn:focus-visible, .tema-toggle button:focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 1px; }
   .sidebar.modo-edicao .sidebar-link[data-menu-key] { cursor: grab; }
   .sidebar.modo-edicao .sidebar-link[data-menu-key]::before { content: '⠿'; opacity: 0.6; }
   .sidebar-link[data-menu-key].arrastando { opacity: 0.35; }
-  .sidebar-link[data-menu-key].alvo-antes { box-shadow: inset 0 2px 0 #fff; }
-  .sidebar-link[data-menu-key].alvo-depois { box-shadow: inset 0 -2px 0 #fff; }
-  .sidebar-separador { border: none; border-top: 1px solid rgba(255,255,255,0.28); margin: 14px 0; }
-  .sidebar-footer { display: flex; align-items: center; gap: 10px; padding: 10px; margin-top: auto; border-top: 1px solid rgba(255,255,255,0.28); }
-  .sidebar-avatar { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,0.22); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; flex-shrink: 0; }
-  .sidebar-footer-name { font-size: 12px; font-weight: 700; color: #fff; }
-  .sidebar-footer-sub { font-size: 11px; color: rgba(255,255,255,0.78); }
+  .sidebar-link[data-menu-key].alvo-antes { box-shadow: inset 0 2px 0 var(--sb-focus); }
+  .sidebar-link[data-menu-key].alvo-depois { box-shadow: inset 0 -2px 0 var(--sb-focus); }
+  .sidebar-separador { border: none; border-top: 1px solid var(--sb-line); margin: 14px 0; }
+  .sidebar-footer { display: flex; align-items: center; gap: 10px; padding: 10px; margin-top: auto; border-top: 1px solid var(--sb-line); }
+  .sidebar-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--sb-avatar-bg); color: var(--sb-on); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; flex-shrink: 0; }
+  .sidebar-footer-name { font-size: 12px; font-weight: 700; color: var(--sb-text); }
+  .sidebar-footer-sub { font-size: 11px; color: var(--sb-muted); }
   .conteudo-principal { margin-left: 212px; position: relative; z-index: 1; }
   /* marca d'água -- mesmo padrão das demais páginas com sidebar */
   body::before {
@@ -153,13 +163,13 @@
   }
   /* toggle de tema -- agora só existe este, na sidebar (o do topbar foi
      removido a pedido; era redundante ter os dois). */
-  .tema-toggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); margin: 2px 0 10px; }
-  .tema-toggle button { display: grid; place-items: center; flex: 1; height: 26px; border-radius: 999px; border: none; background: none; color: rgba(255,255,255,0.75); cursor: pointer; font-size: 13px; }
+  .tema-toggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--sb-toggle-bg); border: 1px solid var(--sb-line); margin: 2px 0 10px; }
+  .tema-toggle button { display: grid; place-items: center; flex: 1; height: 26px; border-radius: 999px; border: none; background: none; color: var(--sb-muted); cursor: pointer; font-size: 13px; }
   .tema-toggle button.ativo { background: var(--toggle-ativo-bg); color: var(--toggle-ativo-ink); box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
   /* Botão "☰ Menu" (assets/menu-mobile.js): só aparece no @media abaixo. */
   .sidebar-menu-toggle { display: none; }
   @media (max-width: 900px) {
-    .sidebar { position: relative; z-index: 30; box-shadow: none; width: 100%; height: auto; flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid rgba(255,255,255,0.28); }
+    .sidebar { position: relative; z-index: 30; box-shadow: none; width: 100%; height: auto; flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--sb-line); }
     /* .tema-toggle continua visível aqui (não entra na lista de ocultos) --
        é o único toggle de tema que sobrou na página; escondê-lo tiraria
        qualquer jeito de trocar de tema no mobile. */
@@ -170,11 +180,11 @@
     .sidebar-menu-toggle {
       display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
       padding: 8px 10px; border: none; border-radius: 8px; background: none; cursor: pointer;
-      color: #fff; font-family: inherit; font-size: 13.5px; font-weight: 700; text-align: left;
+      color: var(--sb-text); font-family: inherit; font-size: 13.5px; font-weight: 700; text-align: left;
     }
-    .sidebar-menu-toggle:hover { background: rgba(255,255,255,0.16); }
-    .sidebar-menu-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-    .sidebar-menu-toggle-atual { font-weight: 600; color: rgba(255,255,255,0.78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sidebar-menu-toggle:hover { background: var(--sb-hover); }
+    .sidebar-menu-toggle:focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 2px; }
+    .sidebar-menu-toggle-atual { font-weight: 600; color: var(--sb-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sidebar.menu-recolhido { padding-top: 6px; padding-bottom: 6px; }
     .sidebar.menu-recolhido > :not(.sidebar-menu-toggle) { display: none !important; }
   }

@@ -1683,8 +1683,16 @@ public/
                          de cor + componentes prontos: card, kpi, btn, badge,
                          table-card, filter-bar, alert, modal, drawer,
                          empty-state, skeleton). Identidade ATUAL: turquesa
-                         #00A9C7 + neutros "slate", só a fonte Inter, claro+
-                         escuro (histórico: roxo "Console" → teal/terracota
+                         #00A9C7 + neutros levemente quentes, só a fonte
+                         Inter, claro+escuro. Dez/2026, tema "aconchegante"
+                         (pedido do Ricardo): fundo com luz ambiente
+                         (--bg-ambient), cabeçalho translúcido, menu lateral
+                         CLARO no tema claro (escuro no escuro), cantos e
+                         sombras mais macios, entrada suave dos blocos só no
+                         1º carregamento (tema.js põe ds-pronto no <html>
+                         depois de 1,6 s e a animação para). bipagem-v2.html repete o menu e os
+                         neutros no próprio <style> — mudar lá também
+                         (histórico: roxo "Console" → teal/terracota
                          "portal" → verde → turquesa, tudo em set/2026; só
                          os VALORES mudaram, os nomes de variável antigos
                          continuam como alias — --teal hoje é alias de
@@ -1699,8 +1707,9 @@ public/
                          BRANCA em `logo-ricapet.png` só funciona sobre fundo
                          escuro/roxo — invisível numa marca d'água sobre fundo
                          claro). Usada só como marca d'água (ver abaixo);
-                         a sidebar/topo continua usando a versão branca,
-                         porque ali o fundo é sempre o degradê teal escuro.
+                         a sidebar continua usando a versão branca, dentro
+                         de um selo turquesa (.sidebar-brand-icon), que
+                         funciona no menu claro e no escuro.
 
   **Marca d'água**: todas as páginas do admin (as 9 com sidebar + `estoque-
   atualizar.html`) têm `body::before` — logo grande, `min(72vmin, 760px)`,
