@@ -1251,6 +1251,18 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
   alguns anúncios com o Seconds antes de confiar.
 - Leitura: `api/analytics-todos-data.js?visao=lucratividade` (sessão +
   página `lucratividade`, default-deny). Preço é só leitura.
+- **Editar lucratividade por anúncio** (janela do Seconds, botão em
+  Lucratividade e em Vendas): % custo fixo, % imposto e % lucro ideal
+  próprios, valor adicional (R$ por unidade, somado ao CMV; negativo abate) e
+  % de desconto na comissão. Campo vazio = vale o da conta. Guardado em kv
+  `entrega_turbo:relatorios_ajuste_anuncio` (chave
+  `marketplace:conta:item_id`, lista de permissão), rota
+  `?tipo=relatorios-anuncio-set`; vale nas três telas (`paramsAnuncio` em
+  `relatorios-calc.js`). Significado de "valor adicional" e "desconto na
+  comissão" foi interpretado a partir dos nomes no Seconds — confirmar com o
+  Ricardo se algum número não bater.
+- **Foto do anúncio** em Vendas vem da tabela `anuncio` (por `item_id`, ou
+  pelo SKU para venda antiga sem `item_id`).
 
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 
