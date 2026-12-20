@@ -184,7 +184,7 @@
   // Painéis escondidos do menu (dez/2026, ver tokens-admin.css): o login
   // não manda mais ninguém pra eles por padrão. Super_admin cai na
   // primeira página ativa da ordem abaixo (Expedição).
-  const PAGINAS_DESATIVADAS = ['dashboard', 'tv', 'fechamento', 'bi', 'transparencia', 'concorrencia'];
+  const PAGINAS_DESATIVADAS = ['dashboard', 'tv', 'fechamento', 'bi', 'transparencia', 'concorrencia', 'lucro'];
   function destinoPadrao(sessao) {
     const paginas = sessao.paginas || [];
     const ativas = ORDEM_FALLBACK.filter((p) => !PAGINAS_DESATIVADAS.includes(p));
