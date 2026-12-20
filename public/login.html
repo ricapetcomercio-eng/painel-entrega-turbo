@@ -150,6 +150,7 @@
     indicadores: '/indicadores.html',
     vendas: '/vendas.html',
     lucratividade: '/lucratividade.html',
+    metas: '/metas.html',
     fechamento: '/fechamento.html',
     bi: '/bi.html',
     transparencia: '/transparencia.html',
@@ -161,7 +162,7 @@
     concorrencia: '/?painel=concorrencia',
   };
   // Mesma ordem do menu lateral (padrão definido pelo Ricardo, dez/2026).
-  const ORDEM_FALLBACK = ['status-pedidos', 'ponto', 'projecao-financeira', 'lucro', 'indicadores', 'vendas', 'lucratividade', 'bipagem', 'estoque', 'fechamento', 'bi', 'transparencia', 'tv', 'concorrencia'];
+  const ORDEM_FALLBACK = ['status-pedidos', 'ponto', 'projecao-financeira', 'lucro', 'indicadores', 'vendas', 'lucratividade', 'metas', 'bipagem', 'estoque', 'fechamento', 'bi', 'transparencia', 'tv', 'concorrencia'];
   // Caminho de arquivo -> chave de permissão, pra decidir se um ?redirect=
   // aponta pra algo que a pessoa realmente pode abrir (ver irParaDestino).
   // Mesmas chaves de PAGINA_POR_ARQUIVO em assets/auth.js.
@@ -175,6 +176,7 @@
     'indicadores.html': 'indicadores',
     'vendas.html': 'vendas',
     'lucratividade.html': 'lucratividade',
+    'metas.html': 'metas',
     'bi.html': 'bi',
     'transparencia.html': 'transparencia',
     'status-pedidos.html': 'status-pedidos',
