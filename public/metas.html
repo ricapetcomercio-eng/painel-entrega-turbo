@@ -50,7 +50,20 @@
   .barra-meta.ok > span { background: var(--success); }
   .equilibrio { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0 18px 16px; }
   .equilibrio .kpi { margin: 0; }
-  /* tabela "Meta atingida e metas a atingir" (desenho da planilha) */
+  /* objetivo + tabela da planilha "META" */
+  .kpi-row.objetivo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .kpi-row.objetivo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi.tone-objetivo { border-color: var(--brand-primary); box-shadow: inset 0 3px 0 var(--brand-primary), var(--elev-1); }
+  .tabela-sim .col-objetivo { background: var(--brand-primary-soft); }
+  .tabela-sim thead th.col-objetivo { background: var(--brand-primary-light); color: var(--brand-primary-dark); }
+  .tag-objetivo { display: block; font-size: 10px; letter-spacing: .05em; color: var(--brand-primary-dark); }
+  .tabela-sim tr.separador td { padding: 4px; border-bottom: none; background: transparent; }
+  .tabela-sim tr.a-mais td { color: var(--success-text, var(--success)); font-weight: 700; }
+  .tabela-sim tr.a-mais td.rotulo { color: var(--text-primary); }
+  .tabela-sim thead th { text-transform: none; font-size: 12px; }
+  .detalhes { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: var(--radius); box-shadow: var(--elev-1); }
+  .detalhes > summary { cursor: pointer; padding: 14px 18px; font-size: 13px; font-weight: 700; color: var(--text-soft); }
+  .detalhes-corpo { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 14px; }
   .tabela-sim td.pct { color: var(--text-secondary); font-weight: 700; }
   .tabela-sim .col-atingido { background: var(--brand-primary-soft); border-left: 2px solid var(--brand-primary); border-right: 1px solid var(--border); }
   .tabela-sim thead th.col-atingido { background: var(--brand-primary-light); color: var(--brand-primary-dark); }
@@ -188,12 +201,18 @@
   </div>
 </header>
 <div class="shell">
-  <div class="alertas" id="alertas" aria-live="polite"></div>
   <div class="filter-bar">
     <select id="f-canal" aria-label="Canal"><option value="todos">Todos os canais</option><option value="mercado_livre">Mercado Livre</option><option value="shopee">Shopee</option></select>
     <select id="f-conta" aria-label="Conta"><option value="todos">Ricapet + Thapets</option><option value="ricapet">Ricapet</option><option value="thapets">Thapets</option></select>
   </div>
   <div id="area-metas"><div class="loading-note">Carregando…</div></div>
+  <details class="detalhes" id="detalhes">
+    <summary>Detalhes: meta × atingido linha a linha, ponto de equilíbrio e avisos</summary>
+    <div class="detalhes-corpo">
+      <div class="alertas" id="alertas" aria-live="polite"></div>
+      <div id="area-detalhes"></div>
+    </div>
+  </details>
 </div>
 </div>
 </div>
@@ -317,7 +336,13 @@
 
   // ===== Aba "Meta × atingido" (metas digitadas na tela; atingido = mesmos
   // números da aba Vendas). Ver lib/lucroMetas.js para as decisões.
-  const CENARIOS_PADRAO = [500000, 600000, 700000, 800000, 900000, 1000000];
+  const OBJETIVO_PADRAO = 500000, TETO_TABELA = 1000000, PASSO_TABELA = 100000;
+  // Colunas: o objetivo e, depois, de R$ 100 mil em R$ 100 mil até R$ 1 milhão.
+  function colunasDoObjetivo(obj) {
+    const cols = [obj];
+    for (let f = Math.floor(obj / PASSO_TABELA) * PASSO_TABELA + PASSO_TABELA; f <= TETO_TABELA; f += PASSO_TABELA) cols.push(f);
+    return cols;
+  }
   const fmtDia = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
   const LINHAS_META = [
     { campo: 'comissao_frete_pct', rotulo: 'Comissão + frete', dica: 'marketplace', valor: (v) => v.comissao + v.frete },
@@ -376,11 +401,11 @@
     const metaFixo = temFixo && fatTodas ? m.custo_fixo_mes * fracao * (fatOk / fatTodas) : null;
     const partes = [];
 
-    if (!temFixo) partes.push(alerta('warning', 'Falta a meta de custo fixo', 'Digite o custo fixo do mês em "Metas" (no fim da página) para ver quanto sobra em cada faturamento e o ponto de equilíbrio.'));
+    const topo = [];
+    if (!temFixo) topo.push(alerta('warning', 'Falta o custo fixo', 'Digite o custo fixo do mês em "Metas" (logo abaixo) para ver quanto você lucra em cada faturamento.'));
     const pend = validas.length - ok.length;
     if (pend) partes.push(alerta('', `${pend} ${pend === 1 ? 'venda ficou' : 'vendas ficaram'} de fora da comparação`, `Ainda sem comissão/frete (somam ${brl(fatValidas - fatOk)}). A meta e o atingido usam só as vendas com lucro calculado (${brl(fatOk)}), para comparar a mesma base.`));
 
-    const iSimulacao = partes.length;
     // 1) Meta × atingido do período
     let linhas = '';
     let somaMetaPct = 0, totalMeta = 0, totalReal = 0;
@@ -426,41 +451,56 @@
     }
     if (cards.length) partes.push(`<div class="table-card"><div class="table-card-head"><h3>Faturamento e ponto de equilíbrio</h3><p>Ponto de equilíbrio = custo fixo do mês ÷ (1 − soma dos % de comissão+frete, CMV, imposto e variável).</p></div><div class="equilibrio">${cards.join('')}</div></div>`);
 
-    // 3) Simulação por faturamento — mesmo desenho da planilha do Ricardo:
-    // lucro líquido % e faturamento em cima, custos no meio, lucro em R$
-    // embaixo. 1ª coluna = o que foi atingido no período (vendas com lucro
-    // calculado); as demais = quanto sobra se faturar cada valor com os % da meta.
+    // 3) Objetivo + tabela da planilha "META" (pedido do Ricardo: idêntica ao
+    // print): uma coluna a cada R$ 100 mil, do objetivo até R$ 1 milhão.
     if (temFixo) {
-      const cen = Array.isArray(m.cenarios) && m.cenarios.length ? m.cenarios.slice() : CENARIOS_PADRAO.slice();
-      const lucroMetaF = (fat) => fat * (1 - somaMetaPct) - m.custo_fixo_mes;
-      const tdAt = (txt, cls) => `<td class="num col-atingido${cls ? ' ' + cls : ''}">${txt}</td>`;
-      const col = (f) => cen.map((fat) => `<td class="num">${f(fat)}</td>`).join('');
+      const objetivo = typeof m.faturamento_meta_mes === 'number' && m.faturamento_meta_mes > 0 ? m.faturamento_meta_mes : OBJETIVO_PADRAO;
+      const cen = colunasDoObjetivo(objetivo);
+      const lucroF = (fat) => fat * (1 - somaMetaPct) - m.custo_fixo_mes;
+      // Atingido no mês: todas as vendas válidas (faturamento) e lucro das
+      // vendas com lucro calculado.
+      const umMes = d.periodo.de.slice(0, 7) === d.periodo.ate.slice(0, 7) && d.periodo.de.slice(8, 10) === '01';
+      const proj = umMes && d.periodo.ate === hojeSP() ? fatValidas / Number(d.periodo.ate.slice(8, 10)) * diasDoMes(d.periodo.ate.slice(0, 7)) : null;
+      const prog = objetivo ? Math.min(1, fatValidas / objetivo) : 0;
+      const kpi = (rot, val, sub, extra = '', cls = '') => `<div class="kpi ${cls}"><div class="kpi-top"><span class="kpi-label">${rot}</span></div><div class="kpi-value">${val}</div><div class="kpi-sub">${sub}</div>${extra}</div>`;
+      topo.push(`<div class="kpi-row objetivo">
+        ${kpi('Objetivo do mês', brl0(objetivo), typeof m.faturamento_meta_mes === 'number' ? 'faturamento ML + Shopee' : 'padrão; defina o seu em Metas, abaixo', '', 'tone-objetivo')}
+        ${kpi('Lucro no objetivo', brl0(lucroF(objetivo)), pct(lucroF(objetivo) / objetivo) + ' do faturamento')}
+        ${kpi('Faturado até agora', brl0(fatValidas), `${pct(objetivo ? fatValidas / objetivo : null)} do objetivo${filtrado ? ' · filtro ativo' : ''}`, `<div class="barra-meta${prog >= 1 ? ' ok' : ''}" role="img" aria-label="${pct(prog)} do objetivo"><span style="width:${(prog * 100).toFixed(1)}%"></span></div>`)}
+        ${kpi(proj != null ? 'Ritmo do mês' : 'Lucro atingido', proj != null ? brl0(proj) : brl0(lucroReal), proj != null ? (proj >= objetivo ? '✓ no ritmo, atinge o objetivo' : '⚠ no ritmo, faltam ' + brl0(objetivo - proj)) : 'vendas com lucro calculado no período')}
+      </div>`);
+      const th = cen.map((f) => `<th class="num${f === objetivo ? ' col-objetivo' : ''}">${f === objetivo ? '<span class="tag-objetivo">Objetivo</span>' : ''}${brl0(f)}</th>`).join('');
+      const td = (f, conteudo, cls = '') => `<td class="num${f === objetivo ? ' col-objetivo' : ''}${cls ? ' ' + cls : ''}">${conteudo}</td>`;
+      const linhaPct = (campo) => (m[campo] || 0) / 100;
+      const custo = (rot, dica, p, valor) => `<tr><td class="rotulo">${rot}<span class="sub">${dica}</span></td><td class="num pct">${p}</td>${cen.map((f) => td(f, brl0(valor(f)))).join('')}</tr>`;
       let rows = '';
-      rows += `<tr class="destaque"><td class="rotulo">Lucro líquido</td><td></td>${tdAt(pct(fatOk ? lucroReal / fatOk : null), lucroReal < 0 ? 'neg' : '')}${cen.map((fat) => `<td class="num ${lucroMetaF(fat) < 0 ? 'neg' : 'pos'}">${pct(lucroMetaF(fat) / fat)}</td>`).join('')}</tr>`;
-      rows += `<tr class="destaque"><td class="rotulo">Faturamento</td><td class="num pct">100%</td>${tdAt(brl0(fatOk))}${col((fat) => brl0(fat))}</tr>`;
-      rows += LINHAS_META.map((l) => {
-        const real = soma(ok, l.valor);
-        return `<tr><td class="rotulo">${l.rotulo}<span class="sub">${l.dica}</span></td><td class="num pct">${pct((m[l.campo] || 0) / 100)}</td>${tdAt(brl0(real) + `<span class="sub">${pct(fatOk ? real / fatOk : null)}</span>`)}${col((fat) => brl0(fat * (m[l.campo] || 0) / 100))}</tr>`;
-      }).join('');
-      rows += `<tr><td class="rotulo">Custo fixo<span class="sub">não altera com a venda</span></td><td class="num pct">${brl0(m.custo_fixo_mes)}</td>${tdAt(brl0(fixoReal) + `<span class="sub">no período</span>`)}${col(() => brl0(m.custo_fixo_mes))}</tr>`;
-      rows += `<tr class="total"><td>Total de custos</td><td></td>${tdAt(brl0(totalReal))}${col((fat) => brl0(fat * somaMetaPct + m.custo_fixo_mes))}</tr>`;
-      rows += `<tr class="total lucro"><td>Lucro líquido (R$)</td><td></td>${tdAt(brl0(lucroReal), lucroReal < 0 ? 'neg' : 'pos')}${cen.map((fat) => `<td class="num ${lucroMetaF(fat) < 0 ? 'neg' : 'pos'}">${brl0(lucroMetaF(fat))}</td>`).join('')}</tr>`;
-      const periodoTxt = d.periodo.de === d.periodo.ate ? fmtDia(d.periodo.de) : `${fmtDia(d.periodo.de)} a ${fmtDia(d.periodo.ate)}`;
-      partes.splice(iSimulacao, 0, `<div class="table-card"><div class="table-card-head"><h3>Meta atingida e metas a atingir</h3><p><b>Atingido</b> = o que aconteceu de ${periodoTxt}${filtrado ? ' (só o canal/conta do filtro)' : ''}, com as vendas que já têm lucro calculado. As outras colunas mostram quanto sobra se o mês fechar em cada faturamento, com os % da meta e o custo fixo de ${brl0(m.custo_fixo_mes)}. ${m.cenarios && m.cenarios.length ? '' : 'Para mudar os valores das colunas, use "Faturamentos da simulação" em Metas, abaixo.'}</p></div>
-        <div class="table-scroll"><table class="tabela-sim"><thead><tr><th>Linha</th><th class="num">Meta</th><th class="num col-atingido">Atingido</th>${cen.map((f) => `<th class="num">${brl0(f)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`);
+      rows += `<tr class="destaque"><td class="rotulo">Lucro líquido</td><td class="num pct">${pct(lucroF(objetivo) / objetivo)}</td>${cen.map((f) => td(f, pct(lucroF(f) / f), lucroF(f) < 0 ? 'neg' : 'pos')).join('')}</tr>`;
+      rows += `<tr class="destaque"><td class="rotulo">Faturamento</td><td class="num pct">100%</td>${cen.map((f) => td(f, brl0(f))).join('')}</tr>`;
+      rows += `<tr class="separador"><td colspan="${cen.length + 2}"></td></tr>`;
+      rows += custo('Comissão + frete', 'marketplace', pct(linhaPct('comissao_frete_pct')), (f) => f * linhaPct('comissao_frete_pct'));
+      rows += custo('CMV', 'custo do produto', pct(linhaPct('cmv_pct')), (f) => f * linhaPct('cmv_pct'));
+      rows += custo('Imposto', 'sobre a venda', pct(linhaPct('imposto_pct')), (f) => f * linhaPct('imposto_pct'));
+      rows += custo('Custo fixo', 'não altera', brl0(m.custo_fixo_mes), () => m.custo_fixo_mes);
+      rows += custo('Custo variável', 'altera na venda', pct(linhaPct('variavel_pct')), (f) => f * linhaPct('variavel_pct'));
+      rows += `<tr class="total"><td>Total de custos</td><td></td>${cen.map((f) => td(f, brl0(f * somaMetaPct + m.custo_fixo_mes))).join('')}</tr>`;
+      rows += `<tr class="total lucro"><td>Lucro líquido</td><td></td>${cen.map((f) => td(f, brl0(lucroF(f)), lucroF(f) < 0 ? 'neg' : 'pos')).join('')}</tr>`;
+      rows += `<tr class="a-mais"><td class="rotulo">Lucro a mais<span class="sub">em relação à coluna anterior</span></td><td></td>${cen.map((f, k) => td(f, k === 0 ? '—' : '+' + brl0(lucroF(f) - lucroF(cen[k - 1])))).join('')}</tr>`;
+      const passo = (1 - somaMetaPct) * 100000;
+      topo.push(`<div class="table-card"><div class="table-card-head"><h3>Quanto eu lucro em cada faturamento</h3><p>Com os % da meta e custo fixo de ${brl0(m.custo_fixo_mes)} por mês: <b>a cada ${brl0(100000)} a mais de faturamento, o lucro sobe ${brl0(passo)}</b>. Lucro zero (ponto de equilíbrio) em ${somaMetaPct < 1 ? brl0(m.custo_fixo_mes / (1 - somaMetaPct)) : '—'}.</p></div>
+        <div class="table-scroll"><table class="tabela-sim"><thead><tr><th>Meta</th><th class="num">%</th>${th}</tr></thead><tbody>${rows}</tbody></table></div></div>`);
     }
 
     // 4) Editar metas
     const quem = m.atualizado_em ? `Última alteração: ${fmtDataHora(m.atualizado_em)}${m.atualizado_por ? ' por ' + esc(m.atualizado_por) : ''}.` : 'Metas ainda não salvas: os % abaixo são o ponto de partida.';
-    partes.push(`<div class="table-card"><div class="table-card-head"><h3>Metas</h3><p>${quem} % sobre o faturamento ML + Shopee; valores em R$ por mês.</p></div>
+    const form = (`<div class="table-card"><div class="table-card-head"><h3>Metas</h3><p>${quem} % sobre o faturamento ML + Shopee; valores em R$ por mês.</p></div>
       <form class="metas-form" id="form-metas" novalidate>
         ${LINHAS_META.map((l) => `<label>${l.rotulo} (%)<input class="meta-input" name="${l.campo}" inputmode="decimal" value="${numBR(m[l.campo])}"><span class="dica">${l.dica}</span></label>`).join('')}
         <label>Custo fixo (R$ por mês)<input class="meta-input" name="custo_fixo_mes" inputmode="decimal" value="${numBR(m.custo_fixo_mes)}" placeholder="ex.: 130.000"><span class="dica">não altera com a venda</span></label>
-        <label>Meta de faturamento (R$ por mês)<input class="meta-input" name="faturamento_meta_mes" inputmode="decimal" value="${numBR(m.faturamento_meta_mes)}" placeholder="opcional"><span class="dica">opcional, ML + Shopee</span></label>
-        <label>Faturamentos da simulação (R$)<input class="meta-input" name="cenarios" value="${(m.cenarios || []).map(numBR).join('; ')}" placeholder="500.000; 600.000; 700.000; 800.000; 900.000; 1.000.000"><span class="dica">separados por ";" (até 8); vazio = 500 mil a 1 milhão</span></label>
+        <label>Objetivo de faturamento (R$ por mês)<input class="meta-input" name="faturamento_meta_mes" inputmode="decimal" value="${numBR(m.faturamento_meta_mes)}" placeholder="500.000"><span class="dica">a tabela vai de R$ 100 mil em R$ 100 mil até R$ 1 milhão</span></label>
       </form>
       <div class="metas-acoes"><button type="button" class="btn primary" id="btn-salvar-metas">Salvar metas</button><span class="updated-note" id="metas-status" aria-live="polite"></span></div></div>`);
-    area.innerHTML = `<div class="metas-grid">${partes.join('')}</div>`;
+    area.innerHTML = `<div class="metas-grid">${topo.join('')}${form}</div>`;
+    el('area-detalhes').innerHTML = `<div class="metas-grid">${partes.join('')}</div>`;
   }
 
   async function salvarMetas() {
@@ -473,10 +513,9 @@
       metas[c] = n;
     });
     LINHAS_META.forEach((l) => { if (metas[l.campo] != null && metas[l.campo] > 100) erros.push(l.rotulo); });
-    const cen = form.elements.cenarios.value.split(';').map((t) => t.trim()).filter(Boolean).map(lerNumero);
-    if (cen.some((n) => Number.isNaN(n) || n <= 0)) erros.push('Faturamentos da simulação');
     if (erros.length) { status.textContent = 'Confira: ' + erros.join(', ') + '.'; return; }
-    metas.cenarios = cen;
+    // os faturamentos da simulação do Lucro por venda continuam como estavam
+    metas.cenarios = (estado.dados.metas && estado.dados.metas.cenarios) || [];
     btn.disabled = true; status.textContent = 'Salvando…';
     try {
       const resp = await fetch('/api/debug?tipo=lucro-metas-set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: sessaoAtual && sessaoAtual.token, metas }) });
