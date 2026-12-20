@@ -76,6 +76,12 @@
   .item-venda img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-soft); background: var(--bg-card-2); flex: none; }
   .btn-editar { font: inherit; font-size: 11px; font-weight: 700; padding: 1px 7px; margin-top: 3px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--brand-primary-dark); cursor: pointer; }
   .btn-editar:hover { background: var(--brand-primary-light); }
+  .btn-custo { font: inherit; font-variant-numeric: tabular-nums; background: none; border: 0; padding: 0; color: var(--brand-primary-dark); text-decoration: underline dotted; cursor: pointer; }
+  .btn-custo:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .rel-det { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .rel-det td { padding: 6px 4px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  .rel-det td .sub { display: block; font-size: 11px; color: var(--text-secondary); }
+  .rel-det tr.total td { font-weight: 800; border-bottom: 0; }
   .btn-editar:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
   .selo.proprio { color: var(--brand-primary-dark); background: var(--brand-primary-light); }
 </style>
@@ -191,7 +197,7 @@
 <div class="conteudo-principal">
 <header>
   <div class="hrow">
-    <h1>Vendas<span class="h-sub">Mercado Livre + Shopee · lucro de cada venda · considera a data do pedido</span></h1>
+    <h1>Vendas<span class="h-sub">Mercado Livre + Shopee · lucro de cada venda · considera a data de aprovação do pagamento</span></h1>
     <span class="updated-note" id="atualizado"></span>
     <div class="periodo">
       <label for="f-de">De</label><input type="date" id="f-de">
@@ -343,6 +349,11 @@
     maior_lucro: (a, b) => b.pct - a.pct,
   };
   const COLS = [['venda', 'Venda'], ['comissao', 'Comissão'], ['frete', 'Frete'], ['bruto', 'L. bruto'], ['cmv', 'CMV'], ['fixo', 'Fixo'], ['imposto', 'Imposto'], ['lucro', 'Lucro']];
+  // Linha de venda: comissão e frete abrem a janela de detalhe (como no Seconds).
+  const celulasVenda = (v, ix) => COLS.map(([k]) => {
+    if ((k === 'comissao' || k === 'frete') && !v.pendente && v.tem_detalhe) return `<td class="num"><button type="button" class="btn-custo" data-det="${k}" data-ix="${ix}" title="Ver detalhe">${U.brl(v[k])}</button></td>`;
+    return `<td class="num${k === 'lucro' && v[k] < 0 ? ' neg' : ''}">${U.brl(v[k])}</td>`;
+  }).join('') + `<td class="num${v.lucro < 0 ? ' neg' : ''}">${U.pct(v.venda ? v.lucro / v.venda : null)}</td>`;
   const celulas = (t) => COLS.map(([k]) => `<td class="num${k === 'lucro' && t[k] < 0 ? ' neg' : ''}">${U.brl(t[k])}</td>`).join('') + `<td class="num${t.lucro < 0 ? ' neg' : ''}">${U.pct(t.venda ? t.lucro / t.venda : null)}</td>`;
   function linkAnuncio(i, mkt) {
     if (!i.item_id) return '';
@@ -368,13 +379,14 @@
   function renderVendas(lista) {
     lista = lista.slice().sort(ORDEM[el('f-ordem').value]);
     const pagina = paginar(lista);
+    estado.vendasPagina = [];
     const total = C.somar(lista), sub = C.somar(pagina);
     if (!lista.length) { el('tabela').innerHTML = '<div class="empty-state"><b>Nenhuma venda encontrada</b><p>Mude o período ou os filtros.</p></div>'; el('info').textContent = ''; return; }
     const linha = (v) => {
       const i0 = v.itens[0] || {};
       const selos = [v.situacao === 'cancelado' ? '<span class="selo cancelado">Cancelada</span>' : '', v.situacao === 'devolvido' ? '<span class="selo cancelado">Devolvida</span>' : '', v.pendente ? '<span class="selo pendente">sem comissão/frete</span>' : '', v.semCmv ? '<span class="selo pendente">sem CMV</span>' : '', v.ajustado ? '<span class="selo proprio" title="Algum anúncio desta venda tem % próprio">% próprio</span>' : ''].join('');
       const itens = v.itens.map((i) => `<div class="item-venda">${foto(i)}<div><div class="tit" title="${U.esc(i.titulo || i.produto)}">${U.esc(i.titulo || i.produto)}</div><span class="sub">${linkAnuncio(i, v.marketplace)}${i.item_id ? ' · ' : ''}SKU ${U.esc(i.sku || '—')} · ${U.num(i.qtd)} × ${U.brl(i.preco)}</span>${botaoEditar(i, v.marketplace, v.conta, v.chave_conta)}</div></div>`).join('');
-      return `<tr><td style="white-space:nowrap"><b>${U.esc(U.rotuloConta(v.chave_conta))}</b><span class="sub">Pedido ${U.esc(v.order_id)}</span><span class="sub">${U.fmtDataHora(v.data)}</span><span class="sub">${U.esc([v.cidade, v.estado].filter(Boolean).join(' / ') || '—')}${v.forma_entrega ? ' · ' + U.esc(v.forma_entrega) : ''}</span>${selos}</td><td class="anuncio">${itens || U.esc(i0.produto || '—')}</td>${celulas(v)}</tr>`;
+      return `<tr><td style="white-space:nowrap"><b>${U.esc(U.rotuloConta(v.chave_conta))}</b><span class="sub">Pedido ${U.esc(v.order_id)}</span><span class="sub">${v.data_aprovacao ? 'Aprovada ' + U.fmtDataHora(v.data_aprovacao) : U.fmtDataHora(v.data)}</span>${v.data_aprovacao ? `<span class="sub">Pedido ${U.fmtDataHora(v.data_pedido)}</span>` : ''}<span class="sub">${U.esc([v.cidade, v.estado].filter(Boolean).join(' / ') || '—')}${v.forma_entrega ? ' · ' + U.esc(v.forma_entrega) : ''}</span>${selos}</td><td class="anuncio">${itens || U.esc(i0.produto || '—')}</td>${celulasVenda(v, estado.vendasPagina.push(v) - 1)}</tr>`;
     };
     el('tabela').innerHTML = `<table><thead><tr><th>Venda</th><th>Anúncio</th>${COLS.map(([, r]) => `<th class="num">${r}</th>`).join('')}<th class="num">%</th></tr></thead>
       <tbody><tr class="total"><td colspan="2">TOTAL GERAL · ${U.num(total.vendas)} vendas · ${U.num(total.unidades)} unid.</td>${celulas(total)}</tr>${pagina.map(linha).join('')}</tbody>
@@ -422,6 +434,8 @@
   }
 
   el('tabela').addEventListener('click', (ev) => {
+    const d = ev.target.closest('[data-det]');
+    if (d) { const v = (estado.vendasPagina || [])[Number(d.dataset.ix)]; if (v) U.abrirDetalheCustos(v, d.dataset.det); return; }
     const b = ev.target.closest('[data-editar]'); if (!b) return;
     const info = estado.editaveis[Number(b.dataset.editar)]; if (!info) return;
     U.abrirAjuste(info, estado.dados.config, (cfg) => { estado.dados.config = cfg; recalcular(); render(); });

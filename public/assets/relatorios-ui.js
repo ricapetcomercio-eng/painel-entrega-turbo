@@ -166,6 +166,79 @@
     function fechar() { fundo.classList.remove('aberto'); caixa.classList.remove('aberto'); }
   }
 
+  // Janelas de detalhe da comissão e do frete de uma venda (igual ao Seconds).
+  // Busca o detalhe guardado pela coleta (1 linha) só quando a pessoa clica.
+  const TIPO_ANUNCIO_ML = { gold_pro: 'Premium', gold_special: 'Clássico', gold: 'Ouro', free: 'Grátis' };
+  function linhasTabela(linhas) {
+    return `<table class="rel-det"><tbody>${linhas.map(([rot, val, forte]) => `<tr${forte ? ' class="total"' : ''}><td>${rot}</td><td class="num">${val}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function conteudoDetalhe(tipo, venda, d) {
+    const det = d.detalhe;
+    if (!det) return '<p class="sub">Detalhe ainda não coletado para esta venda. A coleta completa as vendas dos últimos 35 dias aos poucos (a cada 15 min, das 6h às 18h).</p>';
+    const nota = venda && venda.ajustado && typeof venda[tipo] === 'number' && d[tipo] != null && Math.abs(venda[tipo] - d[tipo]) > 0.005
+      ? `<p class="sub">Na tabela aparece ${brl(venda[tipo])} por causa do desconto na comissão configurado no anúncio.</p>` : '';
+    if (det.mk === 'ml') {
+      if (tipo === 'comissao') {
+        const linhas = (det.itens || []).map((i) => [`${esc(i.titulo || 'Item')}<span class="sub">${esc(TIPO_ANUNCIO_ML[i.tipo] || i.tipo || '')} · ${num(i.qtd)} × ${brl(i.tarifa)} por unidade (preço ${brl(i.preco)})</span>`, brl(i.tarifa * i.qtd)]);
+        linhas.push(['Total da tarifa de venda', brl(d.comissao), true]);
+        return linhasTabela(linhas) + '<p class="sub">Valor informado pelo Mercado Livre no pedido; já inclui a taxa fixa por unidade quando houver.</p>' + nota;
+      }
+      const e = det.envio;
+      if (!e) return '<p class="sub">Pedido sem envio pelo Mercado Livre (frete zero).</p>';
+      return linhasTabela([
+        ['Custo total do envio', brl(e.total)],
+        ['Pago pelo comprador', brl(e.comprador)],
+        ['Desconto do Mercado Livre', brl(e.desconto)],
+        ['Pago por você', brl(e.vendedor), true],
+      ]);
+    }
+    if (tipo === 'comissao') {
+      return linhasTabela([
+        ['Comissão', brl(det.commission_fee)],
+        ['Taxa de serviço', brl(det.service_fee)],
+        ['Taxa de transação', brl(det.seller_transaction_fee)],
+        ['Comissão de afiliados', brl(det.order_ams_commission_fee)],
+        ['Total', brl(d.comissao), true],
+      ]) + (det.escrow_amount != null ? `<p class="sub">Valor a receber da Shopee neste pedido: ${brl(det.escrow_amount)}.</p>` : '') + nota;
+    }
+    const linhas = [
+      ['Frete cobrado pela transportadora', brl(det.actual_shipping_fee)],
+      ['Pago pelo comprador', brl(det.buyer_paid_shipping_fee)],
+      ['Subsídio de frete da Shopee', brl(det.shopee_shipping_rebate)],
+    ];
+    if (det.reverse_shipping_fee) linhas.push(['Frete de devolução', brl(det.reverse_shipping_fee)]);
+    linhas.push(['Pago por você', brl(d.frete), true]);
+    return linhasTabela(linhas);
+  }
+  async function abrirDetalheCustos(venda, tipo) {
+    let fundo = document.getElementById('rel-det-fundo');
+    if (!fundo) {
+      fundo = document.createElement('div'); fundo.id = 'rel-det-fundo'; fundo.className = 'modal-backdrop';
+      const cx = document.createElement('div'); cx.id = 'rel-det'; cx.className = 'modal'; cx.setAttribute('role', 'dialog'); cx.setAttribute('aria-modal', 'true'); cx.setAttribute('aria-labelledby', 'rel-det-titulo');
+      document.body.append(fundo, cx);
+      fundo.addEventListener('click', fecharDet);
+      document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && cx.classList.contains('aberto')) fecharDet(); });
+    }
+    const caixa = document.getElementById('rel-det');
+    const titulo = tipo === 'comissao' ? 'Detalhe da comissão' : 'Detalhe do frete';
+    const cab = `<h3 id="rel-det-titulo" style="margin:0 0 4px;font-size:15px">${titulo}</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">${esc(rotuloConta(venda.chave_conta))} · Pedido ${esc(venda.order_id)}</p>`;
+    const rodape = '<div class="modal-acoes"><button type="button" class="btn" id="rel-det-fechar">Fechar</button></div>';
+    caixa.innerHTML = cab + '<div class="loading-note" aria-live="polite">Carregando…</div>' + rodape;
+    fundo.classList.add('aberto'); caixa.classList.add('aberto');
+    caixa.querySelector('#rel-det-fechar').onclick = fecharDet;
+    caixa.querySelector('#rel-det-fechar').focus();
+    let corpo;
+    try {
+      const d = await buscar({ acao: 'detalhe', id: venda.id, pagina: document.body.dataset.paginaRel || 'vendas' });
+      corpo = conteudoDetalhe(tipo, venda, d);
+    } catch (e) { corpo = `<div class="alert danger" role="alert">Não foi possível carregar: ${esc(e.message)}</div>`; }
+    caixa.innerHTML = cab + corpo + rodape;
+    caixa.querySelector('#rel-det-fechar').onclick = fecharDet;
+    caixa.querySelector('#rel-det-fechar').focus();
+    function fecharDet() { fundo.classList.remove('aberto'); caixa.classList.remove('aberto'); }
+  }
+
   // Exportação simples para planilha (CSV com ; — abre direto no Excel).
   function baixarCsv(nome, cabecalho, linhas) {
     const cel = (v) => { const t = v == null ? '' : (typeof v === 'number' ? String(v).replace('.', ',') : String(v)); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
@@ -186,5 +259,5 @@
     window.RicapetAuth.aplicarVisibilidadeMenu();
   }
 
-  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, baixarCsv, iniciarSidebar };
+  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, baixarCsv, iniciarSidebar };
 })();

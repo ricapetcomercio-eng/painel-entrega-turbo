@@ -1184,7 +1184,7 @@ pelo Ricardo em 18/12/2026 (detalhe no topo de `lib/lucroVenda.js`):
 
 Cópia das telas Relatórios > Indicadores Financeiros e Relatórios > Vendas do
 Seconds, pedida pelo Ricardo ("clone exatamente"), com o visual do nosso
-design system. **Fase 1** (estas duas telas). Fase 2: data de aprovação do
+design system. **Fase 1** (estas duas telas). Fase 2 (feita, exceto T.O. por pedido): data de aprovação do
 pagamento, janelas de detalhe da comissão/frete e T.O. (taxa operacional ML).
 Fase 3: Lucratividade por anúncio — feita, ver seção seguinte.
 
@@ -1207,9 +1207,23 @@ Fase 3: Lucratividade por anúncio — feita, ver seção seguinte.
   `indicadores` ou `vendas`). Valores iniciais = configuração por conta do
   Seconds; o Seconds também tem % por anúncio, que **ainda não existe aqui**
   — por isso os totais não batem centavo a centavo com ele.
-- **Data:** usa a data do pedido (o Seconds usa a data de aprovação do
-  pagamento — fase 2). Lucro anual das metas não é calculado (só faturamento,
-  de `bi_vendas_dia`).
+- **Data (dez/2026, igual ao Seconds):** data de aprovação do pagamento
+  (`lucro_pedido.aprovado_ts`; ML = 1º pagamento `approved`, senão
+  `date_closed`; Shopee = `pay_time`, 1 chamada `get_order_detail` a cada 50
+  pedidos por loja). Sem ela (pedido sem custo coletado ou com mais de 35
+  dias), vale a data do pedido. `montarVendasPeriodo(..., { porAprovacao })`
+  lê pedidos criados até 5 dias antes do período (filtro por coluna com
+  índice) e filtra pela aprovação no código. Lucro por venda continua pela
+  data do pedido. Lucro anual das metas não é calculado (só faturamento, de
+  `bi_vendas_dia`, por data do pedido).
+- **Detalhe da comissão/frete** (clique no valor em Vendas):
+  `lucro_pedido.detalhe` (JSON) guardado na mesma busca que já calculava
+  comissão/frete, sem chamada nova (ML: tarifa por item e custos do envio;
+  Shopee: campos do escrow). Lido 1 linha por clique
+  (`?visao=relatorios&acao=detalhe&id=`). Pedido gravado antes disso (sem
+  `detalhe`) é refeito aos poucos pela própria coleta de 15 min (mesmo teto
+  de 4s e 60 pedidos/rodada; leva uns dias para cobrir os 35 dias). A taxa
+  fixa do ML vem somada na tarifa (a API do pedido não separa).
 - **Código do anúncio:** `itens[].item_id` (MLB no ML, item_id na Shopee)
   passou a ser gravado em `historico_todos` (`montarPedidoGenerico` e os
   mapeadores de `lib/shopeeOrders.js`, sem chamada nova). Venda coletada antes
