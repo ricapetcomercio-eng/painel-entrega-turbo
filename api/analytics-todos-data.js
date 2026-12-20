@@ -764,12 +764,18 @@ async function taxasDoMes(db, mes, indiceFechamento, cache, omieSalvo) {
 
 // Vendas ML + Shopee do período com comissão/frete reais (lucro_pedido) e
 // custo do SKU. Usada pelo Lucro por venda e pelos Relatórios.
-async function montarVendasPeriodo(db, deMs, ateMs) {
+// porAprovacao (Relatórios, igual ao Seconds): a data da venda é a da
+// aprovação do pagamento (lucro_pedido.aprovado_ts); sem ela, a do pedido.
+// Lê pedidos criados até MARGEM_APROVACAO_DIAS antes do período (filtro pela
+// coluna com índice) e filtra pela data de aprovação aqui.
+const MARGEM_APROVACAO_DIAS = 5;
+async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {}) {
+  const deBusca = porAprovacao ? deMs - MARGEM_APROVACAO_DIAS * 24 * 60 * 60 * 1000 : deMs;
   const [pedidos, rsCustos] = await Promise.all([
-    buscarPorPeriodo(deMs, ateMs),
+    buscarPorPeriodo(deBusca, ateMs),
     db.execute({
-      sql: 'SELECT id_unico, comissao, frete, recebido, erro FROM lucro_pedido WHERE date_created_ts >= ? AND date_created_ts <= ?',
-      args: [deMs, ateMs],
+      sql: 'SELECT id_unico, comissao, frete, recebido, erro, aprovado_ts, (detalhe IS NOT NULL) AS tem_detalhe FROM lucro_pedido WHERE date_created_ts >= ? AND date_created_ts <= ?',
+      args: [deBusca, ateMs],
     }),
   ]);
   const custos = new Map(rsCustos.rows.map((r) => [r.id_unico, r]));
@@ -794,12 +800,16 @@ async function montarVendasPeriodo(db, deMs, ateMs) {
     if (pedidoCancelado(p)) situacao = 'cancelado';
     else if (Number(p.devolvido) === 1 || p.devolvido === true) situacao = 'devolvido';
     else if (!c || c.erro || c.comissao == null) situacao = 'pendente';
+    const aprovado = c && c.aprovado_ts ? new Date(Number(c.aprovado_ts)).toISOString() : null;
     return {
       id: idUnico,
       marketplace: p.marketplace,
       conta: p.conta,
       order_id: p.order_id,
-      data: p.date_created,
+      data: porAprovacao && aprovado ? aprovado : p.date_created,
+      data_pedido: p.date_created,
+      data_aprovacao: aprovado,
+      tem_detalhe: !!(c && Number(c.tem_detalhe)),
       forma_entrega: p.forma_entrega || null,
       status_pedido: p.status_pedido || null,
       estado: p.estado || null,
@@ -810,6 +820,10 @@ async function montarVendasPeriodo(db, deMs, ateMs) {
       frete: c && !c.erro ? c.frete : null,
       situacao,
     };
+  }).filter((v) => {
+    if (!porAprovacao) return true;
+    const t = Date.parse(v.data);
+    return t >= deMs && t <= ateMs;
   }).sort((a, b) => (Date.parse(b.data) || 0) - (Date.parse(a.data) || 0));
 }
 
@@ -859,13 +873,25 @@ async function responderVisaoRelatorios(req, res) {
   const inicioMs = (dia) => Date.parse(`${dia}T00:00:00${OFFSET_LOJA}`);
   const fimMs = (dia) => Date.parse(`${somarDias(dia, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
 
+  // Janela de detalhe da comissão/frete de 1 venda (lê 1 linha).
+  if (req.query.acao === 'detalhe') {
+    const id = String(req.query.id || '');
+    if (!/^(mercado_livre|shopee):[A-Za-z0-9_-]{1,40}$/.test(id)) { res.status(400).json({ error: 'Venda inválida.' }); return; }
+    const rs = await db.execute({ sql: 'SELECT comissao, frete, recebido, aprovado_ts, detalhe FROM lucro_pedido WHERE id_unico = ?', args: [id] });
+    const r = rs.rows[0];
+    let detalhe = null;
+    try { detalhe = r && r.detalhe ? JSON.parse(r.detalhe) : null; } catch (_) { detalhe = null; }
+    res.status(200).json({ ok: true, id, comissao: r ? r.comissao : null, frete: r ? r.frete : null, recebido: r ? r.recebido : null, detalhe });
+    return;
+  }
+
   if (req.query.acao === 'metas') {
     const config = await lerConfigRelatorios();
     const mesAtual = hoje.slice(0, 7);
     const mesAnterior = somarMeses(mesAtual, -1);
     const ontem = somarDias(hoje, -1);
     const anoAtual = hoje.slice(0, 4);
-    const vendas = (await montarVendasPeriodo(db, inicioMs(`${mesAnterior}-01`), fimMs(hoje)))
+    const vendas = (await montarVendasPeriodo(db, inicioMs(`${mesAnterior}-01`), fimMs(hoje), { porAprovacao: true }))
       .filter((v) => v.situacao !== 'cancelado' && v.situacao !== 'devolvido')
       .map((v) => RelatoriosCalc.calcularVenda(v, config));
     const diaDe = (v) => dataFusoLoja(new Date(v.data));
@@ -902,7 +928,7 @@ async function responderVisaoRelatorios(req, res) {
   if (somarDias(de, MAX_DIAS_LUCRO - 1) < ate) { res.status(400).json({ error: `Escolha no máximo ${MAX_DIAS_LUCRO} dias.` }); return; }
   await garantirTabelaAnuncios(db);
   const [vendas, config, coleta, rsImg] = await Promise.all([
-    montarVendasPeriodo(db, inicioMs(de), fimMs(ate)),
+    montarVendasPeriodo(db, inicioMs(de), fimMs(ate), { porAprovacao: true }),
     lerConfigRelatorios(),
     kvGet('entrega_turbo:ultima_coleta_lucro'),
     // Foto do anúncio (vem da busca diária dos anúncios, tabela `anuncio`).
