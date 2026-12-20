@@ -22,7 +22,9 @@ const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/re
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
 const { gravarMetasLucro } = require('../lib/lucroMetas');
-const { gravarConfigRelatorios, gravarAjusteAnuncio } = require('../lib/relatoriosConfig');
+const { gravarConfigRelatorios, gravarAjusteAnuncio, gravarCustosSku } = require('../lib/relatoriosConfig');
+const { preencherCustosDe, MAX_SOB_DEMANDA } = require('../lib/lucroVenda');
+const { sincronizarAnuncios } = require('../lib/anuncios');
 
 const TABELAS_SQL = [
   `CREATE TABLE IF NOT EXISTS kv_simples (
@@ -3370,6 +3372,47 @@ async function debugRelatoriosAnuncioSet(req, res) {
   }
 }
 
+// Botões dentro dos avisos dos Relatórios (dez/2026, pedido do Ricardo:
+// "o botão fica na própria mensagem para resolver").
+async function debugRelatoriosCustoSkuSet(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, custos: { sku: valor } }' }); return; }
+  const db = getDb();
+  await garantirEsquemaPonto(db);
+  const r = await sessaoRelatorios(db, req.body && req.body.token);
+  if (r.erro) { res.status(r.status).json({ ok: false, error: r.erro }); return; }
+  try {
+    const custos = await gravarCustosSku(req.body.custos, r.funcionario.nome);
+    res.status(200).json({ ok: true, tipo: 'relatorios-custo-sku-set', custos_sku: custos });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: e.message });
+  }
+}
+
+// "Buscar agora" das vendas sem comissão/frete: chama o marketplace só para as
+// vendas pedidas (no máximo 40 por clique, teto de 8s), sem esperar a coleta.
+async function debugRelatoriosBuscarCustos(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, ids }' }); return; }
+  const db = getDb();
+  await garantirEsquemaPonto(db);
+  const r = await sessaoRelatorios(db, req.body && req.body.token);
+  if (r.erro) { res.status(r.status).json({ ok: false, error: r.erro }); return; }
+  const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+  const resumo = await preencherCustosDe(ids, { tempoMaxMs: 8000, db });
+  res.status(200).json({ ok: true, tipo: 'relatorios-buscar-custos', resumo, limite: MAX_SOB_DEMANDA });
+}
+
+// "Buscar agora" da busca de anúncios: avança uma parte (teto de 8s) e tenta
+// de novo a combinação que parou em erro hoje.
+async function debugRelatoriosBuscarAnuncios(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token }' }); return; }
+  const db = getDb();
+  await garantirEsquemaPonto(db);
+  const r = await sessaoRelatorios(db, req.body && req.body.token);
+  if (r.erro) { res.status(r.status).json({ ok: false, error: r.erro }); return; }
+  const resumo = await sincronizarAnuncios({ tempoMaxMs: 8000, db, tentarDeNovo: !!req.body.tentar_de_novo });
+  res.status(200).json({ ok: true, tipo: 'relatorios-buscar-anuncios', resumo });
+}
+
 // Fluxo de Caixa: pedaços de dado mantidos manualmente (não vêm de nenhuma
 // API) — o saldo bancário atual de cada empresa (ponto de partida do saldo
 // acumulado projetado), a previsão diária de vendas do site próprio
@@ -3579,7 +3622,7 @@ const TIPOS_PUBLICOS_APPMAX = new Set(['appmax-webhook']);
 const TIPOS_SESSAO_ADMIN = new Set([
   'fluxo-caixa-config-get', 'fluxo-caixa-config-set', 'acessos-listar', 'acessos-definir',
   'bipagem-resolver-pendentes', 'ponto-renovar-sessao', 'acessos-historico', 'fechamento-dados',
-  'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set', 'relatorios-anuncio-set',
+  'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set', 'relatorios-anuncio-set', 'relatorios-custo-sku-set', 'relatorios-buscar-custos', 'relatorios-buscar-anuncios',
 ]);
 
 module.exports = async (req, res) => {
@@ -3598,6 +3641,9 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'lucro-metas-set') return await debugLucroMetasSet(req, res);
       if (req.query.tipo === 'relatorios-config-set') return await debugRelatoriosConfigSet(req, res);
       if (req.query.tipo === 'relatorios-anuncio-set') return await debugRelatoriosAnuncioSet(req, res);
+      if (req.query.tipo === 'relatorios-custo-sku-set') return await debugRelatoriosCustoSkuSet(req, res);
+      if (req.query.tipo === 'relatorios-buscar-custos') return await debugRelatoriosBuscarCustos(req, res);
+      if (req.query.tipo === 'relatorios-buscar-anuncios') return await debugRelatoriosBuscarAnuncios(req, res);
     } catch (err) {
       res.status(500).json({ error: err.message });
       return;

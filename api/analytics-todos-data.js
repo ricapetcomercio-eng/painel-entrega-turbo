@@ -32,7 +32,7 @@ const { kvGet, kvSet } = require('../lib/kv');
 const { garantirTabelasBi, reagregarDias, hojeSaoPaulo, somarDias, pedidoCancelado } = require('../lib/biVendas');
 const { IMPOSTO_PCT, garantirTabelaLucro, somarCustosDoFechamento } = require('../lib/lucroVenda');
 const { lerMetasLucro } = require('../lib/lucroMetas');
-const { lerConfigRelatorios, CONTAS: CONTAS_RELATORIOS } = require('../lib/relatoriosConfig');
+const { lerConfigRelatorios, lerCustosSku, CONTAS: CONTAS_RELATORIOS } = require('../lib/relatoriosConfig');
 const RelatoriosCalc = require('../public/assets/relatorios-calc.js');
 const { CHAVE: CHAVE_CUSTOS_OMIE, custosOmieDoMes } = require('../lib/lucroOmie');
 const { listarAnuncios, lerEstadoSync, garantirTabelaAnuncios } = require('../lib/anuncios');
@@ -769,14 +769,22 @@ async function taxasDoMes(db, mes, indiceFechamento, cache, omieSalvo) {
 // Lê pedidos criados até MARGEM_APROVACAO_DIAS antes do período (filtro pela
 // coluna com índice) e filtra pela data de aprovação aqui.
 const MARGEM_APROVACAO_DIAS = 5;
+// Custo do produto: TABELA_AUXILIAR primeiro; sem custo lá, o digitado no
+// painel (botão "Informar custos" dos Relatórios).
+function custoDoSku(prod, sku, manuais) {
+  if (prod && typeof prod.custo === 'number') return prod.custo;
+  const m = sku && manuais && manuais[String(sku).trim()];
+  return m ? m.custo : null;
+}
 async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {}) {
   const deBusca = porAprovacao ? deMs - MARGEM_APROVACAO_DIAS * 24 * 60 * 60 * 1000 : deMs;
-  const [pedidos, rsCustos] = await Promise.all([
+  const [pedidos, rsCustos, custosManuais] = await Promise.all([
     buscarPorPeriodo(deBusca, ateMs),
     db.execute({
       sql: 'SELECT id_unico, comissao, frete, recebido, erro, aprovado_ts, (detalhe IS NOT NULL) AS tem_detalhe FROM lucro_pedido WHERE date_created_ts >= ? AND date_created_ts <= ?',
       args: [deBusca, ateMs],
     }),
+    lerCustosSku(),
   ]);
   const custos = new Map(rsCustos.rows.map((r) => [r.id_unico, r]));
 
@@ -791,7 +799,8 @@ async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {
         produto: prod.produto !== 'Não mapeado' ? [prod.produto, prod.cor !== '-' ? prod.cor : null, prod.tamanho !== '-' ? prod.tamanho : null].filter(Boolean).join(' · ') : (i.titulo || i.sku || '—'),
         qtd,
         preco: typeof i.valor_unitario === 'number' ? i.valor_unitario : null,
-        custo: typeof prod.custo === 'number' ? prod.custo : null,
+        custo: custoDoSku(prod, i.sku, custosManuais),
+        custo_manual: typeof prod.custo !== 'number' && !!(i.sku && custosManuais[String(i.sku).trim()]),
       };
     });
     const idUnico = `${p.marketplace}:${p.order_id}`;
@@ -932,10 +941,22 @@ async function responderVisaoRelatorios(req, res) {
     lerConfigRelatorios(),
     kvGet('entrega_turbo:ultima_coleta_lucro'),
     // Foto do anúncio (vem da busca diária dos anúncios, tabela `anuncio`).
-    db.execute('SELECT marketplace, conta, item_id, sku, imagem FROM anuncio WHERE imagem IS NOT NULL'),
+    db.execute('SELECT marketplace, conta, item_id, sku, imagem FROM anuncio'),
   ]);
-  const fotos = new Map();
+  // Venda antiga sem código do anúncio: completa pelo SKU quando o SKU está
+  // em um anúncio só daquela conta (se estiver em mais de um, fica sem).
+  const anuncioDoSku = new Map();
   rsImg.rows.forEach((r) => {
+    if (!r.sku) return;
+    const k = `${r.marketplace}|${r.conta}|${r.sku}`;
+    anuncioDoSku.set(k, anuncioDoSku.has(k) && anuncioDoSku.get(k) !== r.item_id ? null : r.item_id);
+  });
+  vendas.forEach((v) => {
+    const base = `${v.marketplace}|${String(v.conta || '').toLowerCase()}|`;
+    v.itens.forEach((i) => { if (!i.item_id && i.sku && anuncioDoSku.get(base + i.sku)) { i.item_id = anuncioDoSku.get(base + i.sku); i.item_id_pelo_sku = true; } });
+  });
+  const fotos = new Map();
+  rsImg.rows.filter((r) => r.imagem).forEach((r) => {
     const base = `${r.marketplace}|${r.conta}|`;
     if (!fotos.has(base + 'i:' + r.item_id)) fotos.set(base + 'i:' + r.item_id, r.imagem);
     if (r.sku && !fotos.has(base + 's:' + r.sku)) fotos.set(base + 's:' + r.sku, r.imagem);
@@ -988,7 +1009,7 @@ async function responderVisaoLucratividade(req, res) {
   });
   const comCusto = anuncios.map((a) => {
     const prod = a.sku ? buscarProdutoPorSku(a.sku) : null;
-    return { ...a, custo: prod && typeof prod.custo === 'number' ? prod.custo : null, vendidos_30d: a.sku ? (vendidos30[`${a.marketplace}|${a.conta}|${a.sku}`] || 0) : 0 };
+    return { ...a, custo: custoDoSku(prod, a.sku, config.custos_sku), custo_manual: !(prod && typeof prod.custo === 'number') && !!(a.sku && config.custos_sku && config.custos_sku[String(a.sku).trim()]), vendidos_30d: a.sku ? (vendidos30[`${a.marketplace}|${a.conta}|${a.sku}`] || 0) : 0 };
   });
   res.status(200).json({ ok: true, hoje, periodo_vendidos: { de: de30, ate: hoje }, config, sync, taxas_shopee: taxasShopee, anuncios: comCusto });
 }

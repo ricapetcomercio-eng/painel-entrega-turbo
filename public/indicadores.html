@@ -266,7 +266,7 @@
       el('atualizado').textContent = c && c.em ? 'Comissão/frete buscados às ' + U.fmtDataHora(c.em).slice(-5) : '';
       render();
     } catch (e) {
-      el('alertas').innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar os indicadores</b><p>${U.esc(e.message)}. Clique em "Pesquisar" de novo; se continuar, avise o Ricardo.</p></div></div>`;
+      el('alertas').innerHTML = U.aviso({ cls: 'danger', role: true, titulo: 'Não foi possível carregar os indicadores', texto: `${U.esc(e.message)}. Se continuar depois de tentar de novo, avise o Ricardo.`, botoes: [{ acao: 'recarregar', rotulo: 'Tentar de novo', principal: true }] });
       el('kpis').innerHTML = '';
     } finally { el('btn-pesquisar').disabled = false; }
   }
@@ -285,11 +285,14 @@
   function renderAlertas(base) {
     const out = [];
     const pend = base.filter((v) => v.pendente);
-    if (pend.length) out.push(`<div class="alert"><div><b>${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete</b><p>Somam ${U.brl(pend.reduce((s, v) => s + v.venda, 0))} e entram com comissão e frete zerados até a coleta buscar (a cada 15 min, vendas dos últimos 35 dias). O lucro dessas vendas aparece maior.</p></div></div>`);
+    estado.pendentesIds = pend.map((v) => v.id);
+    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: `Somam ${U.brl(pend.reduce((s, v) => s + v.venda, 0))} e entram com comissão e frete zerados (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.`, botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
     const canc = base.filter((v) => v.situacao === 'cancelado');
-    if (canc.length && el('f-pag').value === 'todos') out.push(`<div class="alert warning"><div><b>${U.num(canc.length)} ${canc.length === 1 ? 'venda cancelada incluída' : 'vendas canceladas incluídas'}</b><p>Somam ${U.brl(canc.reduce((s, v) => s + v.venda, 0))}. Use "Pagamento ML: Confirmado" para ver só as vendas pagas.</p></div></div>`);
+    if (canc.length && el('f-pag').value === 'todos') out.push(U.aviso({ cls: 'warning', titulo: `${U.num(canc.length)} ${canc.length === 1 ? 'venda cancelada incluída' : 'vendas canceladas incluídas'}`, texto: `Somam ${U.brl(canc.reduce((s, v) => s + v.venda, 0))}.`, botoes: [{ acao: 'so-pagas', rotulo: 'Mostrar só as pagas', principal: true }] }));
     const semCmv = base.filter((v) => v.semCmv);
-    if (semCmv.length) out.push(`<div class="alert warning"><div><b>${U.num(semCmv.length)} ${semCmv.length === 1 ? 'venda com produto' : 'vendas com produto'} sem custo na TABELA_AUXILIAR</b><p>O CMV dessas vendas está incompleto (lucro aparece maior).</p></div></div>`);
+    const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push(i); }));
+    estado.semCustoLista = U.semCustoPorSku(itensSemCusto);
+    if (semCmv.length) out.push(U.aviso({ cls: 'warning', titulo: `${U.num(semCmv.length)} ${semCmv.length === 1 ? 'venda com produto' : 'vendas com produto'} sem custo`, texto: `O SKU não tem custo na TABELA_AUXILIAR, então o CMV fica incompleto (lucro aparece maior). ${U.num(estado.semCustoLista.length)} ${estado.semCustoLista.length === 1 ? 'produto' : 'produtos'} para informar.`, botoes: [{ acao: 'informar-custos', rotulo: 'Informar custos', principal: true }] }));
     el('alertas').innerHTML = out.join('');
   }
 
@@ -402,6 +405,23 @@
   document.querySelectorAll('[data-gran]').forEach((b) => b.addEventListener('click', () => { estado.gran = b.dataset.gran; document.querySelectorAll('[data-gran]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderGrafico(); }));
   document.querySelectorAll('[data-agrupa]').forEach((b) => b.addEventListener('click', () => { estado.agrupa = b.dataset.agrupa; estado.ordem = { campo: null, dir: -1 }; document.querySelectorAll('[data-agrupa]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderResumo(filtradas()); }));
   ['f-pag', 'f-shopee'].forEach((id) => el(id).addEventListener('change', () => estado.dados && render()));
+
+  // Botões dentro dos avisos (resolver a pendência sem sair da tela).
+  el('alertas').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-alerta]'); if (!b || b.disabled) return;
+    const acao = b.dataset.alerta;
+    try {
+      if (acao === 'recarregar') { carregar(); return; }
+      if (acao === 'buscar-custos') {
+        const r = await U.buscarCustosAgora(estado.pendentesIds || [], b);
+        U.statusDoBotao(b, `${U.num(r.ok)} ${r.ok === 1 ? 'venda atualizada' : 'vendas atualizadas'}${r.falhas.length ? ` · ${U.num(r.falhas.length)} ainda sem dado no marketplace (${U.esc(r.falhas[0].erro)})` : ''}. Atualizando a tela…`);
+        await carregar(); return;
+      }
+      if (acao === 'informar-custos') { U.abrirCustosSku(estado.semCustoLista || [], async () => { await carregar(); }); return; }
+      if (acao === 'so-pagas') { el('f-pag').value = 'confirmado'; el('f-pag').dispatchEvent(new Event('change')); return; }
+    } catch (e) { U.statusDoBotao(b, 'Não foi possível: ' + e.message); }
+  });
+
   el('btn-pesquisar').addEventListener('click', carregar);
   el('btn-mes').addEventListener('click', () => { definirMes(); carregar(); });
   el('btn-config').addEventListener('click', () => { if (estado.dados) U.abrirConfig(estado.dados.config, (cfg) => { estado.dados.config = cfg; estado.linhas = estado.dados.vendas.map((v) => C.calcularVenda(v, cfg)); render(); carregarMetas(); }); });
@@ -410,7 +430,7 @@
   const ROT_PER = { diario: 'Diário', mensal: 'Mensal', anual: 'Anual' };
   async function carregarMetas() {
     try { estado.metas = await U.buscar({ pagina: 'indicadores', acao: 'metas' }); renderMetas(); }
-    catch (e) { el('metas').innerHTML = `<div class="alert danger" role="alert" style="margin:0 18px 16px"><div><b>Não foi possível carregar as metas</b><p>${U.esc(e.message)}</p></div></div>`; }
+    catch (e) { el('metas').innerHTML = `<div style="margin:0 18px 16px">${U.aviso({ cls: 'danger', role: true, titulo: 'Não foi possível carregar as metas', texto: U.esc(e.message), botoes: [{ acao: 'recarregar-metas', rotulo: 'Tentar de novo', principal: true }] })}</div>`; }
   }
   function opcoesMeta() {
     return estado.magr === 'conta' ? U.CONTAS.map((c) => ({ id: c.chave, nome: c.rotulo, contas: [c.chave] }))
@@ -463,6 +483,7 @@
       graficosMeta.push(new Chart(canvas, { data: { labels: [rotAnt + ' (anterior)', rotAtu + ' (atual)'], datasets: ds }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: !!d.meta, position: 'bottom' }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${U.brl(c.parsed.y)}` } } }, scales: { y: { beginAtZero: true, ticks: { callback: (v) => 'R$ ' + (v / 1000).toLocaleString('pt-BR') + ' mil' } } } } }));
     });
   }
+  el('metas').addEventListener('click', (ev) => { if (ev.target.closest('[data-alerta="recarregar-metas"]')) carregarMetas(); });
   el('metas').addEventListener('change', (ev) => {
     if (ev.target.id === 'm-conta') { estado.mconta = ev.target.value; renderMetas(); }
   });

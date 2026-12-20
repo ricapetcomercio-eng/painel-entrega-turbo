@@ -1277,6 +1277,27 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
   Ricardo se algum número não bater.
 - **Foto do anúncio** em Vendas vem da tabela `anuncio` (por `item_id`, ou
   pelo SKU para venda antiga sem `item_id`).
+- **Avisos com botão para resolver (dez/2026, pedido do Ricardo)**: todo
+  aviso das três telas traz o botão na própria mensagem (`RelUI.aviso`):
+  - sem comissão/frete → "Buscar agora" (`?tipo=relatorios-buscar-custos`,
+    POST, sessão; até 40 vendas por chamada, teto de 8s, a tela faz até 5
+    partes por clique; `preencherCustosDe` em `lib/lucroVenda.js`). Chama a
+    API só quando alguém clica;
+  - produto sem custo → "Informar custos": janela com 1 campo por SKU, kv
+    `entrega_turbo:relatorios_custo_sku` (`?tipo=relatorios-custo-sku-set`).
+    Só vale para SKU **sem** custo na TABELA_AUXILIAR (a planilha continua
+    sendo a fonte principal); entra em `montarVendasPeriodo` (Relatórios e
+    Lucro por venda) e na Lucratividade;
+  - vendas canceladas incluídas → "Mostrar só as pagas" (filtro);
+  - busca de anúncios incompleta/falhou → "Buscar agora"/"Tentar de novo"
+    (`?tipo=relatorios-buscar-anuncios`; até 8 partes de 8s por clique;
+    "Tentar de novo" volta a tentar a combinação que parou em erro hoje);
+  - avisos só informativos ("Shopee: comissão e frete estimados", "vendas
+    antigas sem código do anúncio") → "Entendi", guardado no navegador
+    (`localStorage['ricapet_relatorios_avisos_dispensados']`);
+  - erro ao carregar → "Tentar de novo".
+  Venda antiga sem `item_id` é ligada ao anúncio pelo SKU quando o SKU está
+  em um anúncio só daquela conta.
 
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 

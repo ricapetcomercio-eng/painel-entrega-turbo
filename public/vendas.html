@@ -275,7 +275,7 @@
       preencherOpcoes();
       refiltrar();
     } catch (e) {
-      el('alertas').innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar as vendas</b><p>${U.esc(e.message)}. Clique em "Pesquisar" de novo; se continuar, avise o Ricardo.</p></div></div>`;
+      el('alertas').innerHTML = U.aviso({ cls: 'danger', role: true, titulo: 'Não foi possível carregar as vendas', texto: `${U.esc(e.message)}. Se continuar depois de tentar de novo, avise o Ricardo.`, botoes: [{ acao: 'recarregar', rotulo: 'Tentar de novo', principal: true }] });
       el('tabela').innerHTML = '';
     } finally { el('btn-pesquisar').disabled = false; }
   }
@@ -329,8 +329,15 @@
   function renderAlertas(base) {
     const out = [];
     const pend = base.filter((v) => v.pendente);
-    if (pend.length) out.push(`<div class="alert"><div><b>${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete</b><p>Aparecem com o selo "sem comissão/frete" e entram zeradas até a coleta buscar (a cada 15 min). O lucro dessas vendas aparece maior.</p></div></div>`);
-    if (estado.aba !== 'vendas' && base.some((v) => v.itens.some((i) => !i.item_id))) out.push('<div class="alert"><div><b>Vendas antigas sem o código do anúncio</b><p>O código do anúncio (MLB) passou a ser guardado agora. Vendas coletadas antes ficam agrupadas pelo SKU ou pelo título.</p></div></div>');
+    estado.pendentesIds = pend.map((v) => v.id);
+    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: 'Aparecem com o selo "sem comissão/frete" e entram zeradas (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.', botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
+    const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push(i); }));
+    estado.semCustoLista = U.semCustoPorSku(itensSemCusto);
+    if (itensSemCusto.length) {
+      const nV = base.filter((v) => v.semCmv).length;
+      out.push(U.aviso({ cls: 'warning', titulo: `${U.num(nV)} ${nV === 1 ? 'venda com produto' : 'vendas com produto'} sem custo`, texto: `O SKU não tem custo na TABELA_AUXILIAR, então o CMV fica incompleto (lucro aparece maior). ${U.num(estado.semCustoLista.length)} ${estado.semCustoLista.length === 1 ? 'produto' : 'produtos'} para informar.`, botoes: [{ acao: 'informar-custos', rotulo: 'Informar custos', principal: true }] }));
+    }
+    if (estado.aba !== 'vendas' && !U.avisoDispensado('sem-item-id') && base.some((v) => v.itens.some((i) => !i.item_id))) out.push(U.aviso({ titulo: 'Vendas antigas sem o código do anúncio', texto: 'Vendas coletadas antes de o código do anúncio (MLB) ser guardado foram ligadas ao anúncio pelo SKU. As que não deu para ligar (sem SKU ou com o SKU em mais de um anúncio) ficam agrupadas pelo SKU ou pelo título.', botoes: [{ acao: 'dispensar:sem-item-id', rotulo: 'Entendi' }] }));
     el('alertas').innerHTML = out.join('');
   }
 
@@ -432,6 +439,28 @@
       <tfoot><tr><td>Subtotal desta página</td><td class="num">${U.num(sub.pedidos)}</td><td class="num">${U.num(sub.unidades)}</td>${celulas(porUnid(sub))}</tr></tfoot></table>`;
     el('info').textContent = `${U.num(grupos.length)} anúncios · comissão, frete, fixo e imposto de pedido com vários itens são divididos pelo valor de cada item`;
   }
+
+
+  // Botões dentro dos avisos (resolver a pendência sem sair da tela).
+  el('alertas').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-alerta]'); if (!b || b.disabled) return;
+    const acao = b.dataset.alerta;
+    try {
+      if (acao === 'recarregar') { carregar(); return; }
+      if (acao.startsWith('dispensar:')) { U.dispensarAviso(acao.slice(10)); refiltrar(); return; }
+      if (acao === 'buscar-custos') {
+        const ids = estado.pendentesIds || [];
+        const r = await U.buscarCustosAgora(ids, b);
+        U.statusDoBotao(b, `${U.num(r.ok)} ${r.ok === 1 ? 'venda atualizada' : 'vendas atualizadas'}${r.falhas.length ? ` · ${U.num(r.falhas.length)} ainda sem dado no marketplace (${U.esc(r.falhas[0].erro)})` : ''}. Atualizando a tela…`);
+        await carregar(); return;
+      }
+      if (acao === 'informar-custos') {
+        U.abrirCustosSku(estado.semCustoLista || [], async (_, n) => { await carregar(); });
+        return;
+      }
+      if (acao === 'so-pagas') { el('f-pag').value = 'confirmado'; el('f-pag').dispatchEvent(new Event('change')); return; }
+    } catch (e) { U.statusDoBotao(b, 'Não foi possível: ' + e.message); }
+  });
 
   el('tabela').addEventListener('click', (ev) => {
     const d = ev.target.closest('[data-det]');
