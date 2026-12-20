@@ -3326,13 +3326,18 @@ async function debugTransparenciaPremissasSet(req, res) {
   res.status(200).json({ ok: true, tipo: 'transparencia-premissas-set', premissas });
 }
 
-// Metas da aba "Metas" do Lucro por venda (public/lucro.html). Grava só o
+// Metas da tela Metas (public/metas.html) e da aba do Lucro por venda
+// (public/lucro.html): basta ter uma das duas páginas liberadas. Grava só o
 // objeto de metas (lista de permissão em lib/lucroMetas.js).
 async function debugLucroMetasSet(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, metas }' }); return; }
   const db = getDb();
-  const admin = await exigirAdmin(req, res, db, 'lucro');
-  if (!admin) return;
+  await garantirEsquemaPonto(db);
+  const token = (req.body && req.body.token) || req.query.token;
+  let r = await obterAdminSessao(token, db, 'lucro');
+  if (r.erro && r.status === 403) r = await obterAdminSessao(token, db, 'metas');
+  if (r.erro) { res.status(r.status).json({ ok: false, error: r.erro }); return; }
+  const admin = r.funcionario;
   const metas = await gravarMetasLucro((req.body && req.body.metas) || {}, admin.nome);
   res.status(200).json({ ok: true, tipo: 'lucro-metas-set', metas });
 }

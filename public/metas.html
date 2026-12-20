@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metas — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  /* Metas (dez/2026, pedido do Ricardo a partir do modelo de planilha):
+     meta atingida no período + quanto sobra em cada faturamento (500 mil a
+     1 milhão). Mesmos dados e mesmo cálculo do Lucro por venda (lib/
+     lucroVenda.js, lib/lucroMetas.js): só lê /api/analytics-todos-data?
+     visao=lucro; o cálculo é feito aqui. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg-page); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 8px 24px; min-height: 64px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hrow h1 { font-size: 1.05rem; font-weight: 700; margin: 0 auto 0 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); }
+  .updated-note { font-size: 11.5px; color: var(--text-secondary); }
+  .periodo { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-soft); }
+  .periodo input { font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .kpi-value.neg { color: var(--danger); }
+  .alertas { display: flex; flex-direction: column; gap: 10px; }
+  .table-card .table-scroll { max-height: 68vh; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td.neg { color: var(--danger); font-weight: 700; }
+  td.pos { color: var(--success-text, var(--success)); font-weight: 700; }
+  .sub { display: block; font-size: 11px; color: var(--text-secondary); }
+  .metas-grid { display: flex; flex-direction: column; gap: 18px; }
+  tr.total td { font-weight: 800; border-top: 2px solid var(--border); }
+  td.rotulo { font-weight: 600; }
+  .meta-input { font: inherit; width: 96px; padding: 5px 7px; text-align: right; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .meta-input:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+  .metas-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 18px; padding: 4px 18px 16px; }
+  .metas-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--text-soft); }
+  .metas-form .meta-input { width: 100%; text-align: left; }
+  .metas-form .dica { font-weight: 400; color: var(--text-secondary); }
+  .metas-acoes { display: flex; gap: 8px; align-items: center; padding: 0 18px 16px; flex-wrap: wrap; }
+  .barra-meta { height: 8px; border-radius: var(--radius-pill); background: var(--bg-card-2); overflow: hidden; margin-top: 6px; }
+  .barra-meta > span { display: block; height: 100%; background: var(--brand-primary); }
+  .barra-meta.ok > span { background: var(--success); }
+  .equilibrio { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; padding: 0 18px 16px; }
+  .equilibrio .kpi { margin: 0; }
+  /* tabela "Meta atingida e metas a atingir" (desenho da planilha) */
+  .tabela-sim td.pct { color: var(--text-secondary); font-weight: 700; }
+  .tabela-sim .col-atingido { background: var(--brand-primary-soft); border-left: 2px solid var(--brand-primary); border-right: 1px solid var(--border); }
+  .tabela-sim thead th.col-atingido { background: var(--brand-primary-light); color: var(--brand-primary-dark); }
+  .tabela-sim tr.destaque td { font-weight: 700; }
+  .tabela-sim tr.lucro td { font-size: 13.5px; }
+  .tabela-sim th:first-child, .tabela-sim td:first-child { position: sticky; left: 0; background: var(--bg-card); z-index: 1; }
+  .tabela-sim thead th:first-child { background: var(--bg-card-2); z-index: 2; }
+  
+  @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/status-pedidos.html" data-menu-key="status-pedidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M8 13l2.5 2.5L16 10"/></svg>
+    Status dos Pedidos
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link" href="/lucro.html" data-menu-key="lucro">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6"/><path d="M12 6.5V8M12 16v1.5"/></svg>
+    Lucro por venda
+  </a>
+  <a class="sidebar-link" href="/indicadores.html" data-menu-key="indicadores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Indicadores Financeiros
+  </a>
+  <a class="sidebar-link" href="/vendas.html" data-menu-key="vendas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+    Vendas
+  </a>
+  <a class="sidebar-link" href="/lucratividade.html" data-menu-key="lucratividade">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    Lucratividade
+  </a>
+  <a class="sidebar-link ativo" href="/metas.html" data-menu-key="metas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+    Metas
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Performance Expedição
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+  <a class="sidebar-link" href="/?painel=concorrencia" data-menu-key="concorrencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-6 3 3 5-7"/></svg>
+    Análise de Concorrência
+  </a>
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link" href="/transparencia.html" data-menu-key="transparencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 006 0L5 7z"/><path d="M19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>
+    Transparência Financeira
+  </a>
+
+  <a class="sidebar-link" href="/tv.html?token=8IZtk2mmDv2dBiLV8T7kiLHfSzkoMjsD" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>Metas<span class="h-sub">Mercado Livre + Shopee: meta atingida no período e quanto sobra em cada faturamento</span></h1>
+    <span class="updated-note" id="atualizado"></span>
+    <div class="periodo">
+      <label for="f-de">De</label><input type="date" id="f-de">
+      <label for="f-ate">até</label><input type="date" id="f-ate">
+    </div>
+    <button type="button" class="btn" id="btn-mes">Este mês</button>
+    <button type="button" class="btn primary" id="btn-atualizar">Atualizar</button>
+  </div>
+</header>
+<div class="shell">
+  <div class="alertas" id="alertas" aria-live="polite"></div>
+  <div class="filter-bar">
+    <select id="f-canal" aria-label="Canal"><option value="todos">Todos os canais</option><option value="mercado_livre">Mercado Livre</option><option value="shopee">Shopee</option></select>
+    <select id="f-conta" aria-label="Conta"><option value="todos">Ricapet + Thapets</option><option value="ricapet">Ricapet</option><option value="thapets">Thapets</option></select>
+  </div>
+  <div id="area-metas"><div class="loading-note">Carregando…</div></div>
+</div>
+</div>
+</div>
+
+<script>
+(function(){
+  const sessaoAtual = window.RicapetAuth.sessao;
+  const elNomeUsuario = document.getElementById('sidebarNomeUsuario');
+  const elAvatarUsuario = document.getElementById('sidebarAvatarInicial');
+  if (sessaoAtual && elNomeUsuario && elAvatarUsuario) {
+    elNomeUsuario.textContent = sessaoAtual.nome;
+    elAvatarUsuario.textContent = sessaoAtual.nome.charAt(0).toUpperCase();
+  }
+  const elLinkSair = document.getElementById('linkSair');
+  if (elLinkSair) elLinkSair.addEventListener('click', (ev) => { ev.preventDefault(); window.RicapetAuth.sair(); });
+  window.RicapetAuth.aplicarVisibilidadeMenu();
+
+  const POR_PAGINA = 50;
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (v) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+  const pct = (v) => (v == null || !isFinite(v) ? '—' : (v * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
+  const hojeSP = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const mesSP = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(new Date(iso)).slice(0, 7);
+  const fmtDataHora = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const rotuloMes = (m) => { const [a, mm] = m.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][Number(mm) - 1] + '/' + a; };
+  const nomeCanal = (m) => (m === 'shopee' ? 'Shopee' : 'Mercado Livre');
+  const nomeConta = (c) => (c ? c.charAt(0).toUpperCase() + c.slice(1) : '');
+
+  const estado = { dados: null, linhas: [], carregando: false };
+
+  function definirMesAtual() { const h = hojeSP(); el('f-de').value = h.slice(0, 7) + '-01'; el('f-ate').value = h; }
+  definirMesAtual();
+
+  // Taxas de rateio do mês: custo do Fechamento ÷ faturamento ML+Shopee do mesmo mês.
+  function taxaDoMes(mes) {
+    const t = estado.dados.taxas[mes];
+    if (!t || !t.faturamento || t.custo_fixo == null) return null;
+    return { fixo: t.custo_fixo / t.faturamento, extra: t.cmv_extra / t.faturamento };
+  }
+
+  function calcular(v) {
+    const comPreco = v.itens.length && v.itens.every((i) => typeof i.preco === 'number');
+    const venda = comPreco ? v.itens.reduce((s, i) => s + i.preco * i.qtd, 0) : (v.total || 0);
+    const semCusto = !v.itens.length || v.itens.some((i) => typeof i.custo !== 'number');
+    const cmvProduto = v.itens.reduce((s, i) => s + (typeof i.custo === 'number' ? i.custo * i.qtd : 0), 0);
+    const tx = taxaDoMes(mesSP(v.data));
+    const r = { ...v, venda, semCusto, cmvProduto, temTaxa: !!tx };
+    r.imposto = venda * estado.dados.imposto_pct / 100;
+    r.cmvExtra = tx ? venda * tx.extra : 0;
+    r.custoFixo = tx ? venda * tx.fixo : 0;
+    r.cmv = cmvProduto + r.cmvExtra;
+    if (v.situacao === 'ok') {
+      r.bruto = venda - v.comissao - v.frete - r.cmv - r.imposto;
+      r.liquido = r.bruto - r.custoFixo;
+      r.margem = venda ? r.liquido / venda : null;
+    }
+    r.busca = [v.order_id, ...v.itens.map((i) => i.sku + ' ' + i.produto)].join(' ').toLowerCase();
+    return r;
+  }
+
+  async function carregar() {
+    if (estado.carregando) return;
+    estado.carregando = true;
+    el('btn-atualizar').disabled = true;
+    if (!estado.dados) el('area-metas').innerHTML = '<div class="loading-note">Carregando…</div>';
+    try {
+      const params = new URLSearchParams({ visao: 'lucro', de: el('f-de').value, ate: el('f-ate').value });
+      if (sessaoAtual) params.set('sessao', sessaoAtual.token);
+      const resp = await fetch('/api/analytics-todos-data?' + params.toString());
+      if (resp.status === 401) { window.RicapetAuth.sair(); return; }
+      const json = await resp.json().catch(() => ({}));
+      if (resp.status === 403) { window.RicapetAuth.mostrarAcessoNegado(json.error); return; }
+      if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+      estado.dados = json;
+      estado.linhas = json.vendas.map(calcular);
+      const c = json.ultima_coleta_custos;
+      el('atualizado').textContent = c && c.em ? 'Comissão/frete buscados às ' + fmtDataHora(c.em) : '';
+      render();
+    } catch (e) {
+      estado.dados = null;
+      el('alertas').innerHTML = '';
+      el('area-metas').innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar as vendas</b><p>${esc(e.message)}. Tente "Atualizar"; se continuar, avise o Ricardo.</p></div></div>`;
+    } finally {
+      estado.carregando = false;
+      el('btn-atualizar').disabled = false;
+    }
+  }
+
+  function alerta(tom, titulo, texto) {
+    return `<div class="alert ${tom}"><div><b>${titulo}</b><p>${texto}</p></div></div>`;
+  }
+
+  function renderAlertas(base) {
+    const d = estado.dados;
+    const out = [];
+    Object.values(d.taxas).forEach((t) => {
+      if (!t.mes_base) { out.push(alerta('danger', `Sem custo fixo para ${rotuloMes(t.mes)}`, 'Nenhum Fechamento Mensal enviado até este mês. Custo fixo e CMV extra ficam zerados; o lucro aparece maior do que é.')); return; }
+      if (t.tem_lancamentos === false) out.push(alerta('danger', `Fechamento de ${rotuloMes(t.mes_base)} sem lançamentos`, 'Os lançamentos (grupo e categoria) não vieram no Fechamento. Reenvie o mês para o custo fixo entrar.'));
+      if (t.fonte === 'omie') {
+        const ate = t.mes_em_andamento ? ' pagas até hoje' : ' pagas no mês';
+        out.push(alerta('', `${rotuloMes(t.mes)}: custos do Omie`, `Contas${ate} (${(t.omie_contas || []).map((c) => c === 'ricapet' ? 'Ricapet' : 'Thapets').join(' + ')}), buscadas em ${t.omie_em ? fmtDataHora(t.omie_em) : '—'}: custo fixo ${brl(t.custo_fixo)} e CMV extra ${brl(t.cmv_extra)} sobre faturamento ML + Shopee de ${brl(t.faturamento)} (${pct(t.faturamento ? t.custo_fixo / t.faturamento : null)} e ${pct(t.faturamento ? t.cmv_extra / t.faturamento : null)}).${t.mes_em_andamento ? ' Mês em andamento: o % muda conforme as contas são pagas.' : ''}`));
+        if (t.omie_faltando && t.omie_faltando.length) out.push(alerta('warning', `${rotuloMes(t.mes)}: falta ${t.omie_faltando.map((c) => c === 'ricapet' ? 'Ricapet' : 'Thapets').join(' e ')} no Omie`, 'Os custos dessa empresa ainda não foram buscados; o custo fixo está menor do que é. A busca roda 1 vez por dia.'));
+        (t.omie_erros || []).forEach((e) => out.push(alerta('warning', `Erro ao buscar o Omie (${e.conta === 'ricapet' ? 'Ricapet' : 'Thapets'})`, `${esc(e.erro)}. Se já havia valor de outra busca, ele foi mantido; tenta de novo amanhã.`)));
+        if (t.omie_truncado) out.push(alerta('warning', `${rotuloMes(t.mes)}: busca no Omie incompleta`, 'Nem todas as contas pagas couberam no tempo da busca; o custo fixo pode estar menor.'));
+      }
+      if (t.estimado) out.push(alerta('warning', `${rotuloMes(t.mes)}: custo fixo estimado`, `Este mês ainda não tem Fechamento. Usei os custos de ${rotuloMes(t.mes_base)} (custo fixo ${pct(t.faturamento ? t.custo_fixo / t.faturamento : null)} e CMV extra ${pct(t.faturamento ? t.cmv_extra / t.faturamento : null)} do faturamento).`));
+      if (t.faturamento && t.dias_com_faturamento < t.dias_no_mes) out.push(alerta('warning', `Faturamento de ${rotuloMes(t.mes_base)} incompleto`, `Só ${t.dias_com_faturamento} de ${t.dias_no_mes} dias desse mês estão no BI, então o % de custo fixo sai maior do que é. Peça ao Ricardo para "Reprocessar histórico" na aba Qualidade dos dados do BI Estratégico.`));
+      if (!t.faturamento) out.push(alerta('danger', `Sem faturamento de ${rotuloMes(t.mes_base)} no BI`, 'Não dá para calcular o % de custo fixo. Use "Reprocessar histórico" no BI Estratégico.'));
+      if (t.nao_classificados && t.nao_classificados.length) {
+        const lista = t.nao_classificados.slice(0, 6).map((x) => `${esc(x.referencia)} / ${esc(x.categoria)} (${brl(x.valor)})`).join('; ');
+        out.push(alerta('warning', `Lançamentos sem classificação em ${rotuloMes(t.mes_base)}`, `Ficaram fora do custo fixo e do CMV: ${lista}${t.nao_classificados.length > 6 ? '…' : ''}. Me diga em qual grupo eles entram.`));
+      }
+    });
+    const pend = base.filter((v) => v.situacao === 'pendente');
+    if (pend.length) out.push(alerta('', `${pend.length} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, `Somam ${brl(pend.reduce((s, v) => s + v.venda, 0))} e ficaram fora do lucro. A coleta busca esses valores a cada 15 min para vendas dos últimos 35 dias (com mais de 2h), aos poucos: o mês inteiro se completa em 1 a 2 dias.`));
+    const semCusto = base.filter((v) => v.situacao === 'ok' && v.semCusto);
+    if (semCusto.length) out.push(alerta('warning', `${semCusto.length} ${semCusto.length === 1 ? 'venda com produto' : 'vendas com produto'} sem custo na TABELA_AUXILIAR`, 'O CMV dessas vendas está incompleto (lucro aparece maior). Cadastre o custo do SKU na planilha auxiliar.'));
+    el('alertas').innerHTML = out.join('');
+  }
+
+  // ===== Aba "Meta × atingido" (metas digitadas na tela; atingido = mesmos
+  // números da aba Vendas). Ver lib/lucroMetas.js para as decisões.
+  const CENARIOS_PADRAO = [500000, 600000, 700000, 800000, 900000, 1000000];
+  const fmtDia = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+  const LINHAS_META = [
+    { campo: 'comissao_frete_pct', rotulo: 'Comissão + frete', dica: 'marketplace', valor: (v) => v.comissao + v.frete },
+    { campo: 'cmv_pct', rotulo: 'CMV (produto)', dica: 'TABELA_AUXILIAR', valor: (v) => v.cmvProduto },
+    { campo: 'imposto_pct', rotulo: 'Imposto', dica: 'sobre a venda', valor: (v) => v.imposto },
+    { campo: 'variavel_pct', rotulo: 'Custo variável', dica: 'CMV extra do Omie', valor: (v) => v.cmvExtra },
+  ];
+  const lerNumero = (txt) => {
+    const t = String(txt == null ? '' : txt).trim().replace(/[R$%\s]/g, '');
+    if (!t) return null;
+    // pt-BR: "130.180" e "1.000.000" são milhar; "12,5" e "130.180,00" usam vírgula decimal.
+    const milhar = /^\d{1,3}(\.\d{3})+$/.test(t);
+    const n = Number(t.includes(',') || milhar ? t.replace(/\./g, '').replace(',', '.') : t);
+    return isFinite(n) ? n : NaN;
+  };
+  const numBR = (v) => (v == null ? '' : v.toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
+  const diasDoMes = (m) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
+  const brl0 = (v) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }));
+
+  // Fração de "mês" que o período cobre (ex.: 1 a 19/12 = 19/31).
+  function fracaoDeMeses(de, ate) {
+    // Datas puras (AAAA-MM-DD) já no fuso de SP; conta dia a dia sem fuso.
+    let f = 0;
+    let [a, mm, dd] = de.split('-').map(Number);
+    const chave = () => `${a}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    while (chave() <= ate) {
+      const n = diasDoMes(chave().slice(0, 7));
+      f += 1 / n;
+      if (++dd > n) { dd = 1; if (++mm > 12) { mm = 1; a++; } }
+    }
+    return f;
+  }
+
+  const dif = (x) => (Math.abs(x) < 0.005 ? brl(0) : (x > 0 ? '+' : '−') + brl(Math.abs(x)));
+
+  function selo(ok, textoOk, textoRuim) {
+    return ok ? `<span class="badge success">✓ ${textoOk}</span>` : `<span class="badge danger">⚠ ${textoRuim}</span>`;
+  }
+
+  function renderMetas(base) {
+    const d = estado.dados, m = d.metas || {};
+    const area = el('area-metas');
+    const ok = base.filter((v) => v.situacao === 'ok');
+    const validas = base.filter((v) => v.situacao === 'ok' || v.situacao === 'pendente');
+    const todasValidas = estado.linhas.filter((v) => v.situacao === 'ok' || v.situacao === 'pendente');
+    const soma = (lista, f) => lista.reduce((s, v) => s + (f(v) || 0), 0);
+    const fatOk = soma(ok, (v) => v.venda);
+    const fatValidas = soma(validas, (v) => v.venda);
+    const fatTodas = soma(todasValidas, (v) => v.venda);
+    const filtrado = el('f-canal').value !== 'todos' || el('f-conta').value !== 'todos';
+    const fracao = fracaoDeMeses(d.periodo.de, d.periodo.ate);
+    const temFixo = typeof m.custo_fixo_mes === 'number';
+    // Custo fixo da meta proporcional aos dias do período e à parte das vendas
+    // que entrou na conta (vendas com lucro calculado, no filtro escolhido) —
+    // mesma lógica do rateio do custo fixo real.
+    const metaFixo = temFixo && fatTodas ? m.custo_fixo_mes * fracao * (fatOk / fatTodas) : null;
+    const partes = [];
+
+    if (!temFixo) partes.push(alerta('warning', 'Falta a meta de custo fixo', 'Digite o custo fixo do mês em "Metas" (no fim da página) para ver quanto sobra em cada faturamento e o ponto de equilíbrio.'));
+    const pend = validas.length - ok.length;
+    if (pend) partes.push(alerta('', `${pend} ${pend === 1 ? 'venda ficou' : 'vendas ficaram'} de fora da comparação`, `Ainda sem comissão/frete (somam ${brl(fatValidas - fatOk)}). A meta e o atingido usam só as vendas com lucro calculado (${brl(fatOk)}), para comparar a mesma base.`));
+
+    const iSimulacao = partes.length;
+    // 1) Meta × atingido do período
+    let linhas = '';
+    let somaMetaPct = 0, totalMeta = 0, totalReal = 0;
+    LINHAS_META.forEach((l) => {
+      const pctMeta = (m[l.campo] || 0) / 100;
+      somaMetaPct += pctMeta;
+      const metaR = fatOk * pctMeta;
+      const real = soma(ok, l.valor);
+      totalMeta += metaR; totalReal += real;
+      const pctReal = fatOk ? real / fatOk : null;
+      const dentro = pctReal != null && pctReal <= pctMeta + 1e-9;
+      linhas += `<tr><td class="rotulo">${l.rotulo}<span class="sub">${l.dica}</span></td><td class="num">${pct(pctMeta)}</td><td class="num">${brl(metaR)}</td><td class="num">${brl(real)}</td><td class="num">${pct(pctReal)}</td><td class="num ${real - metaR > 0.005 ? 'neg' : 'pos'}">${dif(real - metaR)}</td><td>${fatOk ? selo(dentro, 'dentro da meta', 'acima da meta') : '—'}</td></tr>`;
+    });
+    const fixoReal = soma(ok, (v) => v.custoFixo);
+    totalReal += fixoReal;
+    if (metaFixo != null) totalMeta += metaFixo;
+    linhas += `<tr><td class="rotulo">Custo fixo<span class="sub">Omie, rateado nas vendas</span></td><td class="num">${temFixo ? brl0(m.custo_fixo_mes) + '/mês' : '—'}</td><td class="num">${brl(metaFixo)}</td><td class="num">${brl(fixoReal)}</td><td class="num">${pct(fatOk ? fixoReal / fatOk : null)}</td><td class="num ${metaFixo != null && fixoReal > metaFixo ? 'neg' : 'pos'}">${metaFixo == null ? '—' : dif(fixoReal - metaFixo)}</td><td>${metaFixo != null && fatOk ? selo(fixoReal <= metaFixo, 'dentro da meta', 'acima da meta') : '—'}</td></tr>`;
+    linhas += `<tr class="total"><td>Total de custos</td><td></td><td class="num">${temFixo ? brl(totalMeta) : '—'}</td><td class="num">${brl(totalReal)}</td><td class="num">${pct(fatOk ? totalReal / fatOk : null)}</td><td></td><td></td></tr>`;
+    const lucroMeta = metaFixo != null ? fatOk - totalMeta : null;
+    const lucroReal = soma(ok, (v) => v.liquido);
+    linhas += `<tr class="total"><td>Lucro líquido</td><td class="num">${pct(lucroMeta != null && fatOk ? lucroMeta / fatOk : null)}</td><td class="num">${brl(lucroMeta)}</td><td class="num ${lucroReal < 0 ? 'neg' : ''}">${brl(lucroReal)}</td><td class="num">${pct(fatOk ? lucroReal / fatOk : null)}</td><td class="num ${lucroMeta != null && lucroReal < lucroMeta ? 'neg' : 'pos'}">${lucroMeta == null ? '—' : dif(lucroReal - lucroMeta)}</td><td>${lucroMeta != null && fatOk ? selo(lucroReal >= lucroMeta, 'meta atingida', 'abaixo da meta') : '—'}</td></tr>`;
+    partes.push(`<div class="table-card"><div class="table-card-head"><h3>Meta × atingido no período</h3><p>Faturamento das vendas com lucro calculado: <b>${brl(fatOk)}</b>${filtrado ? ' (só o canal/conta do filtro)' : ''}. Meta em R$ = % da meta × esse faturamento. Custos: verde = abaixo da meta (bom); lucro: verde = acima da meta.</p></div>
+      <div class="table-scroll"><table><thead><tr><th>Linha</th><th class="num">Meta</th><th class="num">Meta (R$)</th><th class="num">Atingido (R$)</th><th class="num">Atingido (%)</th><th class="num">Diferença</th><th>Situação</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`);
+
+    // 2) Faturamento do mês × meta (opcional) e ponto de equilíbrio
+    const somaRealPct = fatOk ? (totalReal - fixoReal) / fatOk : null;
+    const cards = [];
+    if (typeof m.faturamento_meta_mes === 'number' && m.faturamento_meta_mes > 0) {
+      const metaPeriodo = m.faturamento_meta_mes * fracao;
+      const umMes = d.periodo.de.slice(0, 7) === d.periodo.ate.slice(0, 7);
+      const ateHoje = d.periodo.ate === hojeSP();
+      const doDia1 = d.periodo.de.slice(8, 10) === '01';
+      const proj = umMes && ateHoje && doDia1 ? fatValidas / Number(d.periodo.ate.slice(8, 10)) * diasDoMes(d.periodo.ate.slice(0, 7)) : null;
+      const prog = metaPeriodo ? Math.min(1, fatValidas / metaPeriodo) : 0;
+      cards.push(`<div class="kpi"><div class="kpi-top"><span class="kpi-label">Faturamento × meta</span></div><div class="kpi-value">${pct(metaPeriodo ? fatValidas / metaPeriodo : null)}</div><div class="kpi-sub">${brl0(fatValidas)} de ${brl0(metaPeriodo)} (meta do período)${filtrado ? ' — atenção: filtro ativo' : ''}</div><div class="barra-meta${prog >= 1 ? ' ok' : ''}" role="img" aria-label="${pct(prog)} da meta"><span style="width:${(prog * 100).toFixed(1)}%"></span></div></div>`);
+      if (proj != null && isFinite(proj)) cards.push(`<div class="kpi"><div class="kpi-top"><span class="kpi-label">Projeção do mês</span></div><div class="kpi-value">${brl0(proj)}</div><div class="kpi-sub">no ritmo atual; meta ${brl0(m.faturamento_meta_mes)} ${proj >= m.faturamento_meta_mes ? '✓ atinge' : '⚠ falta ' + brl0(m.faturamento_meta_mes - proj)}</div></div>`);
+    }
+    if (temFixo) {
+      const eqMeta = somaMetaPct < 1 ? m.custo_fixo_mes / (1 - somaMetaPct) : null;
+      const eqReal = somaRealPct != null && somaRealPct < 1 ? m.custo_fixo_mes / (1 - somaRealPct) : null;
+      cards.push(`<div class="kpi"><div class="kpi-top"><span class="kpi-label">Ponto de equilíbrio (meta)</span></div><div class="kpi-value">${brl0(eqMeta)}</div><div class="kpi-sub">faturamento/mês para lucro zero com os % da meta</div></div>`);
+      cards.push(`<div class="kpi"><div class="kpi-top"><span class="kpi-label">Ponto de equilíbrio (atingido)</span></div><div class="kpi-value">${brl0(eqReal)}</div><div class="kpi-sub">com os % de custo atingidos no período</div></div>`);
+    }
+    if (cards.length) partes.push(`<div class="table-card"><div class="table-card-head"><h3>Faturamento e ponto de equilíbrio</h3><p>Ponto de equilíbrio = custo fixo do mês ÷ (1 − soma dos % de comissão+frete, CMV, imposto e variável).</p></div><div class="equilibrio">${cards.join('')}</div></div>`);
+
+    // 3) Simulação por faturamento — mesmo desenho da planilha do Ricardo:
+    // lucro líquido % e faturamento em cima, custos no meio, lucro em R$
+    // embaixo. 1ª coluna = o que foi atingido no período (vendas com lucro
+    // calculado); as demais = quanto sobra se faturar cada valor com os % da meta.
+    if (temFixo) {
+      const cen = Array.isArray(m.cenarios) && m.cenarios.length ? m.cenarios.slice() : CENARIOS_PADRAO.slice();
+      const lucroMetaF = (fat) => fat * (1 - somaMetaPct) - m.custo_fixo_mes;
+      const tdAt = (txt, cls) => `<td class="num col-atingido${cls ? ' ' + cls : ''}">${txt}</td>`;
+      const col = (f) => cen.map((fat) => `<td class="num">${f(fat)}</td>`).join('');
+      let rows = '';
+      rows += `<tr class="destaque"><td class="rotulo">Lucro líquido</td><td></td>${tdAt(pct(fatOk ? lucroReal / fatOk : null), lucroReal < 0 ? 'neg' : '')}${cen.map((fat) => `<td class="num ${lucroMetaF(fat) < 0 ? 'neg' : 'pos'}">${pct(lucroMetaF(fat) / fat)}</td>`).join('')}</tr>`;
+      rows += `<tr class="destaque"><td class="rotulo">Faturamento</td><td class="num pct">100%</td>${tdAt(brl0(fatOk))}${col((fat) => brl0(fat))}</tr>`;
+      rows += LINHAS_META.map((l) => {
+        const real = soma(ok, l.valor);
+        return `<tr><td class="rotulo">${l.rotulo}<span class="sub">${l.dica}</span></td><td class="num pct">${pct((m[l.campo] || 0) / 100)}</td>${tdAt(brl0(real) + `<span class="sub">${pct(fatOk ? real / fatOk : null)}</span>`)}${col((fat) => brl0(fat * (m[l.campo] || 0) / 100))}</tr>`;
+      }).join('');
+      rows += `<tr><td class="rotulo">Custo fixo<span class="sub">não altera com a venda</span></td><td class="num pct">${brl0(m.custo_fixo_mes)}</td>${tdAt(brl0(fixoReal) + `<span class="sub">no período</span>`)}${col(() => brl0(m.custo_fixo_mes))}</tr>`;
+      rows += `<tr class="total"><td>Total de custos</td><td></td>${tdAt(brl0(totalReal))}${col((fat) => brl0(fat * somaMetaPct + m.custo_fixo_mes))}</tr>`;
+      rows += `<tr class="total lucro"><td>Lucro líquido (R$)</td><td></td>${tdAt(brl0(lucroReal), lucroReal < 0 ? 'neg' : 'pos')}${cen.map((fat) => `<td class="num ${lucroMetaF(fat) < 0 ? 'neg' : 'pos'}">${brl0(lucroMetaF(fat))}</td>`).join('')}</tr>`;
+      const periodoTxt = d.periodo.de === d.periodo.ate ? fmtDia(d.periodo.de) : `${fmtDia(d.periodo.de)} a ${fmtDia(d.periodo.ate)}`;
+      partes.splice(iSimulacao, 0, `<div class="table-card"><div class="table-card-head"><h3>Meta atingida e metas a atingir</h3><p><b>Atingido</b> = o que aconteceu de ${periodoTxt}${filtrado ? ' (só o canal/conta do filtro)' : ''}, com as vendas que já têm lucro calculado. As outras colunas mostram quanto sobra se o mês fechar em cada faturamento, com os % da meta e o custo fixo de ${brl0(m.custo_fixo_mes)}. ${m.cenarios && m.cenarios.length ? '' : 'Para mudar os valores das colunas, use "Faturamentos da simulação" em Metas, abaixo.'}</p></div>
+        <div class="table-scroll"><table class="tabela-sim"><thead><tr><th>Linha</th><th class="num">Meta</th><th class="num col-atingido">Atingido</th>${cen.map((f) => `<th class="num">${brl0(f)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div></div>`);
+    }
+
+    // 4) Editar metas
+    const quem = m.atualizado_em ? `Última alteração: ${fmtDataHora(m.atualizado_em)}${m.atualizado_por ? ' por ' + esc(m.atualizado_por) : ''}.` : 'Metas ainda não salvas: os % abaixo são o ponto de partida.';
+    partes.push(`<div class="table-card"><div class="table-card-head"><h3>Metas</h3><p>${quem} % sobre o faturamento ML + Shopee; valores em R$ por mês.</p></div>
+      <form class="metas-form" id="form-metas" novalidate>
+        ${LINHAS_META.map((l) => `<label>${l.rotulo} (%)<input class="meta-input" name="${l.campo}" inputmode="decimal" value="${numBR(m[l.campo])}"><span class="dica">${l.dica}</span></label>`).join('')}
+        <label>Custo fixo (R$ por mês)<input class="meta-input" name="custo_fixo_mes" inputmode="decimal" value="${numBR(m.custo_fixo_mes)}" placeholder="ex.: 130.000"><span class="dica">não altera com a venda</span></label>
+        <label>Meta de faturamento (R$ por mês)<input class="meta-input" name="faturamento_meta_mes" inputmode="decimal" value="${numBR(m.faturamento_meta_mes)}" placeholder="opcional"><span class="dica">opcional, ML + Shopee</span></label>
+        <label>Faturamentos da simulação (R$)<input class="meta-input" name="cenarios" value="${(m.cenarios || []).map(numBR).join('; ')}" placeholder="500.000; 600.000; 700.000; 800.000; 900.000; 1.000.000"><span class="dica">separados por ";" (até 8); vazio = 500 mil a 1 milhão</span></label>
+      </form>
+      <div class="metas-acoes"><button type="button" class="btn primary" id="btn-salvar-metas">Salvar metas</button><span class="updated-note" id="metas-status" aria-live="polite"></span></div></div>`);
+    area.innerHTML = `<div class="metas-grid">${partes.join('')}</div>`;
+  }
+
+  async function salvarMetas() {
+    const form = el('form-metas'), status = el('metas-status'), btn = el('btn-salvar-metas');
+    const metas = {};
+    const erros = [];
+    [...LINHAS_META.map((l) => l.campo), 'custo_fixo_mes', 'faturamento_meta_mes'].forEach((c) => {
+      const n = lerNumero(form.elements[c].value);
+      if (Number.isNaN(n) || (n != null && n < 0)) erros.push(form.elements[c].closest('label').firstChild.textContent.trim());
+      metas[c] = n;
+    });
+    LINHAS_META.forEach((l) => { if (metas[l.campo] != null && metas[l.campo] > 100) erros.push(l.rotulo); });
+    const cen = form.elements.cenarios.value.split(';').map((t) => t.trim()).filter(Boolean).map(lerNumero);
+    if (cen.some((n) => Number.isNaN(n) || n <= 0)) erros.push('Faturamentos da simulação');
+    if (erros.length) { status.textContent = 'Confira: ' + erros.join(', ') + '.'; return; }
+    metas.cenarios = cen;
+    btn.disabled = true; status.textContent = 'Salvando…';
+    try {
+      const resp = await fetch('/api/debug?tipo=lucro-metas-set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: sessaoAtual && sessaoAtual.token, metas }) });
+      if (resp.status === 401) { window.RicapetAuth.sair(); return; }
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+      estado.dados.metas = json.metas;
+      render();
+      el('metas-status').textContent = 'Metas salvas.';
+    } catch (e) {
+      status.textContent = 'Não foi possível salvar: ' + e.message;
+      btn.disabled = false;
+    }
+  }
+
+  function render() {
+    const canal = el('f-canal').value, conta = el('f-conta').value;
+    const base = estado.linhas.filter((v) => (canal === 'todos' || v.marketplace === canal) && (conta === 'todos' || v.conta === conta));
+    renderAlertas(base);
+    renderMetas(base);
+  }
+
+  ['f-canal', 'f-conta'].forEach((id) => el(id).addEventListener('change', () => { if (estado.dados) render(); }));
+  el('f-de').addEventListener('change', () => { if (el('f-ate').value < el('f-de').value) el('f-ate').value = el('f-de').value; carregar(); });
+  el('f-ate').addEventListener('change', () => { if (el('f-ate').value < el('f-de').value) el('f-de').value = el('f-ate').value; carregar(); });
+  el('btn-mes').addEventListener('click', () => { definirMesAtual(); carregar(); });
+  el('btn-atualizar').addEventListener('click', carregar);
+  el('area-metas').addEventListener('click', (ev) => { if (ev.target.closest('#btn-salvar-metas')) salvarMetas(); });
+  carregar();
+})();
+
+// Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma
+// chave de localStorage usada nas outras páginas (ricapet_ordem_menu_sidebar).
+(function () {
+  const CHAVE_ORDEM = 'ricapet_ordem_menu_sidebar_v2';
+  const nav = document.querySelector('.sidebar');
+  const titulo = document.getElementById('tituloPaineis');
+  if (!nav || !titulo) return;
+
+  function coletarUnidades() {
+    const unidades = [];
+    let el = titulo.nextElementSibling;
+    while (el && !el.classList.contains('sidebar-separador') && !el.classList.contains('sidebar-footer')) {
+      if (el.dataset && el.dataset.menuKey) {
+        const unidade = [el];
+        if (el.nextElementSibling && el.nextElementSibling.classList.contains('sidebar-submenu')) {
+          unidade.push(el.nextElementSibling);
+        }
+        unidades.push(unidade);
+        el = unidade[unidade.length - 1].nextElementSibling;
+      } else {
+        el = el.nextElementSibling;
+      }
+    }
+    return unidades;
+  }
+
+  function salvarOrdemAtual() {
+    const chaves = coletarUnidades().map((u) => u[0].dataset.menuKey);
+    localStorage.setItem(CHAVE_ORDEM, JSON.stringify(chaves));
+  }
+
+  function aplicarOrdemSalva() {
+    let ordem;
+    try { ordem = JSON.parse(localStorage.getItem(CHAVE_ORDEM) || '[]'); } catch (e) { ordem = []; }
+    if (!ordem.length) return;
+    const unidades = coletarUnidades();
+    const mapa = new Map(unidades.map((u) => [u[0].dataset.menuKey, u]));
+    const usadas = new Set();
+    let ancora = titulo;
+    ordem.forEach((chave) => {
+      const u = mapa.get(chave);
+      if (!u) return;
+      usadas.add(chave);
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+    unidades.forEach((u) => {
+      if (usadas.has(u[0].dataset.menuKey)) return;
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+  }
+
+  let arrastando = null;
+
+  function configurarArrasto(u) {
+    const link = u[0];
+    link.addEventListener('dragstart', (e) => {
+      arrastando = u;
+      link.classList.add('arrastando');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    link.addEventListener('dragend', () => {
+      link.classList.remove('arrastando');
+      document.querySelectorAll('.alvo-antes, .alvo-depois').forEach((el) => el.classList.remove('alvo-antes', 'alvo-depois'));
+      arrastando = null;
+    });
+    link.addEventListener('dragover', (e) => {
+      if (!arrastando || arrastando[0] === link) return;
+      e.preventDefault();
+      const rect = link.getBoundingClientRect();
+      const depois = (e.clientY - rect.top) > rect.height / 2;
+      link.classList.toggle('alvo-antes', !depois);
+      link.classList.toggle('alvo-depois', depois);
+    });
+    link.addEventListener('dragleave', () => link.classList.remove('alvo-antes', 'alvo-depois'));
+    link.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const eraDepois = link.classList.contains('alvo-depois');
+      link.classList.remove('alvo-antes', 'alvo-depois');
+      if (!arrastando || arrastando[0] === link) return;
+      const ref = eraDepois ? u[u.length - 1].nextElementSibling : link;
+      arrastando.forEach((elemento) => link.parentNode.insertBefore(elemento, ref));
+      salvarOrdemAtual();
+    });
+  }
+
+  nav.addEventListener('click', (e) => {
+    if (!nav.classList.contains('modo-edicao')) return;
+    if (e.target.closest('.sidebar-link[data-menu-key]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  window.alternarEdicaoMenu = function () {
+    const btn = document.getElementById('btnEditarMenu');
+    const emEdicao = nav.classList.toggle('modo-edicao');
+    btn.textContent = emEdicao ? '✓' : '✎';
+    btn.classList.toggle('ativo', emEdicao);
+    btn.title = emEdicao ? 'Concluir edição do menu' : 'Reordenar menu';
+    coletarUnidades().forEach((u) => { u[0].draggable = emEdicao; });
+  };
+
+  aplicarOrdemSalva();
+  coletarUnidades().forEach(configurarArrasto);
+})();
+</script>
+</body>
+</html>

@@ -838,7 +838,9 @@ async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {
 
 async function responderVisaoLucro(req, res) {
   const db = getDb();
-  const sessao = await obterAdminSessao(req.query.sessao, db, 'lucro');
+  // Lucro por venda e Metas (public/metas.html) usam os mesmos dados.
+  let sessao = await obterAdminSessao(req.query.sessao, db, 'lucro');
+  if (sessao.erro && sessao.status === 403) sessao = await obterAdminSessao(req.query.sessao, db, 'metas');
   if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
   const hoje = hojeSaoPaulo();
   const de = ehDia(req.query.de) ? req.query.de : `${hoje.slice(0, 7)}-01`;

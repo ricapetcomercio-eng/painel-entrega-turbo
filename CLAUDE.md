@@ -1180,6 +1180,26 @@ pelo Ricardo em 18/12/2026 (detalhe no topo de `lib/lucroVenda.js`):
   ponto de equilíbrio (custo fixo ÷ (1 − soma dos %)) e a simulação por
   faturamento. Tudo calculado no navegador.
 
+## Metas (`public/metas.html`, dez/2026)
+
+Pedido do Ricardo a partir da planilha "META": quanto ele lucra se o mês
+fechar em 500 mil, 600 mil, 700 mil, 800 mil, 900 mil ou 1 milhão, ao lado do
+que já foi atingido. Tela própria no menu (depois de Lucratividade), página
+`metas` em `PAGINAS_PAINEL` (default-deny, liberar em `/acessos.html`).
+
+- **Mesmos dados e cálculo da aba "Meta × atingido" do Lucro por venda**
+  (`?visao=lucro` e `?tipo=lucro-metas-set`, que aceitam a página `lucro` OU
+  `metas`). Nenhuma chamada de API nova; tudo calculado no navegador.
+- Tabela principal no desenho da planilha: Lucro líquido %, Faturamento,
+  Comissão + frete, CMV, Imposto, Custo variável (% da meta × faturamento),
+  Custo fixo (R$/mês, não altera), Total de custos e Lucro líquido R$. 1ª
+  coluna "Atingido" = período escolhido, só vendas com lucro calculado (custo
+  fixo real do Omie rateado). Colunas = "Faturamentos da simulação"; vazio =
+  500 mil a 1 milhão (`CENARIOS_PADRAO`). Com 24/22/8/10% e custo fixo de
+  130.180 dá exatamente os números da planilha (49.820 … 229.820).
+- Abaixo: Meta × atingido do período, ponto de equilíbrio e o formulário das
+  metas (kv `entrega_turbo:lucro_metas`, o mesmo do Lucro por venda).
+
 ## Relatórios: Indicadores Financeiros e Vendas (`public/indicadores.html`, `public/vendas.html`, dez/2026)
 
 Cópia das telas Relatórios > Indicadores Financeiros e Relatórios > Vendas do
@@ -1495,7 +1515,7 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`
