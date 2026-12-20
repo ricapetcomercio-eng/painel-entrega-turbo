@@ -110,6 +110,62 @@
     function fechar() { fundo.classList.remove('aberto'); caixa.classList.remove('aberto'); }
   }
 
+  // Janela "Editar Lucratividade" de um anúncio (igual ao Seconds): % próprios
+  // por anúncio. Campo vazio = usa o % da conta. Não altera nada no marketplace.
+  function abrirAjuste(info, config, aoSalvar) {
+    let fundo = document.getElementById('rel-ajuste-fundo');
+    if (!fundo) {
+      fundo = document.createElement('div'); fundo.id = 'rel-ajuste-fundo'; fundo.className = 'modal-backdrop';
+      const cx = document.createElement('div'); cx.id = 'rel-ajuste'; cx.className = 'modal'; cx.setAttribute('role', 'dialog'); cx.setAttribute('aria-modal', 'true'); cx.setAttribute('aria-labelledby', 'rel-ajuste-titulo');
+      document.body.append(fundo, cx);
+      fundo.addEventListener('click', fechar);
+      document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && cx.classList.contains('aberto')) fechar(); });
+    }
+    const caixa = document.getElementById('rel-ajuste');
+    const daConta = (config.contas && config.contas[info.conta_chave]) || {};
+    const atual = (config.anuncios && config.anuncios[info.chave]) || {};
+    const campo = (k, rot, ajuda, padrao) => `<label class="filtro" style="margin-bottom:10px">${rot}<input class="rel-input" style="width:100%;text-align:left" inputmode="decimal" name="${k}" value="${numBR(atual[k])}" placeholder="${esc(padrao)}"><span class="sub">${ajuda}</span></label>`;
+    caixa.innerHTML = `<h3 id="rel-ajuste-titulo" style="margin:0 0 4px;font-size:15px">Editar lucratividade</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">${esc(info.titulo || '')}<br>${esc(info.item_id || '')} · ${esc(rotuloConta(info.conta_chave))}. Vale para este anúncio em todas as telas de Relatórios. Campo vazio = usa o % da conta.</p>
+      ${campo('custo_fixo_pct', '% custo fixo', 'Sobre o preço de venda.', 'Conta: ' + numBR(daConta.custo_fixo_pct) + '%')}
+      ${campo('imposto_pct', '% imposto', 'Sobre o preço de venda.', 'Conta: ' + numBR(daConta.imposto_pct) + '%')}
+      ${campo('lucro_ideal_pct', '% lucro ideal', 'Separa "abaixo" e "acima do lucro ideal".', 'Conta: ' + numBR(daConta.lucro_ideal_pct) + '%')}
+      ${campo('valor_adicional', 'Valor adicional (R$ por unidade)', 'Somado ao custo do produto (ex.: embalagem, brinde). Negativo abate.', 'Nenhum')}
+      ${campo('desconto_comissao_pct', '% desconto na comissão', 'Desconto que o marketplace dá na comissão deste anúncio.', 'Nenhum')}
+      <p id="rel-ajuste-status" class="updated-note" aria-live="polite" style="margin:6px 0 0">${atual.atualizado_em ? 'Última alteração: ' + fmtDataHora(atual.atualizado_em) + (atual.atualizado_por ? ' por ' + esc(atual.atualizado_por) : '') : ''}</p>
+      <div class="modal-acoes"><button type="button" class="btn" id="rel-ajuste-limpar">Usar os % da conta</button><button type="button" class="btn" id="rel-ajuste-cancelar">Cancelar</button><button type="button" class="btn primary" id="rel-ajuste-salvar">Salvar</button></div>`;
+    fundo.classList.add('aberto'); caixa.classList.add('aberto');
+    caixa.querySelector('input').focus();
+    caixa.querySelector('#rel-ajuste-cancelar').onclick = fechar;
+    const st = caixa.querySelector('#rel-ajuste-status');
+    async function enviar(ajuste) {
+      st.textContent = 'Salvando…';
+      try {
+        const s = sessao();
+        const resp = await fetch('/api/debug?tipo=relatorios-anuncio-set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: s && s.token, chave: info.chave, ajuste }) });
+        if (resp.status === 401) { window.RicapetAuth.sair(); throw new Error('Sessão expirada'); }
+        const json = await resp.json().catch(() => ({}));
+        if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+        config.anuncios = config.anuncios || {};
+        if (json.ajuste) config.anuncios[info.chave] = { ...json.ajuste, atualizado_em: new Date().toISOString() }; else delete config.anuncios[info.chave];
+        fechar(); aoSalvar(config);
+      } catch (e) { st.textContent = 'Não foi possível salvar: ' + e.message; }
+    }
+    caixa.querySelector('#rel-ajuste-limpar').onclick = () => enviar(null);
+    caixa.querySelector('#rel-ajuste-salvar').onclick = () => {
+      const ajuste = {}; let erro = false;
+      caixa.querySelectorAll('.rel-input').forEach((inp) => {
+        const n = lerNumero(inp.value);
+        const pctCampo = inp.name !== 'valor_adicional';
+        if (Number.isNaN(n) || (n != null && pctCampo && (n < 0 || n > 100))) { erro = true; inp.setAttribute('aria-invalid', 'true'); } else inp.removeAttribute('aria-invalid');
+        ajuste[inp.name] = n;
+      });
+      if (erro) { st.textContent = 'Confira os campos marcados (% de 0 a 100).'; return; }
+      enviar(ajuste);
+    };
+    function fechar() { fundo.classList.remove('aberto'); caixa.classList.remove('aberto'); }
+  }
+
   // Exportação simples para planilha (CSV com ; — abre direto no Excel).
   function baixarCsv(nome, cabecalho, linhas) {
     const cel = (v) => { const t = v == null ? '' : (typeof v === 'number' ? String(v).replace('.', ',') : String(v)); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
@@ -130,5 +186,5 @@
     window.RicapetAuth.aplicarVisibilidadeMenu();
   }
 
-  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, baixarCsv, iniciarSidebar };
+  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, baixarCsv, iniciarSidebar };
 })();

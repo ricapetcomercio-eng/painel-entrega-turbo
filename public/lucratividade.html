@@ -70,6 +70,10 @@
   .selo.aviso { color: var(--warning-text, var(--warning)); }
   .est { color: var(--text-secondary); font-size: 10.5px; }
   .pagination .paginas { display: flex; gap: 6px; align-items: center; }
+  .btn-editar { font: inherit; font-size: 11px; font-weight: 700; padding: 2px 8px; margin-top: 4px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-card); color: var(--brand-primary-dark); cursor: pointer; }
+  .btn-editar:hover { background: var(--brand-primary-light); }
+  .btn-editar:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .selo.proprio { color: var(--brand-primary-dark); background: var(--brand-primary-light); }
 </style>
 </head>
 <body class="marca-dagua">
@@ -226,7 +230,7 @@
   U.iniciarSidebar();
   const el = (id) => document.getElementById(id);
   const POR_PAGINA = 250;
-  const estado = { dados: null, linhas: [], faixa: null, pagina: 1, busca: '' };
+  const estado = { dados: null, linhas: [], faixa: null, pagina: 1, busca: '', visiveis: [] };
   const contasSel = U.montarSeletorContas(el('f-contas'), () => refiltrar());
   const ROT_LOG = { fulfillment: 'Full', self_service: 'Flex', cross_docking: 'Coleta', xd_drop_off: 'Agência', drop_off: 'Correios' };
   const rotLog = (l) => ROT_LOG[l] || l;
@@ -320,16 +324,16 @@
     if (a.marketplace !== 'shopee' && a.link) return `<a href="${U.esc(a.link)}" target="_blank" rel="noopener">${U.esc(id)}</a>`;
     return U.esc(id);
   }
-  function linha(a) {
+  function linha(a, ix) {
     const est = a.estimado ? '<span class="est"> est.</span>' : '';
     const cel = (k) => {
       const v = a[k];
       const pctTxt = k !== 'venda' && a.venda ? `<span class="sub">${U.pct(v / a.venda)}</span>` : '';
       return `<td class="num${k === 'lucro' && v < 0 ? ' neg' : ''}">${U.brl(v)}${(k === 'comissao' || k === 'frete') ? est : ''}${pctTxt}</td>`;
     };
-    const selos = [a.semCmv ? '<span class="selo aviso">sem CMV</span>' : '', a.erro ? `<span class="selo aviso" title="${U.esc(a.erro)}">taxa não calculada</span>` : '', a.semTaxa ? '<span class="selo aviso" title="Ainda não há vendas desta loja Shopee com taxa calculada nos últimos 30 dias">sem taxa (zerada)</span>' : '', a.logistica ? `<span class="selo">${U.esc(rotLog(a.logistica))}</span>` : '', a.frete_gratis ? '<span class="selo">frete grátis</span>' : ''].join('');
+    const selos = [a.semCmv ? '<span class="selo aviso">sem CMV</span>' : '', a.erro ? `<span class="selo aviso" title="${U.esc(a.erro)}">taxa não calculada</span>` : '', a.ajustado ? '<span class="selo proprio" title="Este anúncio tem % próprio">% próprio</span>' : '', a.semTaxa ? '<span class="selo aviso" title="Ainda não há vendas desta loja Shopee com taxa calculada nos últimos 30 dias">sem taxa (zerada)</span>' : '', a.logistica ? `<span class="selo">${U.esc(rotLog(a.logistica))}</span>` : '', a.frete_gratis ? '<span class="selo">frete grátis</span>' : ''].join('');
     const img = a.imagem ? `<img src="${U.esc(a.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '<img alt="">';
-    return `<tr><td><div class="anuncio">${img}<div><div class="tit" title="${U.esc(a.titulo)}">${U.esc(a.titulo || '—')}</div><span class="sub">${link(a)}${a.variacao ? ' · ' + U.esc(a.variacao) : ''}</span><span class="sub">${U.esc(U.rotuloConta(a.chave_conta))} · SKU ${U.esc(a.sku || '—')}${a.estoque != null ? ' · estoque ' + U.num(a.estoque) : ''}</span>${selos}</div></div></td>
+    return `<tr><td><div class="anuncio">${img}<div><div class="tit" title="${U.esc(a.titulo)}">${U.esc(a.titulo || '—')}</div><span class="sub">${link(a)}${a.variacao ? ' · ' + U.esc(a.variacao) : ''}</span><span class="sub">${U.esc(U.rotuloConta(a.chave_conta))} · SKU ${U.esc(a.sku || '—')}${a.estoque != null ? ' · estoque ' + U.num(a.estoque) : ''}</span>${selos}<div><button type="button" class="btn-editar" data-editar="${ix}" aria-label="Editar lucratividade de ${U.esc(a.titulo || a.item_id)}">✎ Editar lucratividade</button></div></div></div></td>
       ${COLS.map(([k]) => cel(k)).join('')}<td class="num${a.lucro < 0 ? ' neg' : ''}"><span class="bolinha ${a.faixa}" aria-hidden="true"></span>${U.pct(a.pct)}</td>
       <td class="num">${U.num(a.vendidos_30d)}</td><td class="num${a.lucro_estimado < 0 ? ' neg' : ''}">${a.vendidos_30d ? U.brl(a.lucro_estimado) : '—'}</td></tr>`;
   }
@@ -343,9 +347,16 @@
     const pagina = lista.slice((estado.pagina - 1) * POR_PAGINA, estado.pagina * POR_PAGINA);
     const totVend = lista.reduce((s, a) => s + a.vendidos_30d, 0), totLucro = lista.reduce((s, a) => s + a.lucro_estimado, 0), totFat = lista.reduce((s, a) => s + a.faturamento_estimado, 0);
     el('tabela').innerHTML = `<table><thead><tr><th>Seu anúncio</th>${COLS.map(([, r]) => `<th class="num">${r}</th>`).join('')}<th class="num">%</th><th class="num" title="Unidades vendidas nos últimos 30 dias (mesmo SKU e conta)">Vendidos 30d</th><th class="num" title="Lucro de 1 unidade × unidades vendidas nos últimos 30 dias">Lucro estimado</th></tr></thead>
-      <tbody><tr class="total"><td>TOTAL · ${U.num(lista.length)} anúncios</td><td colspan="${COLS.length}" class="num">Faturamento estimado (30 dias): ${U.brl(totFat)}</td><td class="num">${U.pct(totFat ? totLucro / totFat : null)}</td><td class="num">${U.num(totVend)}</td><td class="num${totLucro < 0 ? ' neg' : ''}">${U.brl(totLucro)}</td></tr>${pagina.map(linha).join('')}</tbody></table>`;
+      <tbody><tr class="total"><td>TOTAL · ${U.num(lista.length)} anúncios</td><td colspan="${COLS.length}" class="num">Faturamento estimado (30 dias): ${U.brl(totFat)}</td><td class="num">${U.pct(totFat ? totLucro / totFat : null)}</td><td class="num">${U.num(totVend)}</td><td class="num${totLucro < 0 ? ' neg' : ''}">${U.brl(totLucro)}</td></tr>${pagina.map((a, ix) => linha(a, ix)).join('')}</tbody></table>`;
+    estado.visiveis = pagina;
     el('info').textContent = `${U.num(lista.length)} anúncios · ${POR_PAGINA} por página · lucro de 1 unidade com o preço de hoje`;
   }
+
+  el('tabela').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-editar]'); if (!b) return;
+    const a = estado.visiveis[Number(b.dataset.editar)]; if (!a || !a.chave_anuncio) return;
+    U.abrirAjuste({ chave: a.chave_anuncio, titulo: a.titulo, item_id: a.item_id, conta_chave: a.chave_conta }, estado.dados.config, (cfg) => { estado.dados.config = cfg; recalcular(); render(); });
+  });
 
   el('btn-exportar').addEventListener('click', () => {
     if (!estado.dados) return;

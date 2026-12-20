@@ -900,11 +900,26 @@ async function responderVisaoRelatorios(req, res) {
   const ate = ehDia(req.query.ate) ? req.query.ate : hoje;
   if (de > ate) { res.status(400).json({ error: 'Período inválido.' }); return; }
   if (somarDias(de, MAX_DIAS_LUCRO - 1) < ate) { res.status(400).json({ error: `Escolha no máximo ${MAX_DIAS_LUCRO} dias.` }); return; }
-  const [vendas, config, coleta] = await Promise.all([
+  await garantirTabelaAnuncios(db);
+  const [vendas, config, coleta, rsImg] = await Promise.all([
     montarVendasPeriodo(db, inicioMs(de), fimMs(ate)),
     lerConfigRelatorios(),
     kvGet('entrega_turbo:ultima_coleta_lucro'),
+    // Foto do anúncio (vem da busca diária dos anúncios, tabela `anuncio`).
+    db.execute('SELECT marketplace, conta, item_id, sku, imagem FROM anuncio WHERE imagem IS NOT NULL'),
   ]);
+  const fotos = new Map();
+  rsImg.rows.forEach((r) => {
+    const base = `${r.marketplace}|${r.conta}|`;
+    if (!fotos.has(base + 'i:' + r.item_id)) fotos.set(base + 'i:' + r.item_id, r.imagem);
+    if (r.sku && !fotos.has(base + 's:' + r.sku)) fotos.set(base + 's:' + r.sku, r.imagem);
+  });
+  if (fotos.size) {
+    vendas.forEach((v) => {
+      const base = `${v.marketplace}|${String(v.conta || '').toLowerCase()}|`;
+      v.itens.forEach((i) => { i.imagem = (i.item_id && fotos.get(base + 'i:' + i.item_id)) || (i.sku && fotos.get(base + 's:' + i.sku)) || null; });
+    });
+  }
   res.status(200).json({ ok: true, periodo: { de, ate }, config, vendas, ultima_coleta_custos: coleta || null });
 }
 

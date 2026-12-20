@@ -22,7 +22,7 @@ const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/re
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
 const { gravarMetasLucro } = require('../lib/lucroMetas');
-const { gravarConfigRelatorios } = require('../lib/relatoriosConfig');
+const { gravarConfigRelatorios, gravarAjusteAnuncio } = require('../lib/relatoriosConfig');
 
 const TABELAS_SQL = [
   `CREATE TABLE IF NOT EXISTS kv_simples (
@@ -3338,17 +3338,36 @@ async function debugLucroMetasSet(req, res) {
 // Configuração dos Relatórios (% de custo fixo, imposto e lucro ideal por
 // conta + metas). Vale para Indicadores Financeiros, Vendas e Lucratividade:
 // basta ter uma das páginas liberadas.
+async function sessaoRelatorios(db, token) {
+  let r = await obterAdminSessao(token, db, 'indicadores');
+  if (r.erro && r.status === 403) r = await obterAdminSessao(token, db, 'vendas');
+  if (r.erro && r.status === 403) r = await obterAdminSessao(token, db, 'lucratividade');
+  return r;
+}
+
 async function debugRelatoriosConfigSet(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, config }' }); return; }
   const db = getDb();
   await garantirEsquemaPonto(db);
-  const token = req.body && req.body.token;
-  let r = await obterAdminSessao(token, db, 'indicadores');
-  if (r.erro && r.status === 403) r = await obterAdminSessao(token, db, 'vendas');
-  if (r.erro && r.status === 403) r = await obterAdminSessao(token, db, 'lucratividade');
+  const r = await sessaoRelatorios(db, req.body && req.body.token);
   if (r.erro) { res.status(r.status).json({ ok: false, error: r.erro }); return; }
   const config = await gravarConfigRelatorios((req.body && req.body.config) || {}, r.funcionario.nome);
   res.status(200).json({ ok: true, tipo: 'relatorios-config-set', config });
+}
+
+// Ajuste de um anúncio ("Editar Lucratividade" do Seconds). ajuste vazio = apaga.
+async function debugRelatoriosAnuncioSet(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST { token, chave, ajuste }' }); return; }
+  const db = getDb();
+  await garantirEsquemaPonto(db);
+  const r = await sessaoRelatorios(db, req.body && req.body.token);
+  if (r.erro) { res.status(r.status).json({ ok: false, error: r.erro }); return; }
+  try {
+    const ajuste = await gravarAjusteAnuncio(req.body.chave, req.body.ajuste, r.funcionario.nome);
+    res.status(200).json({ ok: true, tipo: 'relatorios-anuncio-set', chave: req.body.chave, ajuste });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: e.message });
+  }
 }
 
 // Fluxo de Caixa: pedaços de dado mantidos manualmente (não vêm de nenhuma
@@ -3560,7 +3579,7 @@ const TIPOS_PUBLICOS_APPMAX = new Set(['appmax-webhook']);
 const TIPOS_SESSAO_ADMIN = new Set([
   'fluxo-caixa-config-get', 'fluxo-caixa-config-set', 'acessos-listar', 'acessos-definir',
   'bipagem-resolver-pendentes', 'ponto-renovar-sessao', 'acessos-historico', 'fechamento-dados',
-  'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set',
+  'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set', 'relatorios-anuncio-set',
 ]);
 
 module.exports = async (req, res) => {
@@ -3578,6 +3597,7 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'transparencia-premissas-set') return await debugTransparenciaPremissasSet(req, res);
       if (req.query.tipo === 'lucro-metas-set') return await debugLucroMetasSet(req, res);
       if (req.query.tipo === 'relatorios-config-set') return await debugRelatoriosConfigSet(req, res);
+      if (req.query.tipo === 'relatorios-anuncio-set') return await debugRelatoriosAnuncioSet(req, res);
     } catch (err) {
       res.status(500).json({ error: err.message });
       return;
