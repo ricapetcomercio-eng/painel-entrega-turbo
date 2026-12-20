@@ -247,7 +247,7 @@
       if (logs.includes(atual)) sel.value = atual;
       refiltrar();
     } catch (e) {
-      el('alertas').innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar os anúncios</b><p>${U.esc(e.message)}. Clique em "Atualizar tela"; se continuar, avise o Ricardo.</p></div></div>`;
+      el('alertas').innerHTML = U.aviso({ cls: 'danger', role: true, titulo: 'Não foi possível carregar os anúncios', texto: `${U.esc(e.message)}. Se continuar depois de tentar de novo, avise o Ricardo.`, botoes: [{ acao: 'recarregar', rotulo: 'Tentar de novo', principal: true }] });
       el('tabela').innerHTML = '';
     } finally { el('btn-pesquisar').disabled = false; }
   }
@@ -289,19 +289,21 @@
     const terminou = fases.map((c) => c.terminou_em).filter(Boolean).sort().pop();
     el('atualizado').textContent = terminou ? 'Anúncios buscados em ' + U.fmtDataHora(terminou) : '';
     const emAndamento = sync.dia === d.hoje && fases.length && fases.some((c) => c.fase !== 'pronto' && c.fase !== 'erro');
-    if (!d.anuncios.length) out.push('<div class="alert"><div><b>Os anúncios ainda não foram buscados</b><p>A busca roda sozinha 1 vez por dia, em partes, durante a coleta (das 6h às 18h). Volte em alguns minutos e clique em "Atualizar tela".</p></div></div>');
-    else if (emAndamento || sync.dia !== d.hoje) out.push('<div class="alert warning"><div><b>A busca de hoje ainda não terminou</b><p>Alguns preços e taxas podem ser de ontem. Ela termina sozinha ao longo da manhã.</p></div></div>');
-    Object.entries(contas).filter(([, c]) => c.fase === 'erro' || c.ultimo_erro).forEach(([k, c]) => {
-      out.push(`<div class="alert ${c.fase === 'erro' ? 'danger' : 'warning'}"${c.fase === 'erro' ? ' role="alert"' : ''}><div><b>${c.fase === 'erro' ? 'Não foi possível buscar os anúncios de' : 'Falha temporária ao buscar'} ${U.esc(U.rotuloConta(k.replace('mercado_livre_', 'ml_')))}</b><p>${U.esc(c.ultimo_erro || '')}</p></div></div>`);
+    const btnBuscar = [{ acao: 'buscar-anuncios', rotulo: 'Buscar agora', principal: true }];
+    if (!d.anuncios.length) out.push(U.aviso({ titulo: 'Os anúncios ainda não foram buscados', texto: 'A busca roda sozinha 1 vez por dia, em partes, durante a coleta (das 6h às 18h). O botão busca agora (leva alguns segundos por parte).', botoes: btnBuscar }));
+    else if (emAndamento || sync.dia !== d.hoje) out.push(U.aviso({ cls: 'warning', titulo: 'A busca de hoje ainda não terminou', texto: 'Alguns preços e taxas podem ser de ontem. Ela termina sozinha ao longo da manhã; o botão termina agora.', botoes: btnBuscar }));
+    Object.entries(contas).filter(([, c]) => c.fase === 'erro' || (c.ultimo_erro && c.fase !== 'pronto')).forEach(([k, c]) => {
+      out.push(U.aviso({ cls: c.fase === 'erro' ? 'danger' : 'warning', role: c.fase === 'erro', titulo: `${c.fase === 'erro' ? 'Não foi possível buscar os anúncios de' : 'Falha temporária ao buscar'} ${U.esc(U.rotuloConta(k.replace('mercado_livre_', 'ml_')))}`, texto: U.esc(c.ultimo_erro || ''), botoes: [{ acao: 'tentar-anuncios', rotulo: 'Tentar de novo', principal: true }] }));
     });
     const shopee = base.filter((a) => a.marketplace === 'shopee');
     if (shopee.length) {
       const t = d.taxas_shopee || {};
       const desc = ['ricapet', 'thapets'].filter((c) => t[c]).map((c) => `${c === 'ricapet' ? 'Ricapet' : 'Thapets'}: comissão ${U.pct(t[c].comissao_pct / 100)} e frete ${U.pct(t[c].frete_pct / 100)} (${U.num(t[c].pedidos)} pedidos)`).join(' · ');
-      out.push(`<div class="alert"><div><b>Shopee: comissão e frete estimados</b><p>A Shopee não informa as taxas por anúncio. Usamos a média real das vendas da loja nos últimos 30 dias${desc ? ' — ' + U.esc(desc) : ' (ainda sem vendas com taxa calculada: aparecem zeradas)'}.</p></div></div>`);
+      if (!U.avisoDispensado('shopee-estimado') || !desc) out.push(U.aviso({ titulo: 'Shopee: comissão e frete estimados', texto: `A Shopee não informa as taxas por anúncio. Usamos a média real das vendas da loja nos últimos 30 dias${desc ? ' — ' + U.esc(desc) : ' (ainda sem vendas com taxa calculada: aparecem zeradas)'}.`, botoes: desc ? [{ acao: 'dispensar:shopee-estimado', rotulo: 'Entendi' }] : [] }));
     }
     const semCmv = base.filter((a) => a.semCmv).length;
-    if (semCmv) out.push(`<div class="alert warning"><div><b>${U.num(semCmv)} ${semCmv === 1 ? 'anúncio com SKU' : 'anúncios com SKU'} sem custo na TABELA_AUXILIAR</b><p>O lucro desses anúncios aparece maior. Use o filtro "CMV: Sem CMV" para ver quais são.</p></div></div>`);
+    estado.semCustoLista = U.semCustoPorSku(base.filter((a) => a.semCmv).map((a) => ({ sku: a.sku, titulo: a.titulo, custo: null })));
+    if (semCmv) out.push(U.aviso({ cls: 'warning', titulo: `${U.num(semCmv)} ${semCmv === 1 ? 'anúncio' : 'anúncios'} sem custo do produto`, texto: 'O SKU não tem custo na TABELA_AUXILIAR (ou o anúncio não tem SKU), então o lucro aparece maior.', botoes: [{ acao: 'informar-custos', rotulo: 'Informar custos', principal: true }] }));
     el('alertas').innerHTML = out.join('');
   }
 
@@ -351,6 +353,22 @@
     estado.visiveis = pagina;
     el('info').textContent = `${U.num(lista.length)} anúncios · ${POR_PAGINA} por página · lucro de 1 unidade com o preço de hoje`;
   }
+
+  // Botões dentro dos avisos (resolver a pendência sem sair da tela).
+  el('alertas').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-alerta]'); if (!b || b.disabled) return;
+    const acao = b.dataset.alerta;
+    try {
+      if (acao === 'recarregar') { carregar(); return; }
+      if (acao.startsWith('dispensar:')) { U.dispensarAviso(acao.slice(10)); refiltrar(); return; }
+      if (acao === 'buscar-anuncios' || acao === 'tentar-anuncios') {
+        const pronto = await U.buscarAnunciosAgora(b, acao === 'tentar-anuncios');
+        U.statusDoBotao(b, pronto ? 'Busca terminada. Atualizando a tela…' : 'Avançou bastante; ainda falta uma parte. Atualizando a tela…');
+        await carregar(); return;
+      }
+      if (acao === 'informar-custos') { U.abrirCustosSku(estado.semCustoLista || [], async () => { await carregar(); }); return; }
+    } catch (e) { U.statusDoBotao(b, 'Não foi possível: ' + e.message); }
+  });
 
   el('tabela').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-editar]'); if (!b) return;

@@ -239,6 +239,129 @@
     function fecharDet() { fundo.classList.remove('aberto'); caixa.classList.remove('aberto'); }
   }
 
+  // ---------- Avisos com botão para resolver (dez/2026) ----------
+  // Pedido do Ricardo: cada aviso traz na própria mensagem o botão que resolve
+  // a pendência. Aviso só informativo ganha "Entendi" (não aparece mais).
+  (function estiloAvisos() {
+    if (document.getElementById('rel-avisos-css')) return;
+    const st = document.createElement('style'); st.id = 'rel-avisos-css';
+    st.textContent = '.alert-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}'
+      + '.alert-acoes .btn{font-size:12px;padding:5px 12px;min-height:30px}'
+      + '.alert-acoes .alert-status{font-size:11.5px;color:var(--text-secondary)}'
+      + '.rel-custos-lista{max-height:52vh;overflow:auto;margin:0 -4px;padding:0 4px}'
+      + '.rel-custos-lista td{padding:6px 4px;border-bottom:1px solid var(--border-soft);font-size:12.5px;vertical-align:middle}'
+      + '.rel-custos-lista .sub{display:block;font-size:11px;color:var(--text-secondary)}'
+      + '.rel-custos-lista input{width:110px;text-align:right}'
+      + '.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}';
+    document.head.appendChild(st);
+  })();
+  const CHAVE_DISPENSADOS = 'ricapet_relatorios_avisos_dispensados';
+  function dispensados() { try { return JSON.parse(localStorage.getItem(CHAVE_DISPENSADOS) || '{}'); } catch (_) { return {}; } }
+  function avisoDispensado(id) { return !!dispensados()[id]; }
+  function dispensarAviso(id) { const d = dispensados(); d[id] = Date.now(); try { localStorage.setItem(CHAVE_DISPENSADOS, JSON.stringify(d)); } catch (_) { /* sem localStorage */ } }
+  /**
+   * Monta um aviso. botoes: [{ acao, rotulo, principal }]. O clique é tratado
+   * pela página (delegação em #alertas, atributo data-alerta).
+   */
+  function aviso({ cls = '', titulo, texto, botoes = [], role = false }) {
+    const acoes = botoes.length ? `<div class="alert-acoes">${botoes.map((b) => `<button type="button" class="btn${b.principal ? ' primary' : ''}" data-alerta="${esc(b.acao)}">${esc(b.rotulo)}</button>`).join('')}<span class="alert-status" aria-live="polite"></span></div>` : '';
+    return `<div class="alert${cls ? ' ' + cls : ''}"${role ? ' role="alert"' : ''}><div><b>${titulo}</b><p>${texto}</p>${acoes}</div></div>`;
+  }
+  function statusDoBotao(botao, texto) {
+    const st = botao.closest('.alert-acoes') && botao.closest('.alert-acoes').querySelector('.alert-status');
+    if (st) st.textContent = texto;
+  }
+  async function postar(tipo, corpo) {
+    const s = sessao();
+    const resp = await fetch('/api/debug?tipo=' + tipo, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: s && s.token, ...corpo }) });
+    if (resp.status === 401) { window.RicapetAuth.sair(); throw new Error('Sessão expirada'); }
+    const json = await resp.json().catch(() => ({}));
+    if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+    return json;
+  }
+  /** Itens sem custo (para a janela "Informar custos"), agrupados por SKU. */
+  function semCustoPorSku(lista) {
+    const m = new Map();
+    lista.forEach((i) => {
+      if (i.custo != null) return;
+      const k = i.sku ? 's:' + i.sku : 'x:' + (i.titulo || i.produto || '');
+      const g = m.get(k) || { sku: i.sku || null, produto: i.produto && i.produto !== '—' ? i.produto : (i.titulo || ''), vendas: 0 };
+      g.vendas += 1; m.set(k, g);
+    });
+    return [...m.values()].sort((a, b) => b.vendas - a.vendas);
+  }
+  /** "Buscar agora" das vendas sem comissão/frete: até 5 partes de 40 por clique. */
+  async function buscarCustosAgora(ids, botao) {
+    const lotes = []; for (let i = 0; i < ids.length && lotes.length < 5; i += 40) lotes.push(ids.slice(i, i + 40));
+    botao.disabled = true;
+    let ok = 0, falhas = [];
+    try {
+      for (let i = 0; i < lotes.length; i++) {
+        statusDoBotao(botao, `Buscando no marketplace… parte ${i + 1} de ${lotes.length}`);
+        const r = await postar('relatorios-buscar-custos', { ids: lotes[i] });
+        ok += (r.resumo.mercado_livre || 0) + (r.resumo.shopee || 0) - (r.resumo.erros || 0);
+        falhas = falhas.concat(r.resumo.falhas || []);
+      }
+    } finally { botao.disabled = false; }
+    return { ok, falhas, restantes: Math.max(0, ids.length - lotes.length * 40) };
+  }
+  /** "Buscar agora" dos anúncios: até 8 partes de 8s por clique. */
+  async function buscarAnunciosAgora(botao, tentarDeNovo) {
+    botao.disabled = true;
+    try {
+      for (let i = 0; i < 8; i++) {
+        statusDoBotao(botao, `Buscando anúncios… parte ${i + 1}`);
+        const r = await postar('relatorios-buscar-anuncios', { tentar_de_novo: tentarDeNovo && i === 0 });
+        if (r.resumo.pronto) return true;
+      }
+      return false;
+    } finally { botao.disabled = false; }
+  }
+  /**
+   * Janela "Informar custos": um campo por SKU sem custo. Vale só para SKU sem
+   * custo na TABELA_AUXILIAR (a planilha continua valendo para os demais).
+   * itens: [{ sku, produto, vendas }].
+   */
+  function abrirCustosSku(itens, aoSalvar) {
+    let fundo = document.getElementById('rel-custos-fundo');
+    if (!fundo) {
+      fundo = document.createElement('div'); fundo.id = 'rel-custos-fundo'; fundo.className = 'modal-backdrop';
+      const cx = document.createElement('div'); cx.id = 'rel-custos'; cx.className = 'modal'; cx.setAttribute('role', 'dialog'); cx.setAttribute('aria-modal', 'true'); cx.setAttribute('aria-labelledby', 'rel-custos-titulo');
+      document.body.append(fundo, cx);
+      fundo.addEventListener('click', fechar);
+      document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && cx.classList.contains('aberto')) fechar(); });
+    }
+    const caixa = document.getElementById('rel-custos');
+    const semSku = itens.filter((i) => !i.sku).length;
+    const comSku = itens.filter((i) => i.sku);
+    caixa.innerHTML = `<h3 id="rel-custos-titulo" style="margin:0 0 4px;font-size:15px">Informar custo dos produtos</h3>
+      <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">Custo por unidade (R$). Vale na hora em todas as telas de Relatórios, só para estes SKUs; a TABELA_AUXILIAR continua valendo para os outros.${semSku ? ` ${num(semSku)} ${semSku === 1 ? 'venda/anúncio não tem' : 'vendas/anúncios não têm'} SKU no marketplace e não ${semSku === 1 ? 'pode' : 'podem'} receber custo aqui: cadastre o SKU no anúncio.` : ''}</p>
+      <div class="rel-custos-lista"><table style="width:100%;border-collapse:collapse"><tbody>${comSku.map((i, ix) => `<tr><td><b>${esc(i.sku)}</b><span class="sub">${esc(i.produto || '')}${i.vendas ? ' · ' + num(i.vendas) + (i.vendas === 1 ? ' ocorrência' : ' ocorrências') : ''}</span></td><td style="text-align:right"><label class="sr-only" for="rel-custo-${ix}">Custo de ${esc(i.sku)}</label><input id="rel-custo-${ix}" class="rel-input" inputmode="decimal" data-sku="${esc(i.sku)}" placeholder="R$ 0,00"></td></tr>`).join('') || '<tr><td>Nenhum SKU para informar.</td></tr>'}</tbody></table></div>
+      <p id="rel-custos-status" class="updated-note" aria-live="polite" style="margin:8px 0 0"></p>
+      <div class="modal-acoes"><button type="button" class="btn" id="rel-custos-cancelar">Cancelar</button><button type="button" class="btn primary" id="rel-custos-salvar"${comSku.length ? '' : ' disabled'}>Salvar custos</button></div>`;
+    fundo.classList.add('aberto'); caixa.classList.add('aberto');
+    (caixa.querySelector('input') || caixa.querySelector('#rel-custos-cancelar')).focus();
+    caixa.querySelector('#rel-custos-cancelar').onclick = fechar;
+    const st = caixa.querySelector('#rel-custos-status');
+    caixa.querySelector('#rel-custos-salvar').onclick = async () => {
+      const custos = {}; let erro = false;
+      caixa.querySelectorAll('input[data-sku]').forEach((inp) => {
+        if (!inp.value.trim()) { inp.removeAttribute('aria-invalid'); return; }
+        const n = lerNumero(inp.value);
+        if (n == null || Number.isNaN(n) || n < 0) { erro = true; inp.setAttribute('aria-invalid', 'true'); return; }
+        inp.removeAttribute('aria-invalid'); custos[inp.dataset.sku] = n;
+      });
+      if (erro) { st.textContent = 'Confira os campos marcados (valor em reais, ex.: 12,50).'; return; }
+      if (!Object.keys(custos).length) { st.textContent = 'Preencha pelo menos um custo.'; return; }
+      st.textContent = 'Salvando…';
+      try {
+        const r = await postar('relatorios-custo-sku-set', { custos });
+        fechar(); aoSalvar(r.custos_sku, Object.keys(custos).length);
+      } catch (e) { st.textContent = 'Não foi possível salvar: ' + e.message; }
+    };
+    function fechar() { fundo.classList.remove('aberto'); caixa.classList.remove('aberto'); }
+  }
+
   // Exportação simples para planilha (CSV com ; — abre direto no Excel).
   function baixarCsv(nome, cabecalho, linhas) {
     const cel = (v) => { const t = v == null ? '' : (typeof v === 'number' ? String(v).replace('.', ',') : String(v)); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
@@ -259,5 +382,5 @@
     window.RicapetAuth.aplicarVisibilidadeMenu();
   }
 
-  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, baixarCsv, iniciarSidebar };
+  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, aviso, semCustoPorSku, avisoDispensado, dispensarAviso, statusDoBotao, buscarCustosAgora, buscarAnunciosAgora, abrirCustosSku, baixarCsv, iniciarSidebar };
 })();
