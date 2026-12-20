@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indicadores Financeiros — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg-page); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 8px 24px; min-height: 64px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hrow h1 { font-size: 1.05rem; font-weight: 700; margin: 0 auto 0 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); }
+  .updated-note { font-size: 11.5px; color: var(--text-secondary); }
+  .periodo { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-soft); }
+  .periodo input, .filtro select, .filtro input { font: inherit; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .filtro { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+  .alertas { display: flex; flex-direction: column; gap: 10px; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .neg { color: var(--danger); }
+  .pos { color: var(--success-text, var(--success)); }
+  .sub { display: block; font-size: 11px; color: var(--text-secondary); font-weight: 500; }
+  th.ordena { cursor: pointer; user-select: none; }
+  th.ordena:hover { color: var(--brand-primary-dark); }
+  th.ordena::after { content: " ⇅"; opacity: .45; }
+  th.ordena[aria-sort="ascending"]::after { content: " ▲"; opacity: 1; }
+  th.ordena[aria-sort="descending"]::after { content: " ▼"; opacity: 1; }
+  .faixas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .faixa { text-align: left; font: inherit; color: inherit; background: var(--bg-card); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+  button.faixa { cursor: pointer; }
+  button.faixa[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--brand-primary); }
+  .faixa.prejuizo { border-left-color: var(--danger); }
+  .faixa.abaixo { border-left-color: var(--warning); }
+  .faixa.acima { border-left-color: var(--info); }
+  .faixa .f-rot { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); }
+  .faixa .f-val { font-size: 18px; font-weight: 800; }
+  .faixa .f-sub { font-size: 11.5px; color: var(--text-secondary); }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-card-2); border: 1px solid var(--border-soft); }
+  .seg button { font: inherit; font-size: 12px; font-weight: 700; border: 0; background: transparent; color: var(--text-soft); padding: 5px 12px; border-radius: 8px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--bg-card); color: var(--brand-primary-dark); box-shadow: 0 1px 3px var(--shadow); }
+  .seg button:focus-visible, .faixa:focus-visible, th.ordena:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .rel-input { font: inherit; width: 90px; padding: 5px 7px; text-align: right; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .rel-input[aria-invalid="true"] { border-color: var(--danger); }
+  .table-card-head.com-acao { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .table-card-head .acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  tr.total td { font-weight: 800; background: var(--bg-card-2); }
+  @media (max-width: 720px) { .faixas { grid-template-columns: 1fr; } .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
+  .kpi-row.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  @media (max-width: 1080px) { .kpi-row.cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 620px) { .kpi-row.cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi-value.neg { color: var(--danger); }
+  #resumo td { vertical-align: top; }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/status-pedidos.html" data-menu-key="status-pedidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M8 13l2.5 2.5L16 10"/></svg>
+    Status dos Pedidos
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link" href="/lucro.html" data-menu-key="lucro">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6"/><path d="M12 6.5V8M12 16v1.5"/></svg>
+    Lucro por venda
+  </a>
+  <a class="sidebar-link ativo" href="/indicadores.html" data-menu-key="indicadores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Indicadores Financeiros
+  </a>
+  <a class="sidebar-link" href="/vendas.html" data-menu-key="vendas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+    Vendas
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Performance Expedição
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+  <a class="sidebar-link" href="/?painel=concorrencia" data-menu-key="concorrencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-6 3 3 5-7"/></svg>
+    Análise de Concorrência
+  </a>
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link" href="/transparencia.html" data-menu-key="transparencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 006 0L5 7z"/><path d="M19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>
+    Transparência Financeira
+  </a>
+
+  <a class="sidebar-link" href="/tv.html?token=8IZtk2mmDv2dBiLV8T7kiLHfSzkoMjsD" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>Indicadores Financeiros<span class="h-sub">Mercado Livre + Shopee · considera a data do pedido</span></h1>
+    <span class="updated-note" id="atualizado"></span>
+    <div class="periodo">
+      <label for="f-de">De</label><input type="date" id="f-de">
+      <label for="f-ate">até</label><input type="date" id="f-ate">
+    </div>
+    <button type="button" class="btn" id="btn-mes">Este mês</button>
+    <button type="button" class="btn" id="btn-config">Parametrização %</button>
+    <button type="button" class="btn primary" id="btn-pesquisar">Pesquisar</button>
+  </div>
+</header>
+<div class="shell">
+  <div class="filter-bar">
+    <div class="filter-chips" id="f-contas"></div>
+    <label class="filtro">Pagamento ML<select id="f-pag"><option value="todos">Todos</option><option value="confirmado">Confirmado</option><option value="cancelado">Cancelado</option></select></label>
+    <label class="filtro">Status Shopee<select id="f-shopee"><option value="todos">Todos</option><option value="concluidos">Concluídos</option><option value="enviados">Enviados</option><option value="a_enviar">A enviar</option><option value="nao_pagos">Não pagos</option><option value="cancelados">Cancelados</option></select></label>
+  </div>
+  <div class="alertas" id="alertas" aria-live="polite"></div>
+  <div class="kpi-row cinco" id="kpis"><div class="loading-note">Carregando…</div></div>
+
+  <div class="table-card">
+    <div class="table-card-head com-acao">
+      <div><h3>Gráfico financeiro</h3><p>Compare a evolução de receitas, custos e lucros no período selecionado.</p></div>
+      <div class="acoes">
+        <div class="seg" role="group" aria-label="Agrupar por"><button type="button" data-gran="dia" aria-pressed="true">Dia</button><button type="button" data-gran="mes" aria-pressed="false">Mês</button></div>
+      </div>
+    </div>
+    <div class="filter-chips" id="f-series" style="padding:0 18px 8px"></div>
+    <div style="position:relative;height:340px;padding:0 18px 16px"><canvas id="grafico" role="img" aria-label="Gráfico financeiro do período"></canvas></div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-card-head com-acao">
+      <div><h3>Resumo financeiro</h3><p>Visão detalhada de vendas, receitas, custos e rentabilidade por operação.</p></div>
+      <div class="acoes">
+        <div class="seg" role="group" aria-label="Agrupar resumo"><button type="button" data-agrupa="conta" aria-pressed="true">Por conta</button><button type="button" data-agrupa="marketplace" aria-pressed="false">Por marketplace</button></div>
+      </div>
+    </div>
+    <div class="faixas" id="faixas" style="padding:0 18px 14px"></div>
+    <div class="table-scroll" id="resumo"></div>
+    <div class="pagination"><span class="info" id="resumo-info"></span><button type="button" class="btn" id="btn-exportar">Exportar planilha</button></div>
+  </div>
+
+  <div class="table-card" id="bloco-metas">
+    <div class="table-card-head com-acao">
+      <div><h3>Metas financeiras</h3><p>Meta de faturamento e de lucro líquido por conta. Atingido = vendas confirmadas, com a mesma regra desta tela.</p></div>
+      <div class="acoes"><div class="seg" role="group" aria-label="Agrupar metas"><button type="button" data-magr="conta" aria-pressed="true">Por conta</button><button type="button" data-magr="marketplace" aria-pressed="false">Por marketplace</button></div></div>
+    </div>
+    <div id="metas"><div class="loading-note">Carregando…</div></div>
+  </div>
+</div>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="assets/relatorios-calc.js"></script>
+<script src="assets/relatorios-ui.js"></script>
+<script>
+(function () {
+  const U = window.RelUI, C = window.RelatoriosCalc;
+  U.iniciarSidebar();
+  const el = (id) => document.getElementById(id);
+  const estado = { dados: null, linhas: [], gran: 'dia', agrupa: 'conta', ordem: { campo: null, dir: -1 }, metas: null, magr: 'conta', mconta: 'ml_ricapet', mvisao: 'comparativo' };
+  const SERIES = [
+    { k: 'venda', r: 'Faturamento', cor: '--chart-1', tipo: 'line' },
+    { k: 'comissao', r: 'Comissão', cor: '--info' },
+    { k: 'frete', r: 'Frete', cor: '--chart-3' },
+    { k: 'bruto', r: 'Lucro Bruto', cor: '--chart-4' },
+    { k: 'cmv', r: 'CMV', cor: '--chart-5' },
+    { k: 'fixo', r: 'Custo Fixo', cor: '--text-secondary' },
+    { k: 'imposto', r: 'Imposto', cor: '--warning' },
+    { k: 'lucro', r: 'Lucro Líquido', cor: '--success' },
+  ];
+  const seriesAtivas = new Set(SERIES.filter((s) => s.k !== 'bruto').map((s) => s.k));
+  let grafico = null, graficosMeta = [];
+
+  function definirMes() { const h = U.hojeSP(); el('f-de').value = h.slice(0, 7) + '-01'; el('f-ate').value = h; }
+  // Abre com o período vindo da URL (?de=&ate=) ou o mês atual.
+  const q = new URLSearchParams(location.search);
+  if (q.get('de') && q.get('ate')) { el('f-de').value = q.get('de'); el('f-ate').value = q.get('ate'); } else definirMes();
+  const contasSel = U.montarSeletorContas(el('f-contas'), () => estado.dados && render());
+
+  el('f-series').innerHTML = '<span class="rotulo">Indicadores</span>' + SERIES.map((s) => `<label><input type="checkbox" value="${s.k}" ${seriesAtivas.has(s.k) ? 'checked' : ''}> ${s.r}</label>`).join('');
+  el('f-series').addEventListener('change', (ev) => { ev.target.checked ? seriesAtivas.add(ev.target.value) : seriesAtivas.delete(ev.target.value); renderGrafico(); });
+
+  async function carregar() {
+    el('btn-pesquisar').disabled = true;
+    try {
+      const d = await U.buscar({ pagina: 'indicadores', de: el('f-de').value, ate: el('f-ate').value });
+      estado.dados = d;
+      estado.linhas = d.vendas.map((v) => C.calcularVenda(v, d.config));
+      const c = d.ultima_coleta_custos;
+      el('atualizado').textContent = c && c.em ? 'Comissão/frete buscados às ' + U.fmtDataHora(c.em).slice(-5) : '';
+      render();
+    } catch (e) {
+      el('alertas').innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar os indicadores</b><p>${U.esc(e.message)}. Clique em "Pesquisar" de novo; se continuar, avise o Ricardo.</p></div></div>`;
+      el('kpis').innerHTML = '';
+    } finally { el('btn-pesquisar').disabled = false; }
+  }
+
+  function filtradas() {
+    const contas = new Set(contasSel());
+    const pag = el('f-pag').value, sh = el('f-shopee').value;
+    return estado.linhas.filter((v) => contas.has(v.chave_conta) && C.passaStatus(v, pag, sh));
+  }
+
+  function render() {
+    const base = filtradas();
+    renderAlertas(base); renderKpis(base); renderGrafico(); renderResumo(base);
+  }
+
+  function renderAlertas(base) {
+    const out = [];
+    const pend = base.filter((v) => v.pendente);
+    if (pend.length) out.push(`<div class="alert"><div><b>${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete</b><p>Somam ${U.brl(pend.reduce((s, v) => s + v.venda, 0))} e entram com comissão e frete zerados até a coleta buscar (a cada 15 min, vendas dos últimos 35 dias). O lucro dessas vendas aparece maior.</p></div></div>`);
+    const canc = base.filter((v) => v.situacao === 'cancelado');
+    if (canc.length && el('f-pag').value === 'todos') out.push(`<div class="alert warning"><div><b>${U.num(canc.length)} ${canc.length === 1 ? 'venda cancelada incluída' : 'vendas canceladas incluídas'}</b><p>Somam ${U.brl(canc.reduce((s, v) => s + v.venda, 0))}. Use "Pagamento ML: Confirmado" para ver só as vendas pagas.</p></div></div>`);
+    const semCmv = base.filter((v) => v.semCmv);
+    if (semCmv.length) out.push(`<div class="alert warning"><div><b>${U.num(semCmv.length)} ${semCmv.length === 1 ? 'venda com produto' : 'vendas com produto'} sem custo na TABELA_AUXILIAR</b><p>O CMV dessas vendas está incompleto (lucro aparece maior).</p></div></div>`);
+    el('alertas').innerHTML = out.join('');
+  }
+
+  function renderKpis(base) {
+    const t = C.somar(base);
+    const p = (x) => (t.venda ? U.pct(x / t.venda) : '—');
+    const k = [
+      ['Faturamento', U.brl(t.venda), 'Total no período'],
+      ['Vendas', U.num(t.vendas), 'Unidades vendidas: ' + U.num(t.unidades)],
+      ['Ticket médio', U.brl(t.vendas ? t.venda / t.vendas : null), ''],
+      ['Lucro bruto', U.brl(t.bruto), p(t.bruto)],
+      ['Lucro líquido', U.brl(t.lucro), (t.venda ? U.pct(t.lucro / t.venda) : '—') + ' margem líquida', t.lucro < 0],
+      ['Comissão', U.brl(t.comissao), p(t.comissao)],
+      ['Frete', U.brl(t.frete), p(t.frete)],
+      ['CMV', U.brl(t.cmv), p(t.cmv)],
+      ['Custo fixo', U.brl(t.fixo), p(t.fixo)],
+      ['Imposto', U.brl(t.imposto), p(t.imposto)],
+    ];
+    el('kpis').innerHTML = k.map(([r, v, s, neg], i) => `<div class="kpi"><div class="kpi-top"><span class="kpi-label">${r}</span></div><div class="kpi-value${neg ? ' neg' : ''}">${v}</div><div class="kpi-sub"${i >= 3 && i !== 4 ? ` title="Participação do ${r.toLowerCase()} sobre o faturamento do período"` : ''}>${s}</div></div>`).join('');
+  }
+
+  function cor(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#888'; }
+
+  function renderGrafico() {
+    if (!window.Chart || !estado.dados) return;
+    const base = filtradas();
+    const chave = (v) => (estado.gran === 'mes' ? U.diaSP(v.data).slice(0, 7) : U.diaSP(v.data));
+    const grupos = new Map();
+    if (estado.gran === 'dia') { for (let d = estado.dados.periodo.de; d <= estado.dados.periodo.ate; d = proxDia(d)) grupos.set(d, []); }
+    base.forEach((v) => { const k = chave(v); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(v); });
+    const chaves = [...grupos.keys()].sort();
+    const tot = chaves.map((k) => C.somar(grupos.get(k)));
+    const ativas = SERIES.filter((s) => seriesAtivas.has(s.k));
+    const soBruto = ativas.length === 1 && ativas[0].k === 'bruto';
+    const datasets = ativas.map((s) => {
+      const linha = s.tipo === 'line';
+      return {
+        label: s.r, data: tot.map((t) => Math.round(t[s.k] * 100) / 100),
+        type: linha ? 'line' : 'bar', borderColor: cor(s.cor), backgroundColor: linha ? cor(s.cor) : cor(s.cor) + 'cc',
+        stack: linha || soBruto ? undefined : 'custos', order: linha ? 0 : 1, tension: 0.25, pointRadius: 3, borderWidth: linha ? 2 : 0,
+      };
+    });
+    if (grafico) grafico.destroy();
+    grafico = new Chart(el('grafico'), {
+      type: 'bar',
+      data: { labels: chaves.map((k) => (estado.gran === 'mes' ? U.rotuloMes(k) : U.rotuloDia(k))), datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { callback: (v) => 'R$ ' + Number(v).toLocaleString('pt-BR') } } },
+        plugins: {
+          legend: { position: 'bottom' },
+          tooltip: { callbacks: {
+            label: (c) => `${c.dataset.label}: ${U.brl(c.parsed.y)}`,
+            footer: (itens) => (itens.length ? 'Lucro bruto: ' + U.brl(tot[itens[0].dataIndex].bruto) : ''),
+          } },
+        },
+      },
+    });
+  }
+  function proxDia(d) { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return [x.getUTCFullYear(), String(x.getUTCMonth() + 1).padStart(2, '0'), String(x.getUTCDate()).padStart(2, '0')].join('-'); }
+
+  const COLS = [['vendas', 'Vendas'], ['venda', 'Faturamento'], ['comissao', 'Comissão'], ['frete', 'Frete'], ['bruto', 'Lucro bruto'], ['cmv', 'CMV'], ['fixo', 'Custo fixo'], ['imposto', 'Imposto'], ['lucro', 'Lucro líquido']];
+  function linhasResumo(base) {
+    const grupos = estado.agrupa === 'conta'
+      ? U.CONTAS.filter((c) => contasSel().includes(c.chave)).map((c) => ({ id: c.chave, nome: c.rotulo, filtro: (v) => v.chave_conta === c.chave, contas: [c.chave] }))
+      : [['mercado_livre', 'Mercado Livre'], ['shopee', 'Shopee']].map(([m, nome]) => ({ id: m, nome, filtro: (v) => v.marketplace === m, contas: U.CONTAS.filter((c) => c.marketplace === m && contasSel().includes(c.chave)).map((c) => c.chave) })).filter((g) => g.contas.length);
+    return grupos.map((g) => ({ ...g, t: C.somar(base.filter(g.filtro)) }));
+  }
+
+  function renderResumo(base) {
+    const total = C.somar(base);
+    const f = C.faixas(base);
+    const card = (k, rot) => `<div class="faixa ${k}"><span class="f-rot">${rot}</span><span class="f-val ${f[k].lucro < 0 ? 'neg' : ''}">${U.brl(f[k].lucro)}</span><span class="f-sub">${U.num(f[k].vendas)} vendas · ${U.pct(total.vendas ? f[k].vendas / total.vendas : null)}</span></div>`;
+    el('faixas').innerHTML = card('prejuizo', 'Vendas com prejuízo') + card('abaixo', 'Abaixo do lucro ideal') + card('acima', 'Acima do lucro ideal');
+    let linhas = linhasResumo(base);
+    if (estado.ordem.campo) linhas = linhas.sort((a, b) => (a.t[estado.ordem.campo] - b.t[estado.ordem.campo]) * estado.ordem.dir);
+    const celula = (t, k, ref) => {
+      const v = t[k];
+      const txt = k === 'vendas' ? U.num(v) : U.brl(v);
+      const extra = k === 'vendas' ? `<span class="sub">Unid. ${U.num(t.unidades)} · TM ${U.brl(t.vendas ? t.venda / t.vendas : null)}</span>` : '';
+      return `<td class="num${k === 'lucro' && v < 0 ? ' neg' : ''}">${txt}${extra}<span class="sub">${U.pct(ref[k] ? v / ref[k] : (v ? null : 0))}</span></td>`;
+    };
+    const ver = (g) => `vendas.html?de=${estado.dados.periodo.de}&ate=${estado.dados.periodo.ate}&contas=${g.contas.join(',')}`;
+    const head = `<tr><th>${estado.agrupa === 'conta' ? 'Conta' : 'Marketplace'}</th>${COLS.map(([k, r]) => `<th class="num ordena" tabindex="0" data-ordem="${k}" aria-sort="${estado.ordem.campo === k ? (estado.ordem.dir > 0 ? 'ascending' : 'descending') : 'none'}">${r}</th>`).join('')}<th></th></tr>`;
+    const tot = `<tr class="total"><td>TOTAL</td>${COLS.map(([k]) => celula(total, k, total)).join('')}<td></td></tr>`;
+    const corpo = linhas.map((g) => `<tr><td><b>${U.esc(g.nome)}</b></td>${COLS.map(([k]) => celula(g.t, k, total)).join('')}<td><a href="${ver(g)}" target="_blank" rel="noopener">Ver vendas</a></td></tr>`).join('');
+    el('resumo').innerHTML = `<table><thead>${head}</thead><tbody>${tot}${corpo}</tbody></table>`;
+    el('resumo-info').textContent = `${linhas.length} ${linhas.length === 1 ? 'operação encontrada' : 'operações encontradas'}. Percentual = participação no total de cada coluna.`;
+  }
+
+  el('resumo').addEventListener('click', ordenar);
+  el('resumo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ordenar(ev); } });
+  function ordenar(ev) {
+    const th = ev.target.closest('[data-ordem]'); if (!th) return;
+    const k = th.dataset.ordem;
+    estado.ordem = { campo: k, dir: estado.ordem.campo === k ? -estado.ordem.dir : -1 };
+    renderResumo(filtradas());
+  }
+
+  el('btn-exportar').addEventListener('click', () => {
+    if (!estado.dados) return;
+    const base = filtradas();
+    const linhas = linhasResumo(base);
+    const total = C.somar(base);
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const linha = (nome, t) => [nome, t.vendas, t.unidades, ...COLS.slice(1).map(([k]) => r2(t[k]))];
+    U.baixarCsv(`resumo-financeiro_${estado.dados.periodo.de}_${estado.dados.periodo.ate}.csv`, ['Operação', 'Vendas', 'Unidades', ...COLS.slice(1).map(([, r]) => r)], [linha('TOTAL', total), ...linhas.map((g) => linha(g.nome, g.t))]);
+  });
+
+  document.querySelectorAll('[data-gran]').forEach((b) => b.addEventListener('click', () => { estado.gran = b.dataset.gran; document.querySelectorAll('[data-gran]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderGrafico(); }));
+  document.querySelectorAll('[data-agrupa]').forEach((b) => b.addEventListener('click', () => { estado.agrupa = b.dataset.agrupa; estado.ordem = { campo: null, dir: -1 }; document.querySelectorAll('[data-agrupa]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderResumo(filtradas()); }));
+  ['f-pag', 'f-shopee'].forEach((id) => el(id).addEventListener('change', () => estado.dados && render()));
+  el('btn-pesquisar').addEventListener('click', carregar);
+  el('btn-mes').addEventListener('click', () => { definirMes(); carregar(); });
+  el('btn-config').addEventListener('click', () => { if (estado.dados) U.abrirConfig(estado.dados.config, (cfg) => { estado.dados.config = cfg; estado.linhas = estado.dados.vendas.map((v) => C.calcularVenda(v, cfg)); render(); carregarMetas(); }); });
+
+  // ===== Metas financeiras =====
+  const ROT_PER = { diario: 'Diário', mensal: 'Mensal', anual: 'Anual' };
+  async function carregarMetas() {
+    try { estado.metas = await U.buscar({ pagina: 'indicadores', acao: 'metas' }); renderMetas(); }
+    catch (e) { el('metas').innerHTML = `<div class="alert danger" role="alert" style="margin:0 18px 16px"><div><b>Não foi possível carregar as metas</b><p>${U.esc(e.message)}</p></div></div>`; }
+  }
+  function opcoesMeta() {
+    return estado.magr === 'conta' ? U.CONTAS.map((c) => ({ id: c.chave, nome: c.rotulo, contas: [c.chave] }))
+      : [{ id: 'mercado_livre', nome: 'Mercado Livre', contas: ['ml_ricapet', 'ml_thapets'] }, { id: 'shopee', nome: 'Shopee', contas: ['shopee_ricapet', 'shopee_thapets'] }];
+  }
+  function renderMetas() {
+    const m = estado.metas; if (!m) return;
+    const ops = opcoesMeta();
+    if (!ops.some((o) => o.id === estado.mconta)) estado.mconta = ops[0].id;
+    const op = ops.find((o) => o.id === estado.mconta);
+    const cfgMetas = m.config.metas || {};
+    const umaConta = op.contas.length === 1;
+    const mc = cfgMetas[op.contas[0]] || { periodicidade: 'mensal' };
+    const per = mc.periodicidade || 'mensal';
+    const soma = (lado, campo) => op.contas.reduce((s, c) => { const x = m[per][lado][c]; return x && x[campo] != null ? s + x[campo] : s; }, 0);
+    const metaDe = (campo) => op.contas.reduce((s, c) => (cfgMetas[c] && cfgMetas[c][campo] != null ? s + cfgMetas[c][campo] : s), 0) || null;
+    const [rotAnt, rotAtu] = m[per].rotulos.map((r) => (per === 'mensal' ? U.rotuloMes(r) : per === 'diario' ? U.rotuloDia(r) : r));
+    const dados = [
+      { campo: 'faturamento', nome: 'Faturamento', meta: metaDe('faturamento'), ant: soma('anterior', 'faturamento'), atu: soma('atual', 'faturamento') },
+      { campo: 'lucro_liquido', nome: 'Lucro líquido', meta: metaDe('lucro_liquido'), ant: per === 'anual' ? null : soma('anterior', 'lucro_liquido'), atu: per === 'anual' ? null : soma('atual', 'lucro_liquido') },
+    ];
+    el('metas').innerHTML = `
+      <div class="filter-bar" style="padding:0 18px 12px">
+        <label class="filtro">${estado.magr === 'conta' ? 'Conta' : 'Marketplace'}<select id="m-conta">${ops.map((o) => `<option value="${o.id}" ${o.id === op.id ? 'selected' : ''}>${o.nome}</option>`).join('')}</select></label>
+        ${umaConta ? `<label class="filtro">Periodicidade<select id="m-per">${Object.entries(ROT_PER).map(([k, r]) => `<option value="${k}" ${k === per ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+        <label class="filtro">Meta de faturamento (R$)<input id="m-fat" class="rel-input" style="width:140px" inputmode="decimal" value="${U.numBR(mc.faturamento)}"></label>
+        <label class="filtro">Meta de lucro líquido (R$)<input id="m-luc" class="rel-input" style="width:140px" inputmode="decimal" value="${U.numBR(mc.lucro_liquido)}"></label>
+        <button type="button" class="btn primary" id="m-salvar" style="align-self:flex-end">Salvar metas</button><span class="updated-note" id="m-status" aria-live="polite" style="align-self:flex-end"></span>`
+        : '<span class="updated-note" style="align-self:flex-end">Por marketplace soma as metas das contas. Para editar, use "Por conta".</span>'}
+      </div>
+      <div class="table-card-head com-acao" style="padding-top:0"><div><h3 style="font-size:13px">Meta vs. atingido</h3><p>${U.esc(op.nome)} · ${ROT_PER[per]}${per === 'anual' ? ' · lucro líquido anual não é calculado (só faturamento)' : ''}</p></div>
+        <div class="seg" role="group" aria-label="Visão das metas"><button type="button" data-mvis="comparativo" aria-pressed="${estado.mvisao === 'comparativo'}">Comparativo</button><button type="button" data-mvis="progresso" aria-pressed="${estado.mvisao === 'progresso'}">Progresso</button></div></div>
+      <div id="m-graficos" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;padding:0 18px 18px"></div>`;
+    graficosMeta.forEach((g) => g.destroy()); graficosMeta = [];
+    const box = el('m-graficos');
+    dados.forEach((d) => {
+      const div = document.createElement('div');
+      div.innerHTML = `<b style="font-size:12.5px">Atingimento da meta — ${d.nome}</b><span class="sub">${d.meta ? 'Meta ' + U.brl(d.meta) : 'Sem meta definida'}</span>`;
+      if (estado.mvisao === 'progresso') {
+        const p = d.meta && d.atu != null ? d.atu / d.meta : null;
+        div.innerHTML += d.atu == null ? '<p class="updated-note">Não calculado para esta periodicidade.</p>' : `<div style="margin-top:10px;font-size:22px;font-weight:800">${U.pct(p, 1)}</div><div class="sub">${U.brl(d.atu)} de ${d.meta ? U.brl(d.meta) : '—'} (${rotAtu})</div><div style="height:10px;border-radius:999px;background:var(--bg-card-2);overflow:hidden;margin-top:8px" role="img" aria-label="${U.pct(p, 1)} da meta"><span style="display:block;height:100%;width:${Math.min(100, (p || 0) * 100).toFixed(1)}%;background:${p >= 1 ? 'var(--success)' : 'var(--brand-primary)'}"></span></div>`;
+        box.append(div); return;
+      }
+      const cv = document.createElement('div'); cv.style.cssText = 'position:relative;height:220px;margin-top:6px';
+      const canvas = document.createElement('canvas'); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${d.nome}: ${rotAnt} ${U.brl(d.ant)}, ${rotAtu} ${U.brl(d.atu)}`);
+      cv.append(canvas); div.append(cv); box.append(div);
+      if (!window.Chart) return;
+      const ds = [{ type: 'bar', label: d.nome, data: [d.ant, d.atu], backgroundColor: [cor('--text-secondary'), cor('--chart-1')] }];
+      if (d.meta) ds.push({ type: 'line', label: 'Meta', data: [d.meta, d.meta], borderColor: cor('--danger'), borderDash: [6, 4], pointRadius: 0, borderWidth: 2 });
+      graficosMeta.push(new Chart(canvas, { data: { labels: [rotAnt + ' (anterior)', rotAtu + ' (atual)'], datasets: ds }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: !!d.meta, position: 'bottom' }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${U.brl(c.parsed.y)}` } } }, scales: { y: { beginAtZero: true, ticks: { callback: (v) => 'R$ ' + (v / 1000).toLocaleString('pt-BR') + ' mil' } } } } }));
+    });
+  }
+  el('metas').addEventListener('change', (ev) => {
+    if (ev.target.id === 'm-conta') { estado.mconta = ev.target.value; renderMetas(); }
+  });
+  el('metas').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-mvis]');
+    if (b) { estado.mvisao = b.dataset.mvis; renderMetas(); return; }
+    if (ev.target.id !== 'm-salvar') return;
+    const st = el('m-status');
+    const fat = U.lerNumero(el('m-fat').value), luc = U.lerNumero(el('m-luc').value);
+    if (Number.isNaN(fat) || Number.isNaN(luc) || (fat != null && fat < 0) || (luc != null && luc < 0)) { st.textContent = 'Confira os valores (use números, ex.: 350.000).'; return; }
+    const cfg = estado.metas.config;
+    const novo = { contas: cfg.contas, metas: { ...cfg.metas, [estado.mconta]: { periodicidade: el('m-per').value, faturamento: fat, lucro_liquido: luc } } };
+    st.textContent = 'Salvando…';
+    try { const salvo = await U.salvarConfig(novo); estado.metas.config = salvo; if (estado.dados) estado.dados.config = salvo; renderMetas(); el('m-status').textContent = 'Metas salvas.'; }
+    catch (e) { st.textContent = 'Não foi possível salvar: ' + e.message; }
+  });
+  document.querySelectorAll('[data-magr]').forEach((b) => b.addEventListener('click', () => { estado.magr = b.dataset.magr; document.querySelectorAll('[data-magr]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderMetas(); }));
+
+  carregar();
+  carregarMetas();
+})();
+
+</script>
+<script>
+// Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma
+// chave de localStorage usada nas outras páginas (ricapet_ordem_menu_sidebar).
+(function () {
+  const CHAVE_ORDEM = 'ricapet_ordem_menu_sidebar_v2';
+  const nav = document.querySelector('.sidebar');
+  const titulo = document.getElementById('tituloPaineis');
+  if (!nav || !titulo) return;
+
+  function coletarUnidades() {
+    const unidades = [];
+    let el = titulo.nextElementSibling;
+    while (el && !el.classList.contains('sidebar-separador') && !el.classList.contains('sidebar-footer')) {
+      if (el.dataset && el.dataset.menuKey) {
+        const unidade = [el];
+        if (el.nextElementSibling && el.nextElementSibling.classList.contains('sidebar-submenu')) {
+          unidade.push(el.nextElementSibling);
+        }
+        unidades.push(unidade);
+        el = unidade[unidade.length - 1].nextElementSibling;
+      } else {
+        el = el.nextElementSibling;
+      }
+    }
+    return unidades;
+  }
+
+  function salvarOrdemAtual() {
+    const chaves = coletarUnidades().map((u) => u[0].dataset.menuKey);
+    localStorage.setItem(CHAVE_ORDEM, JSON.stringify(chaves));
+  }
+
+  function aplicarOrdemSalva() {
+    let ordem;
+    try { ordem = JSON.parse(localStorage.getItem(CHAVE_ORDEM) || '[]'); } catch (e) { ordem = []; }
+    if (!ordem.length) return;
+    const unidades = coletarUnidades();
+    const mapa = new Map(unidades.map((u) => [u[0].dataset.menuKey, u]));
+    const usadas = new Set();
+    let ancora = titulo;
+    ordem.forEach((chave) => {
+      const u = mapa.get(chave);
+      if (!u) return;
+      usadas.add(chave);
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+    unidades.forEach((u) => {
+      if (usadas.has(u[0].dataset.menuKey)) return;
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+  }
+
+  let arrastando = null;
+
+  function configurarArrasto(u) {
+    const link = u[0];
+    link.addEventListener('dragstart', (e) => {
+      arrastando = u;
+      link.classList.add('arrastando');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    link.addEventListener('dragend', () => {
+      link.classList.remove('arrastando');
+      document.querySelectorAll('.alvo-antes, .alvo-depois').forEach((el) => el.classList.remove('alvo-antes', 'alvo-depois'));
+      arrastando = null;
+    });
+    link.addEventListener('dragover', (e) => {
+      if (!arrastando || arrastando[0] === link) return;
+      e.preventDefault();
+      const rect = link.getBoundingClientRect();
+      const depois = (e.clientY - rect.top) > rect.height / 2;
+      link.classList.toggle('alvo-antes', !depois);
+      link.classList.toggle('alvo-depois', depois);
+    });
+    link.addEventListener('dragleave', () => link.classList.remove('alvo-antes', 'alvo-depois'));
+    link.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const eraDepois = link.classList.contains('alvo-depois');
+      link.classList.remove('alvo-antes', 'alvo-depois');
+      if (!arrastando || arrastando[0] === link) return;
+      const ref = eraDepois ? u[u.length - 1].nextElementSibling : link;
+      arrastando.forEach((elemento) => link.parentNode.insertBefore(elemento, ref));
+      salvarOrdemAtual();
+    });
+  }
+
+  nav.addEventListener('click', (e) => {
+    if (!nav.classList.contains('modo-edicao')) return;
+    if (e.target.closest('.sidebar-link[data-menu-key]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  window.alternarEdicaoMenu = function () {
+    const btn = document.getElementById('btnEditarMenu');
+    const emEdicao = nav.classList.toggle('modo-edicao');
+    btn.textContent = emEdicao ? '✓' : '✎';
+    btn.classList.toggle('ativo', emEdicao);
+    btn.title = emEdicao ? 'Concluir edição do menu' : 'Reordenar menu';
+    coletarUnidades().forEach((u) => { u[0].draggable = emEdicao; });
+  };
+
+  aplicarOrdemSalva();
+  coletarUnidades().forEach(configurarArrasto);
+})();
+</script>
+</body>
+</html>

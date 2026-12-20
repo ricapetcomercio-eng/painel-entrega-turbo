@@ -32,6 +32,8 @@ const { kvGet, kvSet } = require('../lib/kv');
 const { garantirTabelasBi, reagregarDias, hojeSaoPaulo, somarDias, pedidoCancelado } = require('../lib/biVendas');
 const { IMPOSTO_PCT, garantirTabelaLucro, somarCustosDoFechamento } = require('../lib/lucroVenda');
 const { lerMetasLucro } = require('../lib/lucroMetas');
+const { lerConfigRelatorios, CONTAS: CONTAS_RELATORIOS } = require('../lib/relatoriosConfig');
+const RelatoriosCalc = require('../public/assets/relatorios-calc.js');
 const { CHAVE: CHAVE_CUSTOS_OMIE, custosOmieDoMes } = require('../lib/lucroOmie');
 
 const MES_LABELS_BASE = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -759,36 +761,25 @@ async function taxasDoMes(db, mes, indiceFechamento, cache, omieSalvo) {
   return out;
 }
 
-async function responderVisaoLucro(req, res) {
-  const db = getDb();
-  const sessao = await obterAdminSessao(req.query.sessao, db, 'lucro');
-  if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
-  const hoje = hojeSaoPaulo();
-  const de = ehDia(req.query.de) ? req.query.de : `${hoje.slice(0, 7)}-01`;
-  const ate = ehDia(req.query.ate) ? req.query.ate : hoje;
-  if (de > ate) { res.status(400).json({ error: 'Período inválido.' }); return; }
-  if (somarDias(de, MAX_DIAS_LUCRO - 1) < ate) { res.status(400).json({ error: `Escolha no máximo ${MAX_DIAS_LUCRO} dias.` }); return; }
-  const deMs = Date.parse(`${de}T00:00:00${OFFSET_LOJA}`);
-  const ateMs = Date.parse(`${somarDias(ate, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
-
-  await Promise.all([garantirTabelasBi(db), garantirTabelaLucro(db)]);
-  const [pedidos, rsCustos, indice, omieSalvo, metas] = await Promise.all([
+// Vendas ML + Shopee do período com comissão/frete reais (lucro_pedido) e
+// custo do SKU. Usada pelo Lucro por venda e pelos Relatórios.
+async function montarVendasPeriodo(db, deMs, ateMs) {
+  const [pedidos, rsCustos] = await Promise.all([
     buscarPorPeriodo(deMs, ateMs),
     db.execute({
       sql: 'SELECT id_unico, comissao, frete, recebido, erro FROM lucro_pedido WHERE date_created_ts >= ? AND date_created_ts <= ?',
       args: [deMs, ateMs],
     }),
-    kvGet('entrega_turbo:fechamento_indice'),
-    kvGet(CHAVE_CUSTOS_OMIE),
-    lerMetasLucro(),
   ]);
   const custos = new Map(rsCustos.rows.map((r) => [r.id_unico, r]));
 
-  const vendas = pedidos.map((p) => {
+  return pedidos.map((p) => {
     const itens = (p.itens || []).map((i) => {
       const qtd = Number(i.quantidade || i.quantity) || 1;
       const prod = buscarProdutoPorSku(i.sku);
       return {
+        item_id: i.item_id || null,
+        titulo: i.titulo || null,
         sku: i.sku || null,
         produto: prod.produto !== 'Não mapeado' ? [prod.produto, prod.cor !== '-' ? prod.cor : null, prod.tamanho !== '-' ? prod.tamanho : null].filter(Boolean).join(' · ') : (i.titulo || i.sku || '—'),
         qtd,
@@ -809,6 +800,9 @@ async function responderVisaoLucro(req, res) {
       order_id: p.order_id,
       data: p.date_created,
       forma_entrega: p.forma_entrega || null,
+      status_pedido: p.status_pedido || null,
+      estado: p.estado || null,
+      cidade: p.cidade || null,
       total: typeof p.total_amount === 'number' ? p.total_amount : null,
       itens,
       comissao: c && !c.erro ? c.comissao : null,
@@ -816,6 +810,27 @@ async function responderVisaoLucro(req, res) {
       situacao,
     };
   }).sort((a, b) => (Date.parse(b.data) || 0) - (Date.parse(a.data) || 0));
+}
+
+async function responderVisaoLucro(req, res) {
+  const db = getDb();
+  const sessao = await obterAdminSessao(req.query.sessao, db, 'lucro');
+  if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
+  const hoje = hojeSaoPaulo();
+  const de = ehDia(req.query.de) ? req.query.de : `${hoje.slice(0, 7)}-01`;
+  const ate = ehDia(req.query.ate) ? req.query.ate : hoje;
+  if (de > ate) { res.status(400).json({ error: 'Período inválido.' }); return; }
+  if (somarDias(de, MAX_DIAS_LUCRO - 1) < ate) { res.status(400).json({ error: `Escolha no máximo ${MAX_DIAS_LUCRO} dias.` }); return; }
+  const deMs = Date.parse(`${de}T00:00:00${OFFSET_LOJA}`);
+  const ateMs = Date.parse(`${somarDias(ate, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
+
+  await Promise.all([garantirTabelasBi(db), garantirTabelaLucro(db)]);
+  const [vendas, indice, omieSalvo, metas] = await Promise.all([
+    montarVendasPeriodo(db, deMs, ateMs),
+    kvGet('entrega_turbo:fechamento_indice'),
+    kvGet(CHAVE_CUSTOS_OMIE),
+    lerMetasLucro(),
+  ]);
 
   const meses = [];
   for (let m = de.slice(0, 7); m <= ate.slice(0, 7); m = somarMeses(m, 1)) meses.push(m);
@@ -827,6 +842,71 @@ async function responderVisaoLucro(req, res) {
   res.status(200).json({ ok: true, periodo: { de, ate }, imposto_pct: IMPOSTO_PCT, taxas, vendas, metas, ultima_coleta_custos: coleta || null });
 }
 
+// Relatórios (public/indicadores.html e public/vendas.html, dez/2026): mesmas
+// vendas do Lucro por venda, com a regra de % por conta do Seconds (ver
+// lib/relatoriosConfig.js). Cálculo no navegador (assets/relatorios-calc.js);
+// aqui só o bloco de metas (?acao=metas) soma no servidor, para não mandar
+// 2 meses de vendas para a tela.
+const PAGINAS_RELATORIOS = ['indicadores', 'vendas'];
+async function responderVisaoRelatorios(req, res) {
+  const db = getDb();
+  const pagina = PAGINAS_RELATORIOS.includes(req.query.pagina) ? req.query.pagina : 'indicadores';
+  const sessao = await obterAdminSessao(req.query.sessao, db, pagina);
+  if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
+  await Promise.all([garantirTabelasBi(db), garantirTabelaLucro(db)]);
+  const hoje = hojeSaoPaulo();
+  const inicioMs = (dia) => Date.parse(`${dia}T00:00:00${OFFSET_LOJA}`);
+  const fimMs = (dia) => Date.parse(`${somarDias(dia, 1)}T00:00:00${OFFSET_LOJA}`) - 1;
+
+  if (req.query.acao === 'metas') {
+    const config = await lerConfigRelatorios();
+    const mesAtual = hoje.slice(0, 7);
+    const mesAnterior = somarMeses(mesAtual, -1);
+    const ontem = somarDias(hoje, -1);
+    const anoAtual = hoje.slice(0, 4);
+    const vendas = (await montarVendasPeriodo(db, inicioMs(`${mesAnterior}-01`), fimMs(hoje)))
+      .filter((v) => v.situacao !== 'cancelado' && v.situacao !== 'devolvido')
+      .map((v) => RelatoriosCalc.calcularVenda(v, config));
+    const diaDe = (v) => dataFusoLoja(new Date(v.data));
+    const somaPor = (filtro) => {
+      const out = {};
+      CONTAS_RELATORIOS.forEach((c) => { out[c] = { faturamento: 0, lucro_liquido: 0 }; });
+      vendas.filter(filtro).forEach((v) => { if (out[v.chave_conta]) { out[v.chave_conta].faturamento += v.venda; out[v.chave_conta].lucro_liquido += v.lucro; } });
+      return out;
+    };
+    // Anual: só faturamento (tabela agregada do BI); lucro por venda de um
+    // ano inteiro seria caro demais de ler a cada abertura da tela.
+    const rsAno = await db.execute({
+      sql: `SELECT substr(dia, 1, 4) AS ano, marketplace, conta, SUM(fat_bruto - fat_cancel - fat_devol) AS fat
+            FROM bi_vendas_dia WHERE dia >= ? AND dia <= ? GROUP BY ano, marketplace, conta`,
+      args: [`${Number(anoAtual) - 1}-01-01`, hoje],
+    });
+    const anual = { atual: {}, anterior: {} };
+    rsAno.rows.forEach((r) => {
+      const chave = (r.marketplace === 'shopee' ? 'shopee_' : 'ml_') + String(r.conta).toLowerCase();
+      anual[r.ano === anoAtual ? 'atual' : 'anterior'][chave] = { faturamento: Number(r.fat) || 0, lucro_liquido: null };
+    });
+    res.status(200).json({
+      ok: true, hoje, config,
+      diario: { atual: somaPor((v) => diaDe(v) === hoje), anterior: somaPor((v) => diaDe(v) === ontem), rotulos: [ontem, hoje] },
+      mensal: { atual: somaPor((v) => diaDe(v).slice(0, 7) === mesAtual), anterior: somaPor((v) => diaDe(v).slice(0, 7) === mesAnterior), rotulos: [mesAnterior, mesAtual] },
+      anual: { ...anual, rotulos: [String(Number(anoAtual) - 1), anoAtual] },
+    });
+    return;
+  }
+
+  const de = ehDia(req.query.de) ? req.query.de : `${hoje.slice(0, 7)}-01`;
+  const ate = ehDia(req.query.ate) ? req.query.ate : hoje;
+  if (de > ate) { res.status(400).json({ error: 'Período inválido.' }); return; }
+  if (somarDias(de, MAX_DIAS_LUCRO - 1) < ate) { res.status(400).json({ error: `Escolha no máximo ${MAX_DIAS_LUCRO} dias.` }); return; }
+  const [vendas, config, coleta] = await Promise.all([
+    montarVendasPeriodo(db, inicioMs(de), fimMs(ate)),
+    lerConfigRelatorios(),
+    kvGet('entrega_turbo:ultima_coleta_lucro'),
+  ]);
+  res.status(200).json({ ok: true, periodo: { de, ate }, config, vendas, ultima_coleta_custos: coleta || null });
+}
+
 module.exports = async (req, res) => {
   try {
     if (req.query && req.query.visao === 'bi') {
@@ -835,6 +915,10 @@ module.exports = async (req, res) => {
     }
     if (req.query && req.query.visao === 'lucro') {
       await responderVisaoLucro(req, res);
+      return;
+    }
+    if (req.query && req.query.visao === 'relatorios') {
+      await responderVisaoRelatorios(req, res);
       return;
     }
     if (req.query && req.query.visao === 'status') {
