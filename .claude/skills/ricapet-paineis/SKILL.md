@@ -80,7 +80,16 @@ negativo, erro), laranja = atenção (dado velho, perto do limite), verde =
 ok/concluído, azul = informação neutra. Texto sobre fundo semântico usa as
 variantes `--danger-text`, `--warning-text`, `--success-text` (contraste AA).
 
-**Neutros "slate".** Fundo `--bg-page`, cartão `--bg-card`, superfície
+**Clima "aconchegante" (dez/2026).** Neutros levemente quentes, fundo com
+luz ambiente (`--bg-ambient`, aplicado no `body` pelo tokens-admin.css),
+cabeçalho da página translúcido, menu lateral claro no tema claro e escuro
+no escuro (tokens `--sidebar-*`; nada de branco fixo dentro do menu, use
+`--sidebar-on`/`--sidebar-focus`), cantos e sombras macios e movimento
+curto (entrada dos blocos só no 1º carregamento, elevação leve no hover,
+tudo desligado com `prefers-reduced-motion`). Não crie animação que repita
+a cada atualização automática da tela.
+
+**Neutros.** Fundo `--bg-page`, cartão `--bg-card`, superfície
 secundária `--bg-card-2` (cabeçalho de tabela, hover, chip), borda
 `--border`/`--border-soft`, texto `--text-primary` > `--text-soft` >
 `--text-secondary`. Três níveis de texto bastam; não crie um quarto cinza.

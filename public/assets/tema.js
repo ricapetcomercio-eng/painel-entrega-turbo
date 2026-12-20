@@ -34,6 +34,11 @@
     atualizarBotoes();
   }
 
+  // Entrada suave dos blocos só no 1º carregamento (ver ds-pronto em
+  // tokens-admin.css): depois de 1,6 s o que a página redesenhar sozinha
+  // (atualização automática) aparece sem animação.
+  setTimeout(function () { document.documentElement.classList.add('ds-pronto'); }, 1600);
+
   window.RicapetTema = { aplicar: aplicar, temaEfetivo: temaEfetivo };
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', iniciar);
