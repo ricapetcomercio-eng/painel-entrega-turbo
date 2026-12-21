@@ -310,7 +310,7 @@
       if (!U.avisoDispensado('shopee-estimado') || !desc) out.push(U.aviso({ titulo: 'Shopee: comissão e frete estimados', texto: `A Shopee não informa as taxas por anúncio. Usamos a média real das vendas da loja nos últimos 30 dias${desc ? ' — ' + U.esc(desc) : ' (ainda sem vendas com taxa calculada: aparecem zeradas)'}.`, botoes: desc ? [{ acao: 'dispensar:shopee-estimado', rotulo: 'Entendi' }] : [] }));
     }
     const semCmv = base.filter((a) => a.semCmv).length;
-    estado.semCustoLista = U.semCustoPorSku(base.filter((a) => a.semCmv).map((a) => ({ sku: a.sku, item_id: a.item_id, titulo: a.titulo, custo: null })));
+    estado.semCustoLista = U.semCustoPorSku(base.filter((a) => a.semCmv).map((a) => ({ sku: a.sku, item_id: a.item_id, titulo: a.titulo, marketplace: a.marketplace, conta: a.conta, custo: null })));
     if (semCmv) out.push(U.aviso({ cls: 'warning', titulo: `${U.num(semCmv)} ${semCmv === 1 ? 'anúncio' : 'anúncios'} sem custo do produto`, texto: 'O SKU não tem custo na TABELA_AUXILIAR (ou o anúncio não tem SKU), então o lucro aparece maior.', botoes: [{ acao: 'informar-custos', rotulo: 'Informar custos', principal: true }] }));
     el('alertas').innerHTML = out.join('');
   }

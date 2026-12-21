@@ -339,7 +339,7 @@
     const pend = base.filter((v) => v.pendente);
     estado.pendentesIds = pend.map((v) => v.id);
     if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: 'Aparecem com o selo "sem comissão/frete" e entram zeradas (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.', botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
-    const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push(i); }));
+    const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push({ ...i, marketplace: v.marketplace, conta: v.conta }); }));
     estado.semCustoLista = U.semCustoPorSku(itensSemCusto);
     if (itensSemCusto.length) {
       const nV = base.filter((v) => v.semCmv).length;

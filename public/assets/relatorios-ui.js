@@ -294,10 +294,12 @@
       if (i.custo != null) return;
       const chave = i.sku ? null : chaveCustoSemSku(i);
       const k = i.sku ? 's:' + i.sku : (chave ? 'a:' + chave : 'x:' + (i.titulo || i.produto || ''));
-      const g = m.get(k) || { sku: i.sku || null, chave, item_id: i.item_id || null, produto: i.produto && i.produto !== '—' ? i.produto : (i.titulo || ''), vendas: 0 };
+      const g = m.get(k) || { sku: i.sku || null, chave, item_id: i.item_id || null, onde: new Set(), produto: i.produto && i.produto !== '—' ? i.produto : (i.titulo || ''), vendas: 0 };
+      const cta = CONTAS.find((c) => c.marketplace === i.marketplace && c.conta === String(i.conta || '').toLowerCase());
+      if (cta) g.onde.add(cta.rotulo); else if (i.marketplace) g.onde.add(i.marketplace === 'shopee' ? 'Shopee' : 'Mercado Livre');
       g.vendas += 1; m.set(k, g);
     });
-    return [...m.values()].sort((a, b) => b.vendas - a.vendas);
+    return [...m.values()].map((g) => ({ ...g, onde: [...g.onde].join(', ') })).sort((a, b) => b.vendas - a.vendas);
   }
   /** "Buscar agora" das vendas sem comissão/frete: até 5 partes de 40 por clique. */
   async function buscarCustosAgora(ids, botao) {
@@ -343,7 +345,7 @@
     const caixa = document.getElementById('rel-custos');
     const semSku = itens.filter((i) => !i.sku && !i.chave).length;
     // Com SKU, ou sem SKU mas com anúncio/título para guardar o custo.
-    const comSku = itens.filter((i) => i.sku || i.chave).map((i) => i.sku ? i : { ...i, sku: i.chave, rotulo: i.item_id ? `Anúncio ${i.item_id} (sem SKU)` : 'Anúncio sem SKU' });
+    const comSku = itens.filter((i) => i.sku || i.chave).map((i) => i.sku ? i : { ...i, sku: i.chave, rotulo: (i.item_id ? `Anúncio ${i.item_id} (sem SKU)` : 'Anúncio sem SKU') + (i.onde ? ` · ${i.onde}` : '') });
     caixa.innerHTML = `<h3 id="rel-custos-titulo" style="margin:0 0 4px;font-size:15px">Informar custo dos produtos</h3>
       <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">Custo por unidade (R$). Vale na hora em todas as telas de Relatórios, só para estes SKUs; a TABELA_AUXILIAR continua valendo para os outros.${semSku ? ` ${num(semSku)} ${semSku === 1 ? 'venda/anúncio não tem' : 'vendas/anúncios não têm'} SKU no marketplace e não ${semSku === 1 ? 'pode' : 'podem'} receber custo aqui: cadastre o SKU no anúncio.` : ''}</p>
       ${comSku.length ? `<div class="rel-custos-planilha" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px">
