@@ -1313,7 +1313,10 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
     Lucro por venda) e na Lucratividade;
     a janela tem "Baixar planilha (Excel)" (SKU, Produto, Ocorrências, Custo)
     e "Enviar planilha preenchida", que só preenche os campos pela coluna
-    SKU (quem grava é o "Salvar custos"); SheetJS 0.18.5 do cdnjs, carregado
+    SKU (quem grava é o "Salvar custos"; SKU exato primeiro, maiúscula/
+    minúscula só quando não há outro parecido — `Coletor65x53_Azul` ≠
+    `_azul`; salva em partes de 200, servidor aceita até 500 por chamada e
+    SKU com parênteses/acento/+, sem espaço nas pontas); SheetJS 0.18.5 do cdnjs, carregado
     só no clique (`carregarXlsx` em `relatorios-ui.js`, mesma versão do Estoque);
   - vendas canceladas incluídas → "Mostrar só as pagas" (filtro);
   - busca de anúncios incompleta/falhou → "Buscar agora"/"Tentar de novo"
