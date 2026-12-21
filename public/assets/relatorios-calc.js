@@ -18,6 +18,8 @@
     nao_pagos: ['UNPAID'],
     cancelados: ['CANCELLED', 'IN_CANCEL', 'TO_RETURN'],
   };
+  // "Pagos" (botão "Mostrar só as pagas"): tudo menos não pago e cancelado.
+  STATUS_SHOPEE.pagos = [...STATUS_SHOPEE.concluidos, ...STATUS_SHOPEE.enviados, ...STATUS_SHOPEE.a_enviar];
 
   function chaveConta(v) {
     return (v.marketplace === 'shopee' ? 'shopee_' : 'ml_') + String(v.conta || '').toLowerCase();
@@ -73,6 +75,7 @@
     const cancelada = v.situacao === 'cancelado';
     if (v.marketplace === 'shopee') {
       if (!statusShopee || statusShopee === 'todos') return true;
+      if (statusShopee === 'pagos' && cancelada) return false;
       return (STATUS_SHOPEE[statusShopee] || []).includes(String(v.status_pedido || '').toUpperCase());
     }
     if (!pagamentoMl || pagamentoMl === 'todos') return true;
