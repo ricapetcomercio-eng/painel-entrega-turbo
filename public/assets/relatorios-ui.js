@@ -280,12 +280,21 @@
     return json;
   }
   /** Itens sem custo (para a janela "Informar custos"), agrupados por SKU. */
+  // Venda/anúncio sem SKU no marketplace: o custo fica gravado pelo código do anúncio
+  // ou, em venda antiga sem código, pelo título. Mesma regra de chavesCustoSemSku
+  // (api/analytics-todos-data.js).
+  function chaveCustoSemSku(i) {
+    if (i.item_id != null && String(i.item_id).trim()) return 'anuncio:' + String(i.item_id).trim();
+    const t = String(i.titulo || '').trim();
+    return t ? 'titulo:' + t.slice(0, 150) : null;
+  }
   function semCustoPorSku(lista) {
     const m = new Map();
     lista.forEach((i) => {
       if (i.custo != null) return;
-      const k = i.sku ? 's:' + i.sku : 'x:' + (i.titulo || i.produto || '');
-      const g = m.get(k) || { sku: i.sku || null, produto: i.produto && i.produto !== '—' ? i.produto : (i.titulo || ''), vendas: 0 };
+      const chave = i.sku ? null : chaveCustoSemSku(i);
+      const k = i.sku ? 's:' + i.sku : (chave ? 'a:' + chave : 'x:' + (i.titulo || i.produto || ''));
+      const g = m.get(k) || { sku: i.sku || null, chave, item_id: i.item_id || null, produto: i.produto && i.produto !== '—' ? i.produto : (i.titulo || ''), vendas: 0 };
       g.vendas += 1; m.set(k, g);
     });
     return [...m.values()].sort((a, b) => b.vendas - a.vendas);
@@ -332,8 +341,9 @@
       document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && cx.classList.contains('aberto')) fechar(); });
     }
     const caixa = document.getElementById('rel-custos');
-    const semSku = itens.filter((i) => !i.sku).length;
-    const comSku = itens.filter((i) => i.sku);
+    const semSku = itens.filter((i) => !i.sku && !i.chave).length;
+    // Com SKU, ou sem SKU mas com anúncio/título para guardar o custo.
+    const comSku = itens.filter((i) => i.sku || i.chave).map((i) => i.sku ? i : { ...i, sku: i.chave, rotulo: i.item_id ? `Anúncio ${i.item_id} (sem SKU)` : 'Anúncio sem SKU' });
     caixa.innerHTML = `<h3 id="rel-custos-titulo" style="margin:0 0 4px;font-size:15px">Informar custo dos produtos</h3>
       <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">Custo por unidade (R$). Vale na hora em todas as telas de Relatórios, só para estes SKUs; a TABELA_AUXILIAR continua valendo para os outros.${semSku ? ` ${num(semSku)} ${semSku === 1 ? 'venda/anúncio não tem' : 'vendas/anúncios não têm'} SKU no marketplace e não ${semSku === 1 ? 'pode' : 'podem'} receber custo aqui: cadastre o SKU no anúncio.` : ''}</p>
       ${comSku.length ? `<div class="rel-custos-planilha" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px">
@@ -342,7 +352,7 @@
         <input type="file" id="rel-custos-arquivo" accept=".xlsx,.xls,.csv" hidden>
         <span style="font-size:11.5px;color:var(--text-secondary)">Baixe, preencha a coluna "Custo (R$)" no Excel e envie de volta. Confira e clique em Salvar custos.</span>
       </div>` : ''}
-      <div class="rel-custos-lista"><table style="width:100%;border-collapse:collapse"><tbody>${comSku.map((i, ix) => `<tr><td><b>${esc(i.sku)}</b><span class="sub">${esc(i.produto || '')}${i.vendas ? ' · ' + num(i.vendas) + (i.vendas === 1 ? ' ocorrência' : ' ocorrências') : ''}</span></td><td style="text-align:right"><label class="sr-only" for="rel-custo-${ix}">Custo de ${esc(i.sku)}</label><input id="rel-custo-${ix}" class="rel-input" inputmode="decimal" data-sku="${esc(i.sku)}" placeholder="R$ 0,00"></td></tr>`).join('') || '<tr><td>Nenhum SKU para informar.</td></tr>'}</tbody></table></div>
+      <div class="rel-custos-lista"><table style="width:100%;border-collapse:collapse"><tbody>${comSku.map((i, ix) => `<tr><td><b>${esc(i.rotulo || i.sku)}</b><span class="sub">${esc(i.produto || '')}${i.vendas ? ' · ' + num(i.vendas) + (i.vendas === 1 ? ' ocorrência' : ' ocorrências') : ''}</span></td><td style="text-align:right"><label class="sr-only" for="rel-custo-${ix}">Custo de ${esc(i.rotulo || i.sku)}</label><input id="rel-custo-${ix}" class="rel-input" inputmode="decimal" data-sku="${esc(i.sku)}" placeholder="R$ 0,00"></td></tr>`).join('') || '<tr><td>Nenhum SKU para informar.</td></tr>'}</tbody></table></div>
       <p id="rel-custos-status" class="updated-note" aria-live="polite" style="margin:8px 0 0"></p>
       <div class="modal-acoes"><button type="button" class="btn" id="rel-custos-cancelar">Cancelar</button><button type="button" class="btn primary" id="rel-custos-salvar"${comSku.length ? '' : ' disabled'}>Salvar custos</button></div>`;
     fundo.classList.add('aberto'); caixa.classList.add('aberto');

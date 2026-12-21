@@ -771,10 +771,23 @@ async function taxasDoMes(db, mes, indiceFechamento, cache, omieSalvo) {
 const MARGEM_APROVACAO_DIAS = 5;
 // Custo do produto: TABELA_AUXILIAR primeiro; sem custo lá, o digitado no
 // painel (botão "Informar custos" dos Relatórios).
-function custoDoSku(prod, sku, manuais) {
+// Custo manual de venda/anúncio sem SKU no marketplace: gravado pelo código do
+// anúncio ("anuncio:MLB123") ou, em venda antiga sem código, pelo título ("titulo:...").
+// Mesma regra de relatorios-ui.js (chaveCustoSemSku).
+function chavesCustoSemSku(itemId, titulo) {
+  const out = [];
+  if (itemId != null && String(itemId).trim()) out.push('anuncio:' + String(itemId).trim());
+  if (titulo && String(titulo).trim()) out.push('titulo:' + String(titulo).trim().slice(0, 150));
+  return out;
+}
+function custoDoSku(prod, sku, manuais, itemId, titulo) {
   if (prod && typeof prod.custo === 'number') return prod.custo;
-  const m = sku && manuais && manuais[String(sku).trim()];
-  return m ? m.custo : null;
+  if (!manuais) return null;
+  const m = sku && manuais[String(sku).trim()];
+  if (m) return m.custo;
+  if (sku && String(sku).trim()) return null;
+  const a = chavesCustoSemSku(itemId, titulo).map((k) => manuais[k]).find(Boolean);
+  return a ? a.custo : null;
 }
 async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {}) {
   const deBusca = porAprovacao ? deMs - MARGEM_APROVACAO_DIAS * 24 * 60 * 60 * 1000 : deMs;
@@ -799,8 +812,8 @@ async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {
         produto: prod.produto !== 'Não mapeado' ? [prod.produto, prod.cor !== '-' ? prod.cor : null, prod.tamanho !== '-' ? prod.tamanho : null].filter(Boolean).join(' · ') : (i.titulo || i.sku || '—'),
         qtd,
         preco: typeof i.valor_unitario === 'number' ? i.valor_unitario : null,
-        custo: custoDoSku(prod, i.sku, custosManuais),
-        custo_manual: typeof prod.custo !== 'number' && !!(i.sku && custosManuais[String(i.sku).trim()]),
+        custo: custoDoSku(prod, i.sku, custosManuais, i.item_id, i.titulo),
+        custo_manual: typeof prod.custo !== 'number' && custoDoSku(null, i.sku, custosManuais, i.item_id, i.titulo) != null,
       };
     });
     const idUnico = `${p.marketplace}:${p.order_id}`;
@@ -1011,7 +1024,7 @@ async function responderVisaoLucratividade(req, res) {
   });
   const comCusto = anuncios.map((a) => {
     const prod = a.sku ? buscarProdutoPorSku(a.sku) : null;
-    return { ...a, custo: custoDoSku(prod, a.sku, config.custos_sku), custo_manual: !(prod && typeof prod.custo === 'number') && !!(a.sku && config.custos_sku && config.custos_sku[String(a.sku).trim()]), vendidos_30d: a.sku ? (vendidos30[`${a.marketplace}|${a.conta}|${a.sku}`] || 0) : 0 };
+    return { ...a, custo: custoDoSku(prod, a.sku, config.custos_sku, a.item_id, a.titulo), custo_manual: !(prod && typeof prod.custo === 'number') && custoDoSku(null, a.sku, config.custos_sku, a.item_id, a.titulo) != null, vendidos_30d: a.sku ? (vendidos30[`${a.marketplace}|${a.conta}|${a.sku}`] || 0) : 0 };
   });
   res.status(200).json({ ok: true, hoje, periodo_vendidos: { de: de30, ate: hoje }, config, sync, taxas_shopee: taxasShopee, anuncios: comCusto });
 }
