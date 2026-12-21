@@ -252,8 +252,8 @@
 </div>
 </div>
 </div>
-<script src="assets/relatorios-calc.js"></script>
-<script src="assets/relatorios-ui.js"></script>
+<script src="assets/relatorios-calc.js?v=20261221b"></script>
+<script src="assets/relatorios-ui.js?v=20261221b"></script>
 <script>
 (function () {
   const U = window.RelUI, C = window.RelatoriosCalc;
@@ -450,6 +450,10 @@
 
 
   // Botões dentro dos avisos (resolver a pendência sem sair da tela).
+  window.addEventListener('error', (ev) => {
+    const caixa = el('alertas'); if (!caixa || caixa.querySelector('[data-erro-js]')) return;
+    caixa.insertAdjacentHTML('afterbegin', `<div data-erro-js>${U.aviso({ cls: 'danger', role: true, titulo: 'A tela encontrou um erro', texto: `${U.esc(ev.message || 'erro desconhecido')}. Aperte Ctrl+F5; se continuar, mande um print desta mensagem ao Ricardo/Claude.` })}</div>`);
+  });
   el('alertas').addEventListener('click', async (ev) => {
     const b = ev.target.closest('[data-alerta]'); if (!b || b.disabled) return;
     const acao = b.dataset.alerta;
@@ -467,7 +471,11 @@
         U.abrirCustosSku(estado.semCustoLista || [], async (_, n) => { await carregar(); });
         return;
       }
-      if (acao === 'so-pagas') { U.soPagas(); return; }
+      if (acao === 'so-pagas') {
+        // Sem depender de U.soPagas: se o navegador ainda tiver o relatorios-ui.js antigo, o botão funciona igual.
+        el('f-pag').value = 'confirmado'; el('f-shopee').value = 'pagos'; refiltrar();
+        return;
+      }
     } catch (e) { U.statusDoBotao(b, 'Não foi possível: ' + e.message); }
   });
 
