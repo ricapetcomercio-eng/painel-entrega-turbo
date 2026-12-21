@@ -1311,6 +1311,10 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
     Só vale para SKU **sem** custo na TABELA_AUXILIAR (a planilha continua
     sendo a fonte principal); entra em `montarVendasPeriodo` (Relatórios e
     Lucro por venda) e na Lucratividade;
+    a janela tem "Baixar planilha (Excel)" (SKU, Produto, Ocorrências, Custo)
+    e "Enviar planilha preenchida", que só preenche os campos pela coluna
+    SKU (quem grava é o "Salvar custos"); SheetJS 0.18.5 do cdnjs, carregado
+    só no clique (`carregarXlsx` em `relatorios-ui.js`, mesma versão do Estoque);
   - vendas canceladas incluídas → "Mostrar só as pagas" (filtro);
   - busca de anúncios incompleta/falhou → "Buscar agora"/"Tentar de novo"
     (`?tipo=relatorios-buscar-anuncios`; até 8 partes de 8s por clique;

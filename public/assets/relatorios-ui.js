@@ -336,6 +336,12 @@
     const comSku = itens.filter((i) => i.sku);
     caixa.innerHTML = `<h3 id="rel-custos-titulo" style="margin:0 0 4px;font-size:15px">Informar custo dos produtos</h3>
       <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">Custo por unidade (R$). Vale na hora em todas as telas de Relatórios, só para estes SKUs; a TABELA_AUXILIAR continua valendo para os outros.${semSku ? ` ${num(semSku)} ${semSku === 1 ? 'venda/anúncio não tem' : 'vendas/anúncios não têm'} SKU no marketplace e não ${semSku === 1 ? 'pode' : 'podem'} receber custo aqui: cadastre o SKU no anúncio.` : ''}</p>
+      ${comSku.length ? `<div class="rel-custos-planilha" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px">
+        <button type="button" class="btn" id="rel-custos-baixar">Baixar planilha (Excel)</button>
+        <button type="button" class="btn" id="rel-custos-enviar">Enviar planilha preenchida</button>
+        <input type="file" id="rel-custos-arquivo" accept=".xlsx,.xls,.csv" hidden>
+        <span style="font-size:11.5px;color:var(--text-secondary)">Baixe, preencha a coluna "Custo (R$)" no Excel e envie de volta. Confira e clique em Salvar custos.</span>
+      </div>` : ''}
       <div class="rel-custos-lista"><table style="width:100%;border-collapse:collapse"><tbody>${comSku.map((i, ix) => `<tr><td><b>${esc(i.sku)}</b><span class="sub">${esc(i.produto || '')}${i.vendas ? ' · ' + num(i.vendas) + (i.vendas === 1 ? ' ocorrência' : ' ocorrências') : ''}</span></td><td style="text-align:right"><label class="sr-only" for="rel-custo-${ix}">Custo de ${esc(i.sku)}</label><input id="rel-custo-${ix}" class="rel-input" inputmode="decimal" data-sku="${esc(i.sku)}" placeholder="R$ 0,00"></td></tr>`).join('') || '<tr><td>Nenhum SKU para informar.</td></tr>'}</tbody></table></div>
       <p id="rel-custos-status" class="updated-note" aria-live="polite" style="margin:8px 0 0"></p>
       <div class="modal-acoes"><button type="button" class="btn" id="rel-custos-cancelar">Cancelar</button><button type="button" class="btn primary" id="rel-custos-salvar"${comSku.length ? '' : ' disabled'}>Salvar custos</button></div>`;
@@ -343,6 +349,54 @@
     (caixa.querySelector('input') || caixa.querySelector('#rel-custos-cancelar')).focus();
     caixa.querySelector('#rel-custos-cancelar').onclick = fechar;
     const st = caixa.querySelector('#rel-custos-status');
+    if (comSku.length) {
+      // Planilha: baixa os SKUs sem custo e lê de volta a coluna de custo.
+      // Só preenche os campos; quem grava é o "Salvar custos", depois de conferir.
+      caixa.querySelector('#rel-custos-baixar').onclick = async () => {
+        try {
+          const X = await carregarXlsx();
+          const linhas = [['SKU', 'Produto', 'Ocorrências', 'Custo (R$)'], ...comSku.map((i) => [i.sku, i.produto || '', i.vendas || 0, null])];
+          const ws = X.utils.aoa_to_sheet(linhas);
+          ws['!cols'] = [{ wch: 32 }, { wch: 70 }, { wch: 12 }, { wch: 12 }];
+          const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Custos');
+          X.writeFile(wb, 'custos-produtos-' + hojeSP() + '.xlsx');
+        } catch (e) { st.textContent = 'Não foi possível gerar a planilha: ' + e.message; }
+      };
+      const arquivo = caixa.querySelector('#rel-custos-arquivo');
+      caixa.querySelector('#rel-custos-enviar').onclick = () => arquivo.click();
+      arquivo.onchange = async () => {
+        const f = arquivo.files && arquivo.files[0]; arquivo.value = '';
+        if (!f) return;
+        st.textContent = 'Lendo a planilha…';
+        try {
+          const X = await carregarXlsx();
+          const wb = X.read(await f.arrayBuffer(), { type: 'array' });
+          const linhas = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+          const norm = (t) => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+          const iCab = linhas.findIndex((l) => l.some((c) => norm(c) === 'sku'));
+          if (iCab < 0) throw new Error('não achei a coluna "SKU" na 1ª aba');
+          const cab = linhas[iCab].map(norm);
+          const cSku = cab.indexOf('sku'); const cCusto = cab.findIndex((c) => c.startsWith('custo'));
+          if (cCusto < 0) throw new Error('não achei a coluna "Custo (R$)"');
+          const inputs = new Map([...caixa.querySelectorAll('input[data-sku]')].map((inp) => [inp.dataset.sku.trim().toLowerCase(), inp]));
+          let preenchidos = 0, invalidos = 0, foraDaLista = 0;
+          linhas.slice(iCab + 1).forEach((l) => {
+            const sku = l[cSku] == null ? '' : String(l[cSku]).trim(); const v = l[cCusto];
+            if (!sku || v == null || String(v).trim() === '') return;
+            const inp = inputs.get(sku.toLowerCase());
+            if (!inp) { foraDaLista += 1; return; }
+            const n = typeof v === 'number' ? v : lerNumero(String(v).replace(/^R\$\s*/i, ''));
+            if (n == null || Number.isNaN(n) || n < 0) { invalidos += 1; inp.setAttribute('aria-invalid', 'true'); return; }
+            inp.value = numBR(Math.round(n * 100) / 100); inp.removeAttribute('aria-invalid'); preenchidos += 1;
+          });
+          st.textContent = preenchidos
+            ? `${num(preenchidos)} ${preenchidos === 1 ? 'custo preenchido' : 'custos preenchidos'} pela planilha. Confira e clique em Salvar custos.`
+            : 'Nenhum custo preenchido na planilha.';
+          if (invalidos) st.textContent += ` ${num(invalidos)} com valor inválido (marcados).`;
+          if (foraDaLista) st.textContent += ` ${num(foraDaLista)} ${foraDaLista === 1 ? 'SKU não está' : 'SKUs não estão'} nesta lista (ignorados).`;
+        } catch (e) { st.textContent = 'Não foi possível ler a planilha: ' + e.message; }
+      };
+    }
     caixa.querySelector('#rel-custos-salvar').onclick = async () => {
       const custos = {}; let erro = false;
       caixa.querySelectorAll('input[data-sku]').forEach((inp) => {
@@ -360,6 +414,20 @@
       } catch (e) { st.textContent = 'Não foi possível salvar: ' + e.message; }
     };
     function fechar() { fundo.classList.remove('aberto'); caixa.classList.remove('aberto'); }
+  }
+
+  // SheetJS (mesma versão usada no Estoque), carregado só quando alguém usa a planilha.
+  let xlsxPromessa = null;
+  function carregarXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!xlsxPromessa) xlsxPromessa = new Promise((ok, falha) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = () => (window.XLSX ? ok(window.XLSX) : falha(new Error('biblioteca de planilha não carregou')));
+      sc.onerror = () => { xlsxPromessa = null; falha(new Error('sem conexão para carregar a biblioteca de planilha')); };
+      document.head.append(sc);
+    });
+    return xlsxPromessa;
   }
 
   // Exportação simples para planilha (CSV com ; — abre direto no Excel).
