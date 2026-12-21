@@ -298,7 +298,7 @@
     const canc = base.filter((v) => v.situacao === 'cancelado');
     if (canc.length && el('f-pag').value === 'todos') out.push(U.aviso({ cls: 'warning', titulo: `${U.num(canc.length)} ${canc.length === 1 ? 'venda cancelada incluída' : 'vendas canceladas incluídas'}`, texto: `Somam ${U.brl(canc.reduce((s, v) => s + v.venda, 0))}.`, botoes: [{ acao: 'so-pagas', rotulo: 'Mostrar só as pagas', principal: true }] }));
     const semCmv = base.filter((v) => v.semCmv);
-    const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push(i); }));
+    const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push({ ...i, marketplace: v.marketplace, conta: v.conta }); }));
     estado.semCustoLista = U.semCustoPorSku(itensSemCusto);
     if (semCmv.length) out.push(U.aviso({ cls: 'warning', titulo: `${U.num(semCmv.length)} ${semCmv.length === 1 ? 'venda com produto' : 'vendas com produto'} sem custo`, texto: `O SKU não tem custo na TABELA_AUXILIAR, então o CMV fica incompleto (lucro aparece maior). ${U.num(estado.semCustoLista.length)} ${estado.semCustoLista.length === 1 ? 'produto' : 'produtos'} para informar.`, botoes: [{ acao: 'informar-custos', rotulo: 'Informar custos', principal: true }] }));
     el('alertas').innerHTML = out.join('');
