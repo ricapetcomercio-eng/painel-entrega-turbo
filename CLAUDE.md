@@ -1309,7 +1309,12 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
   - produto sem custo → "Informar custos": janela com 1 campo por SKU, kv
     `entrega_turbo:relatorios_custo_sku` (`?tipo=relatorios-custo-sku-set`).
     Só vale para SKU **sem** custo na TABELA_AUXILIAR (a planilha continua
-    sendo a fonte principal); entra em `montarVendasPeriodo` (Relatórios e
+    sendo a fonte principal);
+    venda/anúncio **sem SKU** no marketplace (Ricardo, 21/12/2026) recebe
+    custo pelo código do anúncio (chave `anuncio:<item_id>`) ou, em venda
+    antiga sem código, pelo título (`titulo:<título>`), no mesmo kv
+    (`chavesCustoSemSku` em `api/analytics-todos-data.js`, igual em
+    `relatorios-ui.js`); só vale quando o item não tem SKU; entra em `montarVendasPeriodo` (Relatórios e
     Lucro por venda) e na Lucratividade;
     a janela tem "Baixar planilha (Excel)" (SKU, Produto, Ocorrências, Custo)
     e "Enviar planilha preenchida", que só preenche os campos pela coluna
