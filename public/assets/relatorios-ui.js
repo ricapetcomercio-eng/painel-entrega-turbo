@@ -378,16 +378,28 @@
           const cab = linhas[iCab].map(norm);
           const cSku = cab.indexOf('sku'); const cCusto = cab.findIndex((c) => c.startsWith('custo'));
           if (cCusto < 0) throw new Error('não achei a coluna "Custo (R$)"');
-          const inputs = new Map([...caixa.querySelectorAll('input[data-sku]')].map((inp) => [inp.dataset.sku.trim().toLowerCase(), inp]));
+          // Procura primeiro o SKU exato (Coletor65x53_Azul ≠ Coletor65x53_azul); maiúscula/minúscula
+          // diferente só vale quando não há outro SKU que se confunda com ele.
+          const exato = new Map(); const semCaixa = new Map();
+          caixa.querySelectorAll('input[data-sku]').forEach((inp) => {
+            const k = inp.dataset.sku.trim();
+            if (!exato.has(k)) exato.set(k, []); exato.get(k).push(inp);
+            const kl = k.toLowerCase(); if (!semCaixa.has(kl)) semCaixa.set(kl, new Set()); semCaixa.get(kl).add(k);
+          });
+          const acharCampos = (sku) => {
+            if (exato.has(sku)) return exato.get(sku);
+            const parecidos = semCaixa.get(sku.toLowerCase());
+            return parecidos && parecidos.size === 1 ? exato.get([...parecidos][0]) : null;
+          };
           let preenchidos = 0, invalidos = 0, foraDaLista = 0;
           linhas.slice(iCab + 1).forEach((l) => {
             const sku = l[cSku] == null ? '' : String(l[cSku]).trim(); const v = l[cCusto];
             if (!sku || v == null || String(v).trim() === '') return;
-            const inp = inputs.get(sku.toLowerCase());
-            if (!inp) { foraDaLista += 1; return; }
+            const campos = acharCampos(sku);
+            if (!campos) { foraDaLista += 1; return; }
             const n = typeof v === 'number' ? v : lerNumero(String(v).replace(/^R\$\s*/i, ''));
-            if (n == null || Number.isNaN(n) || n < 0) { invalidos += 1; inp.setAttribute('aria-invalid', 'true'); return; }
-            inp.value = numBR(Math.round(n * 100) / 100); inp.removeAttribute('aria-invalid'); preenchidos += 1;
+            if (n == null || Number.isNaN(n) || n < 0) { invalidos += 1; campos.forEach((inp) => inp.setAttribute('aria-invalid', 'true')); return; }
+            campos.forEach((inp) => { inp.value = numBR(Math.round(n * 100) / 100); inp.removeAttribute('aria-invalid'); }); preenchidos += 1;
           });
           st.textContent = preenchidos
             ? `${num(preenchidos)} ${preenchidos === 1 ? 'custo preenchido' : 'custos preenchidos'} pela planilha. Confira e clique em Salvar custos.`
@@ -403,14 +415,19 @@
         if (!inp.value.trim()) { inp.removeAttribute('aria-invalid'); return; }
         const n = lerNumero(inp.value);
         if (n == null || Number.isNaN(n) || n < 0) { erro = true; inp.setAttribute('aria-invalid', 'true'); return; }
-        inp.removeAttribute('aria-invalid'); custos[inp.dataset.sku] = n;
+        inp.removeAttribute('aria-invalid'); custos[inp.dataset.sku.trim()] = n;
       });
       if (erro) { st.textContent = 'Confira os campos marcados (valor em reais, ex.: 12,50).'; return; }
       if (!Object.keys(custos).length) { st.textContent = 'Preencha pelo menos um custo.'; return; }
       st.textContent = 'Salvando…';
       try {
-        const r = await postar('relatorios-custo-sku-set', { custos });
-        fechar(); aoSalvar(r.custos_sku, Object.keys(custos).length);
+        // Em partes de 200, para planilha grande não esbarrar no limite do servidor.
+        const pares = Object.entries(custos); let r = null;
+        for (let i = 0; i < pares.length; i += 200) {
+          if (pares.length > 200) st.textContent = `Salvando… ${num(Math.min(i + 200, pares.length))} de ${num(pares.length)}`;
+          r = await postar('relatorios-custo-sku-set', { custos: Object.fromEntries(pares.slice(i, i + 200)) });
+        }
+        fechar(); aoSalvar(r.custos_sku, pares.length);
       } catch (e) { st.textContent = 'Não foi possível salvar: ' + e.message; }
     };
     function fechar() { fundo.classList.remove('aberto'); caixa.classList.remove('aberto'); }
