@@ -267,6 +267,37 @@
     const acoes = botoes.length ? `<div class="alert-acoes">${botoes.map((b) => `<button type="button" class="btn${b.principal ? ' primary' : ''}" data-alerta="${esc(b.acao)}">${esc(b.rotulo)}</button>`).join('')}<span class="alert-status" aria-live="polite"></span></div>` : '';
     return `<div class="alert${cls ? ' ' + cls : ''}"${role ? ' role="alert"' : ''}><div><b>${titulo}</b><p>${texto}</p>${acoes}</div></div>`;
   }
+  /**
+   * Explica por que vendas continuam sem comissão/frete: status da Shopee que
+   * ainda não tem repasse (não pago, em cancelamento) e o resultado do último
+   * "Buscar agora" (a tela recarrega depois da busca e o status do botão some).
+   */
+  function motivoPendentes(pend, ultimaBusca) {
+    const partes = [];
+    const st = (v) => String(v.status_pedido || '').toUpperCase();
+    const naoPagos = pend.filter((v) => v.marketplace === 'shopee' && st(v) === 'UNPAID').length;
+    const emCanc = pend.filter((v) => v.marketplace === 'shopee' && ['IN_CANCEL', 'TO_RETURN'].includes(st(v))).length;
+    if (naoPagos) partes.push(`${num(naoPagos)} ${naoPagos === 1 ? 'é pedido Shopee ainda não pago' : 'são pedidos Shopee ainda não pagos'} (a Shopee só informa comissão e frete depois do pagamento)`);
+    if (emCanc) partes.push(`${num(emCanc)} ${emCanc === 1 ? 'está' : 'estão'} em cancelamento na Shopee`);
+    if (ultimaBusca) {
+      const hora = new Date(ultimaBusca.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+      const ids = new Set(pend.map((v) => String(v.id)));
+      const falhas = ultimaBusca.falhas.filter((f) => ids.has(String(f.id)));
+      if (falhas.length) {
+        const porErro = {}; falhas.forEach((f) => { const e = String(f.erro || 'sem resposta'); porErro[e] = (porErro[e] || 0) + 1; });
+        const lista = Object.entries(porErro).slice(0, 3).map(([e, n]) => `${esc(e)} (${num(n)})`).join('; ');
+        partes.push(`última busca às ${hora}: o marketplace ainda não tem o dado — ${lista}`);
+      } else partes.push(`última busca às ${hora}: ${num(ultimaBusca.ok)} ${ultimaBusca.ok === 1 ? 'venda atualizada' : 'vendas atualizadas'}; as que sobraram o marketplace ainda não liberou`);
+    }
+    return partes.length ? ' ' + partes.map((t) => t.charAt(0).toUpperCase() + t.slice(1)).join('. ') + '.' : '';
+  }
+  /** "Mostrar só as pagas": ML confirmado + Shopee sem não pagos e cancelados. */
+  function soPagas() {
+    const pag = document.getElementById('f-pag'), sh = document.getElementById('f-shopee');
+    if (pag) pag.value = 'confirmado';
+    if (sh) sh.value = 'pagos';
+    (sh || pag).dispatchEvent(new Event('change'));
+  }
   function statusDoBotao(botao, texto) {
     const st = botao.closest('.alert-acoes') && botao.closest('.alert-acoes').querySelector('.alert-status');
     if (st) st.textContent = texto;
@@ -367,9 +398,11 @@
       caixa.querySelector('#rel-custos-baixar').onclick = async () => {
         try {
           const X = await carregarXlsx();
-          const linhas = [['SKU', 'Produto', 'Ocorrências', 'Custo (R$)'], ...comSku.map((i) => [i.sku, i.produto || '', i.vendas || 0, null])];
+          // "Onde" (plataforma · conta) ajuda a achar o anúncio sem SKU; a coluna SKU
+          // dele vem como "anuncio:MLB…" e não pode ser alterada (é a chave do custo).
+          const linhas = [['SKU', 'Produto', 'Onde', 'Ocorrências', 'Custo (R$)'], ...comSku.map((i) => [i.sku, i.produto || '', i.onde || '', i.vendas || 0, null])];
           const ws = X.utils.aoa_to_sheet(linhas);
-          ws['!cols'] = [{ wch: 32 }, { wch: 70 }, { wch: 12 }, { wch: 12 }];
+          ws['!cols'] = [{ wch: 32 }, { wch: 70 }, { wch: 22 }, { wch: 12 }, { wch: 12 }];
           const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Custos');
           X.writeFile(wb, 'custos-produtos-' + hojeSP() + '.xlsx');
         } catch (e) { st.textContent = 'Não foi possível gerar a planilha: ' + e.message; }
@@ -479,5 +512,5 @@
     window.RicapetAuth.aplicarVisibilidadeMenu();
   }
 
-  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, aviso, semCustoPorSku, avisoDispensado, dispensarAviso, statusDoBotao, buscarCustosAgora, buscarAnunciosAgora, abrirCustosSku, baixarCsv, iniciarSidebar };
+  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, aviso, motivoPendentes, soPagas, semCustoPorSku, avisoDispensado, dispensarAviso, statusDoBotao, buscarCustosAgora, buscarAnunciosAgora, abrirCustosSku, baixarCsv, iniciarSidebar };
 })();

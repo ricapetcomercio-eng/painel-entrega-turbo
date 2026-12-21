@@ -195,7 +195,7 @@
   <div class="filter-bar">
     <div class="filter-chips" id="f-contas"></div>
     <label class="filtro">Pagamento ML<select id="f-pag"><option value="todos">Todos</option><option value="confirmado">Confirmado</option><option value="cancelado">Cancelado</option></select></label>
-    <label class="filtro">Status Shopee<select id="f-shopee"><option value="todos">Todos</option><option value="concluidos">Concluídos</option><option value="enviados">Enviados</option><option value="a_enviar">A enviar</option><option value="nao_pagos">Não pagos</option><option value="cancelados">Cancelados</option></select></label>
+    <label class="filtro">Status Shopee<select id="f-shopee"><option value="todos">Todos</option><option value="pagos">Pagos</option><option value="concluidos">Concluídos</option><option value="enviados">Enviados</option><option value="a_enviar">A enviar</option><option value="nao_pagos">Não pagos</option><option value="cancelados">Cancelados</option></select></label>
   </div>
   <div class="alertas" id="alertas" aria-live="polite"></div>
   <div class="kpi-row cinco" id="kpis"><div class="loading-note">Carregando…</div></div>
@@ -294,9 +294,9 @@
     const out = [];
     const pend = base.filter((v) => v.pendente);
     estado.pendentesIds = pend.map((v) => v.id);
-    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: `Somam ${U.brl(pend.reduce((s, v) => s + v.venda, 0))} e entram com comissão e frete zerados (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.`, botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
+    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: `Somam ${U.brl(pend.reduce((s, v) => s + v.venda, 0))} e entram com comissão e frete zerados (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.${U.motivoPendentes(pend, estado.ultimaBusca)}`, botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
     const canc = base.filter((v) => v.situacao === 'cancelado');
-    if (canc.length && el('f-pag').value === 'todos') out.push(U.aviso({ cls: 'warning', titulo: `${U.num(canc.length)} ${canc.length === 1 ? 'venda cancelada incluída' : 'vendas canceladas incluídas'}`, texto: `Somam ${U.brl(canc.reduce((s, v) => s + v.venda, 0))}.`, botoes: [{ acao: 'so-pagas', rotulo: 'Mostrar só as pagas', principal: true }] }));
+    if (canc.length && el('f-pag').value !== 'cancelado' && el('f-shopee').value !== 'cancelados') out.push(U.aviso({ cls: 'warning', titulo: `${U.num(canc.length)} ${canc.length === 1 ? 'venda cancelada incluída' : 'vendas canceladas incluídas'}`, texto: `Somam ${U.brl(canc.reduce((s, v) => s + v.venda, 0))}.`, botoes: [{ acao: 'so-pagas', rotulo: 'Mostrar só as pagas', principal: true }] }));
     const semCmv = base.filter((v) => v.semCmv);
     const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push({ ...i, marketplace: v.marketplace, conta: v.conta }); }));
     estado.semCustoLista = U.semCustoPorSku(itensSemCusto);
@@ -423,10 +423,11 @@
       if (acao === 'buscar-custos') {
         const r = await U.buscarCustosAgora(estado.pendentesIds || [], b);
         U.statusDoBotao(b, `${U.num(r.ok)} ${r.ok === 1 ? 'venda atualizada' : 'vendas atualizadas'}${r.falhas.length ? ` · ${U.num(r.falhas.length)} ainda sem dado no marketplace (${U.esc(r.falhas[0].erro)})` : ''}. Atualizando a tela…`);
+        estado.ultimaBusca = { em: Date.now(), ok: r.ok, falhas: r.falhas };
         await carregar(); return;
       }
       if (acao === 'informar-custos') { U.abrirCustosSku(estado.semCustoLista || [], async () => { await carregar(); }); return; }
-      if (acao === 'so-pagas') { el('f-pag').value = 'confirmado'; el('f-pag').dispatchEvent(new Event('change')); return; }
+      if (acao === 'so-pagas') { U.soPagas(); return; }
     } catch (e) { U.statusDoBotao(b, 'Não foi possível: ' + e.message); }
   });
 

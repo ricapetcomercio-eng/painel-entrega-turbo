@@ -237,7 +237,7 @@
     <div class="grade">
       <label class="filtro">Logística<select id="f-log"><option value="">Todas</option></select></label>
       <label class="filtro">Pagamento ML<select id="f-pag"><option value="todos">Todos</option><option value="confirmado">Confirmado</option><option value="cancelado">Cancelado</option></select></label>
-      <label class="filtro">Status Shopee<select id="f-shopee"><option value="todos">Todos</option><option value="concluidos">Concluídos</option><option value="enviados">Enviados</option><option value="a_enviar">A enviar</option><option value="nao_pagos">Não pagos</option><option value="cancelados">Cancelados</option></select></label>
+      <label class="filtro">Status Shopee<select id="f-shopee"><option value="todos">Todos</option><option value="pagos">Pagos</option><option value="concluidos">Concluídos</option><option value="enviados">Enviados</option><option value="a_enviar">A enviar</option><option value="nao_pagos">Não pagos</option><option value="cancelados">Cancelados</option></select></label>
       <label class="filtro">CMV<select id="f-cmv"><option value="">Todos</option><option value="com">Com CMV</option><option value="sem">Sem CMV</option></select></label>
       <div class="filtro">Lucratividade (%)<div class="par"><input id="f-lmin" inputmode="decimal" placeholder="Menor que" aria-label="Lucratividade menor que (%)"><input id="f-lmax" inputmode="decimal" placeholder="Maior que" aria-label="Lucratividade maior que (%)"></div></div>
       <div class="filtro">Preço de venda (R$)<div class="par"><input id="f-pmin" inputmode="decimal" placeholder="De" aria-label="Preço de venda a partir de"><input id="f-pmax" inputmode="decimal" placeholder="Até" aria-label="Preço de venda até"></div></div>
@@ -338,7 +338,7 @@
     const out = [];
     const pend = base.filter((v) => v.pendente);
     estado.pendentesIds = pend.map((v) => v.id);
-    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: 'Aparecem com o selo "sem comissão/frete" e entram zeradas (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.', botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
+    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: 'Aparecem com o selo "sem comissão/frete" e entram zeradas (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.' + U.motivoPendentes(pend, estado.ultimaBusca), botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
     const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push({ ...i, marketplace: v.marketplace, conta: v.conta }); }));
     estado.semCustoLista = U.semCustoPorSku(itensSemCusto);
     if (itensSemCusto.length) {
@@ -460,13 +460,14 @@
         const ids = estado.pendentesIds || [];
         const r = await U.buscarCustosAgora(ids, b);
         U.statusDoBotao(b, `${U.num(r.ok)} ${r.ok === 1 ? 'venda atualizada' : 'vendas atualizadas'}${r.falhas.length ? ` · ${U.num(r.falhas.length)} ainda sem dado no marketplace (${U.esc(r.falhas[0].erro)})` : ''}. Atualizando a tela…`);
+        estado.ultimaBusca = { em: Date.now(), ok: r.ok, falhas: r.falhas };
         await carregar(); return;
       }
       if (acao === 'informar-custos') {
         U.abrirCustosSku(estado.semCustoLista || [], async (_, n) => { await carregar(); });
         return;
       }
-      if (acao === 'so-pagas') { el('f-pag').value = 'confirmado'; el('f-pag').dispatchEvent(new Event('change')); return; }
+      if (acao === 'so-pagas') { U.soPagas(); return; }
     } catch (e) { U.statusDoBotao(b, 'Não foi possível: ' + e.message); }
   });
 
