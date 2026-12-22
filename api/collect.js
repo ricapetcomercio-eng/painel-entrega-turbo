@@ -725,6 +725,7 @@ async function enriquecerDevolucoes(conta, erros) {
         claimId: info.claim_id,
         status: info.status,
         reasonId: info.reason_id,
+        reembolsado: info.reembolsado,
       });
       if (marcou) atualizados++;
     }
@@ -758,6 +759,7 @@ async function enriquecerDevolucoesShopee(loja, erros) {
         claimId: info.return_sn,
         status: info.status,
         reasonId: info.reason,
+        reembolsado: info.reembolsado,
       });
       if (marcou) atualizados++;
     }
