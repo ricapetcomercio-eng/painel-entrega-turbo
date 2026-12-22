@@ -234,8 +234,8 @@
 </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<script src="assets/relatorios-calc.js?v=20261221b"></script>
-<script src="assets/relatorios-ui.js?v=20261221b"></script>
+<script src="assets/relatorios-calc.js?v=20261222a"></script>
+<script src="assets/relatorios-ui.js?v=20261222a"></script>
 <script>
 (function () {
   const U = window.RelUI, C = window.RelatoriosCalc;
@@ -433,7 +433,7 @@
       if (acao === 'informar-custos') { U.abrirCustosSku(estado.semCustoLista || [], async () => { await carregar(); }); return; }
       if (acao === 'so-pagas') {
         // Sem depender de U.soPagas: se o navegador ainda tiver o relatorios-ui.js antigo, o botão funciona igual.
-        el('f-pag').value = 'confirmado'; el('f-shopee').value = 'pagos'; render();
+        el('f-pag').value = 'confirmado'; el('f-shopee').value = 'pagos'; salvarStatus(); render();
         return;
       }
     } catch (e) { U.statusDoBotao(b, 'Não foi possível: ' + e.message); }
@@ -519,6 +519,17 @@
   });
   document.querySelectorAll('[data-magr]').forEach((b) => b.addEventListener('click', () => { estado.magr = b.dataset.magr; document.querySelectorAll('[data-magr]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderMetas(); }));
 
+  // Ricardo, 22/12/2026 ("as canceladas não saem"): abre sem as canceladas (só as
+  // pagas) e guarda a escolha dos filtros de status neste navegador.
+  const CHAVE_STATUS = 'ricapet_relatorios_status';
+  function salvarStatus() { try { localStorage.setItem(CHAVE_STATUS, JSON.stringify({ pag: el('f-pag').value, sh: el('f-shopee').value })); } catch (_) { /* sem localStorage */ } }
+  (function () {
+    let s = null; try { s = JSON.parse(localStorage.getItem(CHAVE_STATUS)); } catch (_) { /* sem localStorage */ }
+    const ok = (sel, v) => v && [...el(sel).options].some((o) => o.value === v);
+    el('f-pag').value = s && ok('f-pag', s.pag) ? s.pag : 'confirmado';
+    el('f-shopee').value = s && ok('f-shopee', s.sh) ? s.sh : 'pagos';
+    ['f-pag', 'f-shopee'].forEach((id) => el(id).addEventListener('change', salvarStatus));
+  })();
   carregar();
   carregarMetas();
 })();
