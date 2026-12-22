@@ -997,6 +997,17 @@ coluna de motivo nem filtro nenhum.
   devolução (o fluxo normal de coleta de pedidos não sabe nada sobre
   devolução/reclamação — só quem grava isso é `enriquecerDevolucoes`).
 
+## Saldo de Estoque: conta linha a linha (`public/estoque-saldo.html`, dez/2026)
+
+Pedido do Ricardo: ver por produto "contado em [data] − vendidos + devolvidos =
+saldo", e o antes/depois de um recálculo com a regra de kit do PR #279.
+`?tipo=estoque-calculo` (`api/debug.js`, sessão + página `estoque`) chama
+`lib/estoqueCalculo.js`: lê a contagem do JSONBin (data por célula), o
+`estoque_saldo` e só as linhas de `estoque_baixas` aplicadas ou revertidas
+depois da contagem mais antiga (índices `aplicado_em`/`revertido_em`, criados
+na 1ª chamada). Só leitura; a soma é feita no navegador. Clique na linha abre
+a lista de pedidos. Detalhe da regra: skill `ricapet-estoque`, regras §3.
+
 ## Fechamento Mensal (`public/fechamento.html`, out/2026)
 
 Painel do fechamento mensal que o Ricardo faz no próprio computador
@@ -1339,6 +1350,13 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
   - erro ao carregar → "Tentar de novo".
   Venda antiga sem `item_id` é ligada ao anúncio pelo SKU quando o SKU está
   em um anúncio só daquela conta.
+  Venda **sem SKU** cujo anúncio tem SKU hoje (Ricardo, 22/12/2026: "estes
+  anúncios já têm SKU") recebe o SKU do anúncio na leitura
+  (`skuPeloAnuncio` em `api/analytics-todos-data.js`): pela variação gravada
+  no pedido (`itens[].variacao_id`, gravado desde 22/12/2026), pelo anúncio
+  com um SKU só, ou pelo nome da variação contido no título (só se sobrar
+  um). Pedidos novos também guardam `seller_custom_field` do ML quando
+  `seller_sku` vem vazio. Sem certeza, continua "sem SKU".
 
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 

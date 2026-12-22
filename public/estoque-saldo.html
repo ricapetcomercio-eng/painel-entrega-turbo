@@ -26,11 +26,11 @@
   .sidebar-submenu { margin: 2px 0 8px 14px; padding-left: 10px; border-left: 2px solid var(--sidebar-border); }
   .sidebar-submenu.oculto { display: none; }
 
-  .shell { max-width: 900px; margin: 0 auto; padding: 20px 20px 60px; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 20px 60px; }
 
   /* header — mesmo padrão usado em Ponto/Bipagem/Acessos */
   header { position: sticky; top: 0; z-index: 5; background: var(--page-bg); border-bottom: 1px solid var(--border); }
-  .hrow { max-width: 900px; margin: 0 auto; padding: 0 20px; min-height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hrow { max-width: 1320px; margin: 0 auto; padding: 0 20px; min-height: 64px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .hrow h1 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 700; margin: 0; margin-right: auto; color: var(--ink); display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
   .h-title-row { display: flex; align-items: center; gap: 9px; }
   .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--ink-muted); letter-spacing: 0.01em; }
@@ -68,6 +68,27 @@
   .updated-cell { color: var(--ink-muted); font-size: 12px; }
 
   .error-note { text-align: center; padding: 30px; color: var(--danger-text); font-size: 14px; }
+
+
+  /* "Ver a conta" (dez/2026): contagem − baixas + estornos = esperado. */
+  .tabela-wrap { overflow-x: auto; }
+  tbody tr.clicavel { cursor: pointer; }
+  tbody tr.clicavel:hover td { background: var(--bg-card-2); }
+  tbody tr.clicavel:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+  td.dif-pos { color: var(--warning-text); }
+  td.dif-neg { color: var(--danger-text); }
+  td.sub { color: var(--ink-muted); font-size: 11.5px; font-weight: 500; }
+  th.grupo-novo, td.grupo-novo { border-left: 2px solid var(--border); }
+  .nota-calc { font-size: 11.5px; color: var(--ink-muted); margin: 4px 0 12px; line-height: 1.5; }
+  #alerta-calc .alert { margin-bottom: 12px; }
+  .modal.modal-conta { max-width: min(760px, 94vw); width: 760px; }
+  .modal-conta h2 { font-size: 15px; margin: 0 0 4px; }
+  .conta-linhas { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-size: 13px; margin: 12px 0; max-width: 460px; }
+  .conta-linhas .v { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+  .conta-linhas .total { border-top: 1px solid var(--border); padding-top: 4px; font-weight: 700; }
+  .conta-lista { max-height: 340px; overflow: auto; }
+  .conta-lista table { font-size: 12px; width: 100%; }
+  .conta-lista td, .conta-lista th { padding: 5px 8px; }
 
   footer.foot { text-align: center; font-size: 12px; color: var(--ink-muted); margin-top: 24px; }
   footer.foot a { color: var(--accent); }
@@ -208,7 +229,7 @@
 <div class="conteudo-principal">
 <header>
   <div class="hrow">
-    <h1><span class="h-title-row">Saldo de Estoque</span><span class="h-sub">Calculado automaticamente a partir da última contagem física</span></h1>
+    <h1><span class="h-title-row">Saldo de Estoque</span><span class="h-sub">Última contagem física − vendas + devoluções, linha por linha</span></h1>
     <input type="text" id="filtro" placeholder="Filtrar por produto ou cor…">
     <label class="checkbox-label"><input type="checkbox" id="so-negativos"> Só saldo ≤ 0</label>
     <button class="refresh-btn" id="refresh-btn">↻ Atualizar</button>
@@ -216,6 +237,8 @@
 </header>
 <div class="shell">
   <div class="kpi-row" id="kpi-row"></div>
+  <div id="alerta-calc" aria-live="polite"></div>
+  <p class="nota-calc" id="nota-calc"></p>
 
   <div id="conteudo"><div class="loading-note">Carregando…</div></div>
 
@@ -226,6 +249,13 @@
 </div>
 </div>
 </div><!-- fecha #tela-painel -->
+
+<div class="modal-backdrop" id="conta-fundo"></div>
+<div class="modal modal-conta" id="conta-modal" role="dialog" aria-modal="true" aria-labelledby="conta-titulo">
+  <h2 id="conta-titulo">Conta do saldo</h2>
+  <div id="conta-corpo"></div>
+  <div class="modal-acoes"><button type="button" class="btn" id="conta-fechar">Fechar</button></div>
+</div>
 
 <script>
 (function(){
@@ -284,20 +314,104 @@
     });
   }
 
+  // ---- "Ver a conta": contagem física − saídas + estornos = esperado ----
+  // Dados de /api/debug?tipo=estoque-calculo (só leitura, lib/estoqueCalculo.js).
+  let calc = null;        // resposta da rota
+  let contas = null;      // Map chave -> conta calculada
+  let erroCalc = null;
+
+  const k3 = (i) => `${i.produto}|${i.cor}|${i.tamanho}`;
+  const fmtN = (n) => (n == null ? '—' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
+  const fmtSinal = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmtN(Math.abs(n));
+  function fmtDia(iso){
+    if(!iso) return '—';
+    const d = new Date(iso); if(isNaN(d)) return '—';
+    return d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  }
+  function fmtDiaHora(iso){
+    if(!iso) return '—';
+    const d = new Date(iso); if(isNaN(d)) return '—';
+    return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  function esc(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+
+  function montarContas(c){
+    const mapa = new Map();
+    const pegar = (k) => {
+      if(!mapa.has(k)){
+        const [produto, cor, tamanho] = k.split('|');
+        mapa.set(k, { produto, cor, tamanho, contado: null, contado_em: null, saldo_atual: null,
+          saidas: 0, estornos: 0, lista: [], saidasNova: 0, estornosNova: 0, listaNova: [] });
+      }
+      return mapa.get(k);
+    };
+    c.itens.forEach((i) => Object.assign(pegar(k3(i)), { contado: i.contado, contado_em: i.contado_em, saldo_atual: i.saldo_atual }));
+    const inicio = (conta) => conta.contado_em || c.desde || '';
+    c.baixas.forEach(([pedido, item, kAtual, sku, qtd, aplicado, revertido, kNova, qtdNova]) => {
+      const reg = (conta, q, chaveLista, chaveSai, chaveEst) => {
+        const t = inicio(conta);
+        const saiu = !!aplicado && aplicado >= t;
+        const voltou = !!revertido && revertido >= t;
+        if(!saiu && !voltou) return;
+        if(saiu) conta[chaveSai] += q;
+        if(voltou) conta[chaveEst] += q;
+        conta[chaveLista].push({ pedido, sku, q, aplicado, revertido, saiu, voltou });
+      };
+      reg(pegar(kAtual), qtd, 'lista', 'saidas', 'estornos');
+      reg(pegar(kNova || kAtual), qtdNova, 'listaNova', 'saidasNova', 'estornosNova');
+    });
+    mapa.forEach((conta) => {
+      const base = conta.contado || 0;
+      conta.esperado = base - conta.saidas + conta.estornos;
+      conta.diferenca = conta.saldo_atual == null ? null : Math.round((conta.saldo_atual - conta.esperado) * 100) / 100;
+      conta.novo = base - conta.saidasNova + conta.estornosNova;
+    });
+    return mapa;
+  }
+
   function renderKpis(dado){
     const negativos = dado.saldo.filter(r => r.saldo < 0).length;
+    let extra = '';
+    if(contas){
+      const comDif = [...contas.values()].filter((c) => c.diferenca).length;
+      const mudam = [...contas.values()].filter((c) => Math.round((c.novo - c.esperado) * 100) !== 0).length;
+      extra = `
+      <div class="kpi"><div class="k-label">Última contagem salva</div><div class="k-value">${fmtDia(calc.contagem_atualizada_em)}</div></div>
+      <div class="kpi ${comDif > 0 ? 'warn' : ''}"><div class="k-label">Saldo ≠ conta</div><div class="k-value">${comDif}</div></div>
+      <div class="kpi ${mudam > 0 ? 'warn' : ''}"><div class="k-label">Mudam com a regra nova</div><div class="k-value">${mudam}</div></div>`;
+    }
     document.getElementById('kpi-row').innerHTML = `
       <div class="kpi"><div class="k-label">Produtos/cor/tamanho</div><div class="k-value">${dado.total_produtos}</div></div>
       <div class="kpi ${negativos > 0 ? 'danger' : ''}"><div class="k-label">Com saldo negativo</div><div class="k-value">${negativos}</div></div>
-      <div class="kpi ${dado.vendas_nao_mapeadas > 0 ? 'warn' : ''}"><div class="k-label">Vendas sem mapeamento</div><div class="k-value">${dado.vendas_nao_mapeadas}</div></div>
+      <div class="kpi ${dado.vendas_nao_mapeadas > 0 ? 'warn' : ''}"><div class="k-label">Vendas sem mapeamento</div><div class="k-value">${dado.vendas_nao_mapeadas}</div></div>${extra}
     `;
   }
 
+  function renderAvisos(){
+    const caixa = document.getElementById('alerta-calc');
+    const nota = document.getElementById('nota-calc');
+    if(erroCalc){
+      caixa.innerHTML = `<div class="alert danger" role="alert"><div><b>Não deu para montar a conta do saldo</b><p>${esc(erroCalc)}. A tabela abaixo mostra só o saldo atual. Clique em ↻ Atualizar para tentar de novo.</p></div></div>`;
+      nota.textContent = '';
+      return;
+    }
+    caixa.innerHTML = '';
+    if(!calc){ nota.textContent = ''; return; }
+    nota.innerHTML = `Conta de cada linha: <b>contado</b> na contagem física (data da última vez que aquela célula foi salva) <b>− peças vendidas</b> depois disso <b>+ peças que voltaram</b> (venda cancelada ou devolvida) <b>= esperado</b>. "Diferença" é o saldo atual menos o esperado: aparece quando o saldo foi mudado por outro caminho (importação da contagem ou da planilha numa data diferente). "Com a regra nova" refaz as baixas com a regra de kit que entrou em ${fmtDiaHora(calc.corte_regra_kit)} (kit baixa todas as peças e cai na linha certa do catálogo). Nada é gravado: é só a conta. Clique numa linha para ver os pedidos.`;
+  }
+
+  function linhasDaTabela(){
+    if(contas){
+      return [...contas.values()].map((c) => ({ ...c, saldo: c.saldo_atual == null ? 0 : c.saldo_atual }));
+    }
+    return ultimoDado ? ultimoDado.saldo : [];
+  }
+
   function renderTabela(){
-    if(!ultimoDado){ return; }
+    if(!ultimoDado && !contas){ return; }
     const filtro = document.getElementById('filtro').value.trim().toLowerCase();
     const soNegativos = document.getElementById('so-negativos').checked;
-    let linhas = ordenar(ultimoDado.saldo);
+    let linhas = ordenar(linhasDaTabela());
     if(filtro){
       linhas = linhas.filter(r => (r.produto + ' ' + r.cor).toLowerCase().includes(filtro));
     }
@@ -309,37 +423,119 @@
       wrap.innerHTML = '<div class="empty-note">Nenhum produto encontrado com esse filtro.</div>';
       return;
     }
+    if(!contas){
+      const linhasHtml = linhas.map(r => {
+        const classe = r.saldo < 0 ? 'negativo' : (r.saldo === 0 ? 'zerado' : '');
+        const tamanhoLabel = r.tamanho === '-' ? 'única' : r.tamanho;
+        return `<tr class="${classe}"><td>${esc(r.produto)}</td><td>${esc(r.cor)}</td><td>${esc(tamanhoLabel)}</td><td class="num">${r.saldo}</td><td class="updated-cell">${fmtData(r.atualizado_em)}</td></tr>`;
+      }).join('');
+      wrap.innerHTML = `<table><thead><tr><th>Produto</th><th>Cor</th><th>Tamanho</th><th>Saldo</th><th>Atualizado</th></tr></thead><tbody>${linhasHtml}</tbody></table>`;
+      return;
+    }
     const linhasHtml = linhas.map(r => {
       const classe = r.saldo < 0 ? 'negativo' : (r.saldo === 0 ? 'zerado' : '');
       const tamanhoLabel = r.tamanho === '-' ? 'única' : r.tamanho;
-      return `<tr class="${classe}">
-        <td>${r.produto}</td>
-        <td>${r.cor}</td>
-        <td>${tamanhoLabel}</td>
-        <td class="num">${r.saldo}</td>
-        <td class="updated-cell">${fmtData(r.atualizado_em)}</td>
+      const dif = r.diferenca;
+      const difCls = dif > 0 ? 'dif-pos' : dif < 0 ? 'dif-neg' : '';
+      const mudou = Math.round((r.novo - r.esperado) * 100) !== 0;
+      const k = esc(k3(r));
+      return `<tr class="${classe} clicavel" tabindex="0" data-k="${k}" aria-label="Ver a conta de ${esc(r.produto)} ${esc(r.cor)} ${esc(tamanhoLabel)}">
+        <td>${esc(r.produto)}</td>
+        <td>${esc(r.cor)}</td>
+        <td>${esc(tamanhoLabel)}</td>
+        <td class="num">${r.contado == null ? '—' : fmtN(r.contado)}</td>
+        <td class="sub">${r.contado == null ? 'fora da contagem' : fmtDia(r.contado_em)}</td>
+        <td class="num">${r.saidas ? '−' + fmtN(r.saidas) : '0'}</td>
+        <td class="num">${r.estornos ? '+' + fmtN(r.estornos) : '0'}</td>
+        <td class="num">${fmtN(r.esperado)}</td>
+        <td class="num">${r.saldo_atual == null ? '—' : fmtN(r.saldo_atual)}</td>
+        <td class="num ${difCls}">${dif == null ? '—' : dif ? fmtSinal(dif) : '0'}</td>
+        <td class="num grupo-novo">${fmtN(r.novo)}${mudou ? ` <span class="sub">(${fmtSinal(r.novo - r.esperado)})</span>` : ''}</td>
       </tr>`;
     }).join('');
-    wrap.innerHTML = `
-      <table>
-        <thead><tr><th>Produto</th><th>Cor</th><th>Tamanho</th><th>Saldo</th><th>Atualizado</th></tr></thead>
+    wrap.innerHTML = `<div class="tabela-wrap"><table>
+        <thead><tr><th>Produto</th><th>Cor</th><th>Tamanho</th><th>Contado</th><th>Em</th><th>− Vendidas</th><th>+ Voltaram</th><th>= Esperado</th><th>Saldo atual</th><th>Diferença</th><th class="grupo-novo">Com a regra nova</th></tr></thead>
         <tbody>${linhasHtml}</tbody>
-      </table>
-    `;
+      </table></div>`;
+  }
+
+  // Janela com a conta e os pedidos de uma linha.
+  function abrirConta(k){
+    const c = contas && contas.get(k);
+    if(!c) return;
+    const tam = c.tamanho === '-' ? 'única' : c.tamanho;
+    const lista = (itens, titulo) => {
+      if(!itens.length) return `<p class="nota-calc">${titulo}: nenhum pedido desde a contagem.</p>`;
+      const ord = [...itens].sort((a, b) => String(b.aplicado || '').localeCompare(String(a.aplicado || '')));
+      return `<p class="nota-calc"><b>${titulo}</b> (${ord.length})</p><div class="conta-lista"><table>
+        <thead><tr><th>Pedido</th><th>SKU</th><th>Peças</th><th>Baixado em</th><th>Situação</th></tr></thead>
+        <tbody>${ord.map((b) => `<tr>
+          <td>${esc(String(b.pedido).replace(/^(mercado_livre|shopee):/, (m, mk) => (mk === 'shopee' ? 'Shopee ' : 'ML ')))}</td>
+          <td>${esc(b.sku || '—')}</td>
+          <td class="num">${fmtN(b.q)}</td>
+          <td>${b.saiu ? fmtDiaHora(b.aplicado) : '<span class="sub">antes da contagem</span>'}</td>
+          <td>${b.revertido != null ? `<span class="badge info">voltou ${b.revertido ? fmtDiaHora(b.revertido) : ''}</span>` : '<span class="badge neutral">vendido</span>'}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+    };
+    const mudou = Math.round((c.novo - c.esperado) * 100) !== 0;
+    document.getElementById('conta-titulo').textContent = `${c.produto} · ${c.cor} · ${tam}`;
+    document.getElementById('conta-corpo').innerHTML = `
+      <div class="conta-linhas">
+        <span>Contado na contagem física${c.contado == null ? ' (linha fora da contagem, conta como 0)' : ` em ${fmtDiaHora(c.contado_em)}`}</span><span class="v">${fmtN(c.contado || 0)}</span>
+        <span>− Peças vendidas depois</span><span class="v">−${fmtN(c.saidas)}</span>
+        <span>+ Peças que voltaram (cancelado/devolvido)</span><span class="v">+${fmtN(c.estornos)}</span>
+        <span class="total">= Saldo esperado</span><span class="v total">${fmtN(c.esperado)}</span>
+        <span>Saldo atual no sistema</span><span class="v">${c.saldo_atual == null ? '—' : fmtN(c.saldo_atual)}</span>
+        <span>Diferença</span><span class="v">${c.diferenca == null ? '—' : fmtSinal(c.diferenca) || '0'}</span>
+        <span class="total">Com a regra nova</span><span class="v total">${fmtN(c.novo)}</span>
+      </div>
+      ${lista(c.lista, 'Baixas como estão hoje')}
+      ${mudou ? lista(c.listaNova, 'Baixas com a regra nova') : ''}`;
+    document.getElementById('conta-fundo').classList.add('aberto');
+    document.getElementById('conta-modal').classList.add('aberto');
+    document.getElementById('conta-fechar').focus();
+  }
+  function fecharConta(){
+    document.getElementById('conta-fundo').classList.remove('aberto');
+    document.getElementById('conta-modal').classList.remove('aberto');
+  }
+  document.getElementById('conta-fechar').addEventListener('click', fecharConta);
+  document.getElementById('conta-fundo').addEventListener('click', fecharConta);
+  document.addEventListener('keydown', (e) => { if(e.key === 'Escape') fecharConta(); });
+  document.getElementById('conteudo').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr.clicavel'); if(tr) abrirConta(tr.dataset.k);
+  });
+  document.getElementById('conteudo').addEventListener('keydown', (e) => {
+    if(e.key !== 'Enter' && e.key !== ' ') return;
+    const tr = e.target.closest('tr.clicavel'); if(tr){ e.preventDefault(); abrirConta(tr.dataset.k); }
+  });
+
+  async function carregarCalculo(){
+    try {
+      const token = sessaoAtual && sessaoAtual.token;
+      const resp = await fetch('/api/debug?tipo=estoque-calculo&token=' + encodeURIComponent(token || ''));
+      const json = await resp.json().catch(() => ({}));
+      if(!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+      calc = json; contas = montarContas(json); erroCalc = null;
+    } catch(e){
+      console.error('Erro ao montar a conta do saldo:', e);
+      calc = null; contas = null; erroCalc = e.message || String(e);
+    }
   }
 
   async function carregar(){
     document.getElementById('conteudo').innerHTML = '<div class="loading-note">Carregando…</div>';
     try {
-      const resp = await fetch(ESTOQUE_SALDO_URL);
+      const [resp] = await Promise.all([fetch(ESTOQUE_SALDO_URL), carregarCalculo()]);
       const json = await resp.json();
       if(!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
       ultimoDado = json;
       renderKpis(json);
+      renderAvisos();
       renderTabela();
     } catch(e){
       console.error('Erro ao carregar saldo:', e);
-      document.getElementById('conteudo').innerHTML = '<div class="error-note">⚠ Erro ao carregar o saldo: ' + (e.message || e) + '</div>';
+      document.getElementById('conteudo').innerHTML = '<div class="error-note">⚠ Erro ao carregar o saldo: ' + esc(e.message || e) + '</div>';
     }
   }
 
