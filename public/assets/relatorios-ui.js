@@ -378,12 +378,12 @@
     // Com SKU, ou sem SKU mas com anúncio/título para guardar o custo.
     const comSku = itens.filter((i) => i.sku || i.chave).map((i) => i.sku ? i : { ...i, sku: i.chave, rotulo: (i.item_id ? `Anúncio ${i.item_id} (sem SKU)` : 'Anúncio sem SKU') + (i.onde ? ` · ${i.onde}` : '') });
     caixa.innerHTML = `<h3 id="rel-custos-titulo" style="margin:0 0 4px;font-size:15px">Informar custo dos produtos</h3>
-      <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">Custo por unidade (R$). Vale na hora em todas as telas de Relatórios, só para estes SKUs; a TABELA_AUXILIAR continua valendo para os outros.${semSku ? ` ${num(semSku)} ${semSku === 1 ? 'venda/anúncio não tem' : 'vendas/anúncios não têm'} SKU no marketplace e não ${semSku === 1 ? 'pode' : 'podem'} receber custo aqui: cadastre o SKU no anúncio.` : ''}</p>
+      <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">Custo por unidade (R$). Vale na hora em todas as telas de Relatórios. A planilha enviada aqui guarda todos os SKUs dela, mesmo os que não estão nesta lista; quando a TABELA_AUXILIAR tem custo, vale o da TABELA.${semSku ? ` ${num(semSku)} ${semSku === 1 ? 'venda/anúncio não tem' : 'vendas/anúncios não têm'} SKU no marketplace e não ${semSku === 1 ? 'pode' : 'podem'} receber custo aqui: cadastre o SKU no anúncio.` : ''}</p>
       ${comSku.length ? `<div class="rel-custos-planilha" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px">
         <button type="button" class="btn" id="rel-custos-baixar">Baixar planilha (Excel)</button>
         <button type="button" class="btn" id="rel-custos-enviar">Enviar planilha preenchida</button>
         <input type="file" id="rel-custos-arquivo" accept=".xlsx,.xls,.csv" hidden>
-        <span style="font-size:11.5px;color:var(--text-secondary)">Baixe, preencha a coluna "Custo (R$)" no Excel e envie de volta. Confira e clique em Salvar custos.</span>
+        <span style="font-size:11.5px;color:var(--text-secondary)">Baixe, preencha a coluna "Custo (R$)" e envie de volta (ou envie sua planilha com as colunas SKU e Custo). Depois clique em Salvar custos.</span>
       </div>` : ''}
       <div class="rel-custos-lista"><table style="width:100%;border-collapse:collapse"><tbody>${comSku.map((i, ix) => `<tr><td><b>${esc(i.rotulo || i.sku)}</b><span class="sub">${esc(i.produto || '')}${i.vendas ? ' · ' + num(i.vendas) + (i.vendas === 1 ? ' ocorrência' : ' ocorrências') : ''}</span></td><td style="text-align:right"><label class="sr-only" for="rel-custo-${ix}">Custo de ${esc(i.rotulo || i.sku)}</label><input id="rel-custo-${ix}" class="rel-input" inputmode="decimal" data-sku="${esc(i.sku)}" placeholder="R$ 0,00"></td></tr>`).join('') || '<tr><td>Nenhum SKU para informar.</td></tr>'}</tbody></table></div>
       <p id="rel-custos-status" class="updated-note" aria-live="polite" style="margin:8px 0 0"></p>
@@ -392,6 +392,7 @@
     (caixa.querySelector('input') || caixa.querySelector('#rel-custos-cancelar')).focus();
     caixa.querySelector('#rel-custos-cancelar').onclick = fechar;
     const st = caixa.querySelector('#rel-custos-status');
+    let extras = {}; // custos da planilha para SKUs que não estão nesta lista
     if (comSku.length) {
       // Planilha: baixa os SKUs sem custo e lê de volta a coluna de custo.
       // Só preenche os campos; quem grava é o "Salvar custos", depois de conferir.
@@ -437,12 +438,15 @@
             return parecidos && parecidos.size === 1 ? exato.get([...parecidos][0]) : null;
           };
           let preenchidos = 0, invalidos = 0, foraDaLista = 0;
+          extras = {};
           linhas.slice(iCab + 1).forEach((l) => {
             const sku = l[cSku] == null ? '' : String(l[cSku]).trim(); const v = l[cCusto];
             if (!sku || v == null || String(v).trim() === '') return;
             const campos = acharCampos(sku);
-            if (!campos) { foraDaLista += 1; return; }
             const n = typeof v === 'number' ? v : lerNumero(String(v).replace(/^R\$\s*/i, ''));
+            // SKU que não está nesta lista também é guardado (Ricardo, 22/12/2026: enviar a
+            // planilha uma vez só, em qualquer tela). Vale onde a TABELA_AUXILIAR não tiver custo.
+            if (!campos) { if (n != null && !Number.isNaN(n) && n >= 0 && /^[^\u0000-\u001f\u007f<>]{1,160}$/.test(sku) && !['__proto__', 'constructor', 'prototype'].includes(sku)) { extras[sku] = Math.round(n * 100) / 100; foraDaLista += 1; } return; }
             if (n == null || Number.isNaN(n) || n < 0) { invalidos += 1; campos.forEach((inp) => inp.setAttribute('aria-invalid', 'true')); return; }
             campos.forEach((inp) => { inp.value = numBR(Math.round(n * 100) / 100); inp.removeAttribute('aria-invalid'); }); preenchidos += 1;
           });
@@ -450,7 +454,7 @@
             ? `${num(preenchidos)} ${preenchidos === 1 ? 'custo preenchido' : 'custos preenchidos'} pela planilha. Confira e clique em Salvar custos.`
             : 'Nenhum custo preenchido na planilha.';
           if (invalidos) st.textContent += ` ${num(invalidos)} com valor inválido (marcados).`;
-          if (foraDaLista) st.textContent += ` ${num(foraDaLista)} ${foraDaLista === 1 ? 'SKU não está' : 'SKUs não estão'} nesta lista (ignorados).`;
+          if (foraDaLista) st.textContent = (preenchidos ? st.textContent.replace(' Confira e clique em Salvar custos.', '') : '') + ` ${num(foraDaLista)} ${foraDaLista === 1 ? 'SKU de fora desta lista também será salvo' : 'SKUs de fora desta lista também serão salvos'} (valem em todas as telas). Clique em Salvar custos.`;
         } catch (e) { st.textContent = 'Não foi possível ler a planilha: ' + e.message; }
       };
     }
@@ -463,6 +467,7 @@
         inp.removeAttribute('aria-invalid'); custos[inp.dataset.sku.trim()] = n;
       });
       if (erro) { st.textContent = 'Confira os campos marcados (valor em reais, ex.: 12,50).'; return; }
+      Object.entries(extras).forEach(([k, v]) => { if (!(k in custos)) custos[k] = v; });
       if (!Object.keys(custos).length) { st.textContent = 'Preencha pelo menos um custo.'; return; }
       st.textContent = 'Salvando…';
       try {

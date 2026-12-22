@@ -1328,8 +1328,10 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
     `relatorios-ui.js`); só vale quando o item não tem SKU; entra em `montarVendasPeriodo` (Relatórios e
     Lucro por venda) e na Lucratividade;
     a janela tem "Baixar planilha (Excel)" (SKU, Produto, Ocorrências, Custo)
-    e "Enviar planilha preenchida", que só preenche os campos pela coluna
-    SKU (quem grava é o "Salvar custos"; SKU exato primeiro, maiúscula/
+    e "Enviar planilha preenchida", que preenche os campos pela coluna
+    SKU e, desde 22/12/2026 (Ricardo: "enviar uma única vez em qualquer
+    painel"), guarda também os SKUs da planilha que não estão na lista da tela
+    (quem grava é o "Salvar custos"; SKU exato primeiro, maiúscula/
     minúscula só quando não há outro parecido — `Coletor65x53_Azul` ≠
     `_azul`; salva em partes de 200, servidor aceita até 500 por chamada e
     SKU com parênteses/acento/+, sem espaço nas pontas); SheetJS 0.18.5 do cdnjs, carregado
