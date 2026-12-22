@@ -122,6 +122,8 @@ vercel.json               {} — vazio de propósito (sem cron nativo)
   configurado, `tv.html` e `index.html` **precisam** ser abertos com
   `?token=...` na URL (o front repassa pra API), senão a tela fica zerada
   (401 silencioso).
+- `DASHBOARD_TOKEN_NOVO` — opcional; segunda senha aceita, para trocar a
+  senha sem apagar a TV (`docs/troca-senha-tv.md`).
 - `PENDENCIAS_ML_SECRET` — secret próprio de `/api/pendencias-ml`.
 - `ESTOQUE_PUBLIC_SECRET` — secret das rotas públicas de estoque.
 - `APPMAX_WEBHOOK_SECRET` — webhook da Appmax.

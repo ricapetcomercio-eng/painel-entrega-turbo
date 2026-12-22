@@ -30,8 +30,11 @@ module.exports = async (req, res) => {
       return;
     }
   } else {
-    const token = process.env.DASHBOARD_TOKEN;
-    if (token && req.query.token !== token) {
+    // Troca de senha sem apagar a TV: enquanto as duas variáveis existirem,
+    // valem a antiga e a nova. Apagar DASHBOARD_TOKEN mata a antiga e a rota
+    // continua protegida pela nova (passo a passo: docs/troca-senha-tv.md).
+    const aceitos = [process.env.DASHBOARD_TOKEN, process.env.DASHBOARD_TOKEN_NOVO].filter(Boolean);
+    if (aceitos.length && !aceitos.includes(req.query.token)) {
       res.status(401).json({ error: 'Não autorizado' });
       return;
     }
@@ -41,7 +44,12 @@ module.exports = async (req, res) => {
   const dadosFlex = await kvGet('entrega_turbo:ultima_coleta_flex');
   const dadosShopeeTodos = await kvGet('entrega_turbo:ultima_coleta_shopee_todos');
   const dadosMlTodos = await kvGet('entrega_turbo:ultima_coleta_ml_todos');
-  const dadosProjecaoFinanceira = await kvGet('entrega_turbo:ultima_coleta_projecao_financeira');
+  // Dado financeiro só com login E permissão da página Fluxo de Caixa. Antes
+  // ia para qualquer chamada, inclusive a da TV, que só usa a senha do link.
+  const podeVerFinanceiro = !!sessao && pagina === 'projecao-financeira';
+  const dadosProjecaoFinanceira = podeVerFinanceiro
+    ? await kvGet('entrega_turbo:ultima_coleta_projecao_financeira')
+    : null;
   const atrasoSemana = await kvGet('entrega_turbo:atraso_semana');
 
   // Site automático via Appmax (webhook, ver api/debug.js?tipo=appmax-
@@ -54,7 +62,7 @@ module.exports = async (req, res) => {
   // no relógio do servidor (mesmo cuidado já documentado pro Omie).
   let siteAutomatico = null;
   let appmaxUltimoEvento = null;
-  if (pagina === 'projecao-financeira') {
+  if (podeVerFinanceiro) {
     const hojeLoja = dataFusoLoja(new Date());
     const ateLoja = dataFusoLoja(new Date(Date.now() + 29 * 86400000));
     siteAutomatico = await somarAppmaxPorDia(getDb(), hojeLoja, ateLoja);
