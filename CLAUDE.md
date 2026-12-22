@@ -997,6 +997,17 @@ coluna de motivo nem filtro nenhum.
   devolução (o fluxo normal de coleta de pedidos não sabe nada sobre
   devolução/reclamação — só quem grava isso é `enriquecerDevolucoes`).
 
+## Saldo de Estoque: conta linha a linha (`public/estoque-saldo.html`, dez/2026)
+
+Pedido do Ricardo: ver por produto "contado em [data] − vendidos + devolvidos =
+saldo", e o antes/depois de um recálculo com a regra de kit do PR #279.
+`?tipo=estoque-calculo` (`api/debug.js`, sessão + página `estoque`) chama
+`lib/estoqueCalculo.js`: lê a contagem do JSONBin (data por célula), o
+`estoque_saldo` e só as linhas de `estoque_baixas` aplicadas ou revertidas
+depois da contagem mais antiga (índices `aplicado_em`/`revertido_em`, criados
+na 1ª chamada). Só leitura; a soma é feita no navegador. Clique na linha abre
+a lista de pedidos. Detalhe da regra: skill `ricapet-estoque`, regras §3.
+
 ## Fechamento Mensal (`public/fechamento.html`, out/2026)
 
 Painel do fechamento mensal que o Ricardo faz no próprio computador

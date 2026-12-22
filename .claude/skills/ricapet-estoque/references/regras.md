@@ -73,6 +73,16 @@ troque a marca e anote a data/decisão aqui.
   e a aba "Estoque Ricapet" do Google Sheets (`importar-saldo-da-planilha`).
   ❓ qual é a oficial quando divergem.
 
+- ⚙️ **Conta do saldo na tela** (`estoque-saldo.html`, dez/2026, pedido do
+  Ricardo): por linha, contado no JSONBin (data = `atualizadoEm` da célula,
+  senão a data geral da contagem) − baixas com `aplicado_em` depois dessa
+  data + estornos com `revertido_em` depois dela = esperado; "Diferença" =
+  saldo atual − esperado. Coluna "Com a regra nova" refaz as baixas antigas
+  (antes de 22/12/2026 15:47:42 UTC, deploy do PR #279) com a coluna
+  UNIDADE e a linha do catálogo. Só leitura (`lib/estoqueCalculo.js`,
+  `?tipo=estoque-calculo`); não é o recálculo, que continua sendo decisão
+  do Ricardo.
+
 ## 4. Consumo (tela de reposição, `public/estoque.html`)
 
 - ⚙️ Fonte: relatórios de venda ML e Shopee importados (Excel), agregados
