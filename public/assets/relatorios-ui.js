@@ -360,8 +360,8 @@
     } finally { botao.disabled = false; }
   }
   /**
-   * Janela "Informar custos": um campo por SKU sem custo. Vale só para SKU sem
-   * custo na TABELA_AUXILIAR (a planilha continua valendo para os demais).
+   * Janela "Informar custos": um campo por SKU sem custo. O custo salvo aqui
+   * vale mais que o da TABELA_AUXILIAR (Ricardo, 22/12/2026).
    * itens: [{ sku, produto, vendas }].
    */
   function abrirCustosSku(itens, aoSalvar) {
@@ -378,7 +378,7 @@
     // Com SKU, ou sem SKU mas com anúncio/título para guardar o custo.
     const comSku = itens.filter((i) => i.sku || i.chave).map((i) => i.sku ? i : { ...i, sku: i.chave, rotulo: (i.item_id ? `Anúncio ${i.item_id} (sem SKU)` : 'Anúncio sem SKU') + (i.onde ? ` · ${i.onde}` : '') });
     caixa.innerHTML = `<h3 id="rel-custos-titulo" style="margin:0 0 4px;font-size:15px">Informar custo dos produtos</h3>
-      <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">Custo por unidade (R$). Vale na hora em todas as telas de Relatórios. A planilha enviada aqui guarda todos os SKUs dela, mesmo os que não estão nesta lista; quando a TABELA_AUXILIAR tem custo, vale o da TABELA.${semSku ? ` ${num(semSku)} ${semSku === 1 ? 'venda/anúncio não tem' : 'vendas/anúncios não têm'} SKU no marketplace e não ${semSku === 1 ? 'pode' : 'podem'} receber custo aqui: cadastre o SKU no anúncio.` : ''}</p>
+      <p style="margin:0 0 12px;font-size:12px;color:var(--text-secondary)">Custo por unidade (R$). Vale na hora em todas as telas de Relatórios. A planilha enviada aqui guarda todos os SKUs dela, mesmo os que não estão nesta lista; o custo enviado aqui vale mais que o da TABELA_AUXILIAR.${semSku ? ` ${num(semSku)} ${semSku === 1 ? 'venda/anúncio não tem' : 'vendas/anúncios não têm'} SKU no marketplace e não ${semSku === 1 ? 'pode' : 'podem'} receber custo aqui: cadastre o SKU no anúncio.` : ''}</p>
       ${comSku.length ? `<div class="rel-custos-planilha" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px">
         <button type="button" class="btn" id="rel-custos-baixar">Baixar planilha (Excel)</button>
         <button type="button" class="btn" id="rel-custos-enviar">Enviar planilha preenchida</button>
@@ -445,7 +445,7 @@
             const campos = acharCampos(sku);
             const n = typeof v === 'number' ? v : lerNumero(String(v).replace(/^R\$\s*/i, ''));
             // SKU que não está nesta lista também é guardado (Ricardo, 22/12/2026: enviar a
-            // planilha uma vez só, em qualquer tela). Vale onde a TABELA_AUXILIAR não tiver custo.
+            // planilha uma vez só, em qualquer tela). Vale mais que a TABELA_AUXILIAR.
             if (!campos) { if (n != null && !Number.isNaN(n) && n >= 0 && /^[^\u0000-\u001f\u007f<>]{1,160}$/.test(sku) && !['__proto__', 'constructor', 'prototype'].includes(sku)) { extras[sku] = Math.round(n * 100) / 100; foraDaLista += 1; } return; }
             if (n == null || Number.isNaN(n) || n < 0) { invalidos += 1; campos.forEach((inp) => inp.setAttribute('aria-invalid', 'true')); return; }
             campos.forEach((inp) => { inp.value = numBR(Math.round(n * 100) / 100); inp.removeAttribute('aria-invalid'); }); preenchidos += 1;

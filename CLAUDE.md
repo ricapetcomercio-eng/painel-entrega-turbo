@@ -1319,8 +1319,10 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
     API só quando alguém clica;
   - produto sem custo → "Informar custos": janela com 1 campo por SKU, kv
     `entrega_turbo:relatorios_custo_sku` (`?tipo=relatorios-custo-sku-set`).
-    Só vale para SKU **sem** custo na TABELA_AUXILIAR (a planilha continua
-    sendo a fonte principal);
+    vale em todas as telas e, quando o SKU também tem custo na
+    TABELA_AUXILIAR, **vale o do painel** (Ricardo, 22/12/2026: "vale a
+    planilha enviada"; ordem em `custoDoSku`: painel exato/parecido >
+    TABELA exata > TABELA parecida);
     venda/anúncio **sem SKU** no marketplace (Ricardo, 21/12/2026) recebe
     custo pelo código do anúncio (chave `anuncio:<item_id>`) ou, em venda
     antiga sem código, pelo título (`titulo:<título>`), no mesmo kv

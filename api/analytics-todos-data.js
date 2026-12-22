@@ -795,24 +795,39 @@ function indicePorSkuNormal(mapa, temCusto) {
 }
 const idxTabela = indicePorSkuNormal(require('../lib/tabelaProdutos.json'), (v) => v && typeof v.custo === 'number');
 let idxManuais = { origem: null, idx: null };
-function custoPorSkuParecido(sku, manuais) {
+function custoPorSkuParecido(sku, manuais, soManual) {
   const n = normSku(sku);
   if (!n) return null;
+  if (manuais) {
+    if (idxManuais.origem !== manuais) idxManuais = { origem: manuais, idx: indicePorSkuNormal(manuais, (v) => v && typeof v.custo === 'number') };
+    const m = idxManuais.idx.get(n);
+    if (m) return m.custo;
+  }
+  if (soManual) return null;
   const t = idxTabela.get(n);
-  if (t) return t.custo;
-  if (!manuais) return null;
-  if (idxManuais.origem !== manuais) idxManuais = { origem: manuais, idx: indicePorSkuNormal(manuais, (v) => v && typeof v.custo === 'number') };
-  const m = idxManuais.idx.get(n);
-  return m ? m.custo : null;
+  return t ? t.custo : null;
 }
-function custoDoSku(prod, sku, manuais, itemId, titulo) {
-  if (prod && typeof prod.custo === 'number') return prod.custo;
+// Custo informado no painel (planilha enviada / "Informar custos").
+// Ricardo, 22/12/2026: quando o SKU tem custo nos dois lugares, VALE O DO
+// PAINEL (a TABELA_AUXILIAR do repo pode estar desatualizada).
+function custoManualDoSku(sku, manuais, itemId, titulo) {
   if (!manuais) return null;
-  const m = sku && manuais[String(sku).trim()];
-  if (m) return m.custo;
-  if (sku && String(sku).trim()) return custoPorSkuParecido(sku, manuais);
+  const s = String(sku || '').trim();
+  if (s) {
+    if (manuais[s]) return manuais[s].custo;
+    return custoPorSkuParecido(s, manuais, true);
+  }
   const a = chavesCustoSemSku(itemId, titulo).map((k) => manuais[k]).find(Boolean);
   return a ? a.custo : null;
+}
+// Ordem: painel (exato, depois parecido) > TABELA_AUXILIAR exata > TABELA
+// parecida. Sem SKU: só as chaves anuncio:/titulo: do painel.
+function custoDoSku(prod, sku, manuais, itemId, titulo) {
+  const m = custoManualDoSku(sku, manuais, itemId, titulo);
+  if (m != null) return m;
+  if (prod && typeof prod.custo === 'number') return prod.custo;
+  if (sku && String(sku).trim()) return custoPorSkuParecido(sku, null);
+  return null;
 }
 // Venda gravada sem SKU (o pedido do marketplace veio sem SKU, mas o anúncio
 // tem SKU hoje — Ricardo, 22/12/2026: "estes anúncios já têm SKU"): completa
@@ -878,7 +893,7 @@ async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {
         qtd,
         preco: typeof i.valor_unitario === 'number' ? i.valor_unitario : null,
         custo: custoDoSku(prod, i.sku, custosManuais, i.item_id, i.titulo),
-        custo_manual: typeof prod.custo !== 'number' && custoDoSku(null, i.sku, custosManuais, i.item_id, i.titulo) != null,
+        custo_manual: custoManualDoSku(i.sku, custosManuais, i.item_id, i.titulo) != null,
         sku_pelo_anuncio: !!skuAnuncio,
       };
     });
@@ -1090,7 +1105,7 @@ async function responderVisaoLucratividade(req, res) {
   });
   const comCusto = anuncios.map((a) => {
     const prod = a.sku ? buscarProdutoPorSku(a.sku) : null;
-    return { ...a, custo: custoDoSku(prod, a.sku, config.custos_sku, a.item_id, a.titulo), custo_manual: !(prod && typeof prod.custo === 'number') && custoDoSku(null, a.sku, config.custos_sku, a.item_id, a.titulo) != null, vendidos_30d: a.sku ? (vendidos30[`${a.marketplace}|${a.conta}|${a.sku}`] || 0) : 0 };
+    return { ...a, custo: custoDoSku(prod, a.sku, config.custos_sku, a.item_id, a.titulo), custo_manual: custoManualDoSku(a.sku, config.custos_sku, a.item_id, a.titulo) != null, vendidos_30d: a.sku ? (vendidos30[`${a.marketplace}|${a.conta}|${a.sku}`] || 0) : 0 };
   });
   res.status(200).json({ ok: true, hoje, periodo_vendidos: { de: de30, ate: hoje }, config, sync, taxas_shopee: taxasShopee, anuncios: comCusto });
 }
