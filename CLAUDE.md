@@ -1340,7 +1340,9 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
     só no clique (`carregarXlsx` em `relatorios-ui.js`, mesma versão do Estoque);
   - vendas canceladas incluídas → "Mostrar só as pagas" (filtro: Pagamento ML
     = Confirmado e Status Shopee = Pagos, que tira não pago, cancelado e em
-    cancelamento);
+    cancelamento); desde 22/12/2026 (Ricardo: "as canceladas não
+    saem") Indicadores e Vendas já abrem assim e guardam a escolha dos dois
+    filtros no navegador (`localStorage['ricapet_relatorios_status']`);
   - o aviso "sem comissão e frete" diz quantas são Shopee não pagas/em
     cancelamento (a Shopee só informa depois do pagamento) e o resultado do
     último "Buscar agora" (o erro do marketplace), para não parecer que o
