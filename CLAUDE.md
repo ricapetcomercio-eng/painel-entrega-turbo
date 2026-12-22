@@ -1350,6 +1350,13 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
   - erro ao carregar → "Tentar de novo".
   Venda antiga sem `item_id` é ligada ao anúncio pelo SKU quando o SKU está
   em um anúncio só daquela conta.
+  Venda **sem SKU** cujo anúncio tem SKU hoje (Ricardo, 22/12/2026: "estes
+  anúncios já têm SKU") recebe o SKU do anúncio na leitura
+  (`skuPeloAnuncio` em `api/analytics-todos-data.js`): pela variação gravada
+  no pedido (`itens[].variacao_id`, gravado desde 22/12/2026), pelo anúncio
+  com um SKU só, ou pelo nome da variação contido no título (só se sobrar
+  um). Pedidos novos também guardam `seller_custom_field` do ML quando
+  `seller_sku` vem vazio. Sem certeza, continua "sem SKU".
 
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 

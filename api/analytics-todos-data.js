@@ -789,20 +789,60 @@ function custoDoSku(prod, sku, manuais, itemId, titulo) {
   const a = chavesCustoSemSku(itemId, titulo).map((k) => manuais[k]).find(Boolean);
   return a ? a.custo : null;
 }
+// Venda gravada sem SKU (o pedido do marketplace veio sem SKU, mas o anúncio
+// tem SKU hoje — Ricardo, 22/12/2026: "estes anúncios já têm SKU"): completa
+// pelo anúncio da mesma conta (tabela `anuncio`, busca diária). Ordem:
+// variação gravada no pedido; anúncio com um SKU só; nome da variação
+// contido no título da venda (só se sobrar exatamente um). Sem certeza, fica
+// sem SKU.
+const normTexto = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+async function lerSkusDosAnuncios(db) {
+  const mapa = new Map();
+  try {
+    const rs = await db.execute("SELECT marketplace, conta, item_id, variacao_id, variacao, sku FROM anuncio WHERE sku IS NOT NULL AND sku <> ''");
+    rs.rows.forEach((r) => {
+      const k = `${r.marketplace}|${String(r.conta || '').toLowerCase()}|${r.item_id}`;
+      if (!mapa.has(k)) mapa.set(k, []);
+      mapa.get(k).push({ variacao_id: r.variacao_id ? String(r.variacao_id) : null, variacao: r.variacao || '', sku: String(r.sku).trim() });
+    });
+  } catch (_) { /* tabela ainda não criada: segue sem completar */ }
+  return mapa;
+}
+function skuPeloAnuncio(mapa, marketplace, conta, item) {
+  if (!item || !item.item_id) return null;
+  const lista = mapa.get(`${marketplace}|${String(conta || '').toLowerCase()}|${item.item_id}`);
+  if (!lista || !lista.length) return null;
+  if (item.variacao_id) {
+    const v = lista.find((a) => a.variacao_id === String(item.variacao_id));
+    if (v) return v.sku;
+  }
+  const skus = [...new Set(lista.map((a) => a.sku))];
+  if (skus.length === 1) return skus[0];
+  const titulo = normTexto(item.titulo);
+  const batem = lista.filter((a) => {
+    const partes = a.variacao.split('/').map((x) => normTexto(x).trim()).filter(Boolean);
+    return partes.length && partes.every((x) => titulo.includes(x));
+  });
+  const skusBatem = [...new Set(batem.map((a) => a.sku))];
+  return skusBatem.length === 1 ? skusBatem[0] : null;
+}
 async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {}) {
   const deBusca = porAprovacao ? deMs - MARGEM_APROVACAO_DIAS * 24 * 60 * 60 * 1000 : deMs;
-  const [pedidos, rsCustos, custosManuais] = await Promise.all([
+  const [pedidos, rsCustos, custosManuais, skusAnuncio] = await Promise.all([
     buscarPorPeriodo(deBusca, ateMs),
     db.execute({
       sql: 'SELECT id_unico, comissao, frete, recebido, erro, aprovado_ts, (detalhe IS NOT NULL) AS tem_detalhe FROM lucro_pedido WHERE date_created_ts >= ? AND date_created_ts <= ?',
       args: [deBusca, ateMs],
     }),
     lerCustosSku(),
+    lerSkusDosAnuncios(db),
   ]);
   const custos = new Map(rsCustos.rows.map((r) => [r.id_unico, r]));
 
   return pedidos.map((p) => {
-    const itens = (p.itens || []).map((i) => {
+    const itens = (p.itens || []).map((i0) => {
+      const skuAnuncio = (i0.sku && String(i0.sku).trim()) ? null : skuPeloAnuncio(skusAnuncio, p.marketplace, p.conta, i0);
+      const i = skuAnuncio ? { ...i0, sku: skuAnuncio } : i0;
       const qtd = Number(i.quantidade || i.quantity) || 1;
       const prod = buscarProdutoPorSku(i.sku);
       return {
@@ -814,6 +854,7 @@ async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {
         preco: typeof i.valor_unitario === 'number' ? i.valor_unitario : null,
         custo: custoDoSku(prod, i.sku, custosManuais, i.item_id, i.titulo),
         custo_manual: typeof prod.custo !== 'number' && custoDoSku(null, i.sku, custosManuais, i.item_id, i.titulo) != null,
+        sku_pelo_anuncio: !!skuAnuncio,
       };
     });
     const idUnico = `${p.marketplace}:${p.order_id}`;
