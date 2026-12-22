@@ -156,13 +156,9 @@
     transparencia: '/transparencia.html',
     'status-pedidos': '/status-pedidos.html',
     tv: '/tv.html',
-    // Mesmo index.html do Dashboard, mas no modo iframe-only: com
-    // ?painel=concorrencia ele não chama /api/dashboard-data (gate
-    // 'dashboard'), então funciona pra quem tem só 'concorrencia'.
-    concorrencia: '/?painel=concorrencia',
   };
   // Mesma ordem do menu lateral (padrão definido pelo Ricardo, dez/2026).
-  const ORDEM_FALLBACK = ['status-pedidos', 'vendas', 'lucratividade', 'indicadores', 'metas', 'projecao-financeira', 'bipagem', 'estoque', 'ponto', 'lucro', 'fechamento', 'bi', 'transparencia', 'tv', 'concorrencia'];
+  const ORDEM_FALLBACK = ['status-pedidos', 'vendas', 'lucratividade', 'indicadores', 'metas', 'projecao-financeira', 'bipagem', 'estoque', 'ponto', 'lucro', 'fechamento', 'bi', 'transparencia', 'tv'];
   // Caminho de arquivo -> chave de permissão, pra decidir se um ?redirect=
   // aponta pra algo que a pessoa realmente pode abrir (ver irParaDestino).
   // Mesmas chaves de PAGINA_POR_ARQUIVO em assets/auth.js.
@@ -186,7 +182,7 @@
   // Painéis escondidos do menu (dez/2026, ver tokens-admin.css): o login
   // não manda mais ninguém pra eles por padrão. Super_admin cai na
   // primeira página ativa da ordem abaixo (Expedição).
-  const PAGINAS_DESATIVADAS = ['dashboard', 'tv', 'fechamento', 'bi', 'transparencia', 'concorrencia', 'lucro'];
+  const PAGINAS_DESATIVADAS = ['dashboard', 'tv', 'fechamento', 'bi', 'transparencia', 'lucro'];
   function destinoPadrao(sessao) {
     const paginas = sessao.paginas || [];
     const ativas = ORDEM_FALLBACK.filter((p) => !PAGINAS_DESATIVADAS.includes(p));
@@ -206,12 +202,7 @@
   // mesmo jeito, sem checagem (o próprio backend dessas páginas confere
   // sozinho, ex. exigirSuperAdmin).
   function paginaDoCaminho(caminho) {
-    const [semQuery, query] = caminho.split('?');
-    const arquivo = semQuery.split('/').pop();
-    // "/?painel=concorrencia" é o index.html, mas só exige 'concorrencia'
-    // (ver MODO_CONCORRENCIA em index.html), não 'dashboard'.
-    if ((arquivo === '' || arquivo === 'index.html')
-      && new URLSearchParams(query || '').get('painel') === 'concorrencia') return 'concorrencia';
+    const arquivo = caminho.split('?')[0].split('/').pop();
     return Object.prototype.hasOwnProperty.call(ARQUIVO_PARA_PAGINA, arquivo) ? ARQUIVO_PARA_PAGINA[arquivo] : null;
   }
 

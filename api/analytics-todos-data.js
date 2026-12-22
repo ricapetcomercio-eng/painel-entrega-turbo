@@ -901,7 +901,8 @@ async function montarVendasPeriodo(db, deMs, ateMs, { porAprovacao = false } = {
     const c = custos.get(idUnico);
     let situacao = 'ok';
     if (pedidoCancelado(p)) situacao = 'cancelado';
-    else if (Number(p.devolvido) === 1 || p.devolvido === true) situacao = 'devolvido';
+    // Devolução só sai das vendas quando houve reembolso (Ricardo, 22/12/2026).
+    else if ((Number(p.devolvido) === 1 || p.devolvido === true) && p.devolucao_reembolsado === true) situacao = 'devolvido';
     else if (!c || c.erro || c.comissao == null) situacao = 'pendente';
     const aprovado = c && c.aprovado_ts ? new Date(Number(c.aprovado_ts)).toISOString() : null;
     return {
@@ -1110,7 +1111,20 @@ async function responderVisaoLucratividade(req, res) {
   res.status(200).json({ ok: true, hoje, periodo_vendidos: { de: de30, ate: hoje }, config, sync, taxas_shopee: taxasShopee, anuncios: comCusto });
 }
 
+// Registro de cada chamada (dez/2026): telas desta rota travaram por falta de
+// memória/tempo e o log da Vercel não mostra a query. Só parâmetros de tela
+// (nunca a sessão). Ver "Telas que não carregam" no CLAUDE.md.
+function registrarChamada(req, inicio, fase) {
+  const q = req.query || {};
+  const p = ['visao', 'pagina', 'acao', 'de', 'ate'].filter((k) => q[k]).map((k) => `${k}=${String(q[k]).slice(0, 20)}`).join(' ');
+  const mb = Math.round(process.memoryUsage().rss / 1048576);
+  console.log(`[analytics] ${fase} ${p || 'visao=todos'} ${fase === 'fim' ? `${Date.now() - inicio}ms ` : ''}rss=${mb}MB`);
+}
+
 module.exports = async (req, res) => {
+  const inicio = Date.now();
+  registrarChamada(req, inicio, 'inicio');
+  res.once && res.once('finish', () => registrarChamada(req, inicio, 'fim'));
   try {
     if (req.query && req.query.visao === 'bi') {
       await responderVisaoBi(req, res);

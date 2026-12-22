@@ -718,14 +718,11 @@ html:not(.ds-pronto) :is(.card, .table-card, .quadro) { animation-delay: .1s; }
   .card, .table-card, .quadro { transition: none; }
 }
 
-/* Painéis desativados no menu (pedido do Ricardo, dez/2026): Análise de
-   Concorrência, Dashboard, Painel TV, Fechamento Mensal, BI Estratégico e
+/* Painéis desativados no menu (pedido do Ricardo, dez/2026): Dashboard, Painel TV, Fechamento Mensal, BI Estratégico e
    Transparência Financeira; Lucro por venda (dez/2026). Só somem do menu lateral de todas as páginas;
    o endereço direto continua abrindo (a TV do galpão abre tv.html direto e
    segue funcionando). Para reativar um painel, apague a linha dele aqui e
    tire a chave de PAGINAS_DESATIVADAS em login.html. */
-.sidebar-link[data-menu-key="concorrencia"],
-#grupoConcorrencia,
 .sidebar-link[data-menu-key="dashboard"],
 #grupoVisoes,
 .sidebar-link[data-menu-key="tv"],

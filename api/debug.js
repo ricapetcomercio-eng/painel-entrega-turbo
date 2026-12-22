@@ -346,6 +346,7 @@ async function debugAdicionarColunaTipo(req, res) {
     ['bipagem_diaria.marketplace_resolvido', 'ALTER TABLE bipagem_diaria ADD COLUMN marketplace_resolvido TEXT'],
     ['bipagem_diaria.resolvido_em', 'ALTER TABLE bipagem_diaria ADD COLUMN resolvido_em TEXT'],
     ['bipagem_diaria.resolver_erro', 'ALTER TABLE bipagem_diaria ADD COLUMN resolver_erro TEXT'],
+    ['historico_todos.devolucao_reembolsado', 'ALTER TABLE historico_todos ADD COLUMN devolucao_reembolsado INTEGER'],
     ['historico_todos.reclamado', 'ALTER TABLE historico_todos ADD COLUMN reclamado INTEGER'],
     ['historico_todos.reclamacao_claim_id', 'ALTER TABLE historico_todos ADD COLUMN reclamacao_claim_id TEXT'],
     ['historico_todos.reclamacao_status', 'ALTER TABLE historico_todos ADD COLUMN reclamacao_status TEXT'],

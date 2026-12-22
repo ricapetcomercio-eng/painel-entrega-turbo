@@ -997,6 +997,16 @@ coluna de motivo nem filtro nenhum.
   devolução (o fluxo normal de coleta de pedidos não sabe nada sobre
   devolução/reclamação — só quem grava isso é `enriquecerDevolucoes`).
 
+## Telas que não carregam (dez/2026, investigação aberta)
+
+Desde 21/12/2026 algumas chamadas de `/api/analytics-todos-data` (rota de
+Vendas, Indicadores, Lucratividade, Metas, Status dos Pedidos e Expedição)
+estouram a memória ou passam de 300 s; quando uma trava, as outras da mesma
+instância caem juntas. O log da Vercel não mostra a query, então cada
+chamada agora registra `[analytics] inicio/fim visao=… pagina=… de=… ate=…
+<ms> rss=<MB>` (sem a sessão). Próximo passo: achar nos logs qual chamada
+tem `inicio` sem `fim` perto de um erro.
+
 ## Saldo de Estoque: conta linha a linha (`public/estoque-saldo.html`, dez/2026)
 
 Pedido do Ricardo: ver por produto "contado em [data] − vendidos + devolvidos =
@@ -1093,10 +1103,20 @@ margem de contribuição, depois estoque/cobertura — "Calculadora SAI").
   tabela atual (`lib/tabelaProdutos.js`): corrigir a TABELA_AUXILIAR corrige
   o histórico sem reprocessar. Valor recebido e lucro **não** são calculados
   aqui (ficam no Fluxo de Caixa e no Fechamento).
-- ⚠️ `devolvido` no ML vem de claim `type: returns` (ver seção de
-  devoluções acima) — inclui casos em que o vendedor ganhou a disputa; se o
-  Ricardo decidir excluir só reembolso total, a regra muda em
-  `agregarLinhas`.
+- **Devolução só sai do faturamento com reembolso (Ricardo, 22/12/2026)**:
+  `devolucaoReembolsada` (`lib/biVendas.js`) exige `devolvido = 1` **e**
+  `historico_todos.devolucao_reembolsado = 1`. Vale no BI, nos Relatórios,
+  no Lucro por venda e em Metas (`situacao = 'devolvido'` em
+  `montarVendasPeriodo`). Reembolso: ML = claim fechado com
+  `resolution.benefited` "complainant" ou `resolution.reason` de reembolso
+  (`claimFoiReembolsado`, `lib/mlClaims.js`); Shopee = devolução com status
+  `REFUND_PAID`. Devolução ainda aberta, ou que o vendedor ganhou, continua
+  na venda. **Campos da documentação dos marketplaces, ainda não conferidos
+  com dado real** — `?tipo=ml-claims-resumo` mostra `resolucoes_vistas`.
+  A coluna é criada sozinha (`garantirColunaReembolso`) e preenchida pela
+  rodada de devoluções (30 min, janela de 60 dias); pedido mais antigo fica
+  NULL e não conta como devolvido. Estoque (volta da peça) e "% devolução"
+  da Expedição continuam usando só `devolvido` (produto físico).
 
 ## Transparência Financeira (`public/transparencia.html`, dez/2026)
 
@@ -1510,8 +1530,7 @@ situação mais comum (bookmark da raiz), não só em deep links de verdade.
 Por isso o `redirect` agora só é seguido cego quando a página de destino
 não está no mapa de permissão conhecido.
 
-**Dez/2026: painéis desativados no menu** (pedido do Ricardo): Análise de
-Concorrência, Dashboard, Painel TV, Fechamento Mensal, BI Estratégico e
+**Dez/2026: painéis desativados no menu** (pedido do Ricardo): Dashboard, Painel TV, Fechamento Mensal, BI Estratégico e
 Transparência Financeira; depois também Lucro por venda (20/12/2026). Regra no fim de `public/assets/tokens-admin.css`
 (e repetida no `<style>` de `bipagem-v2.html`, que não linka esse CSS)
 esconde os links em todas as páginas; o endereço direto continua abrindo
@@ -1528,23 +1547,11 @@ ordem padrão mudou, para ninguém ficar preso na ordem antiga). Para
 reativar um painel, apagar a linha dele nas duas regras de CSS e tirar a
 chave de `PAGINAS_DESATIVADAS`.
 
-**✅ Página "concorrencia" funciona sem "dashboard" (out/2026)**: até
-aqui era uma limitação conhecida — `concorrencia` é renderizado dentro do
-próprio `index.html` (`?painel=concorrencia`, iframe), que chamava
-`/api/dashboard-data` (gate `dashboard`) incondicionalmente ao carregar,
-então quem tinha **só** `concorrencia` liberado via o link na barra
-lateral mas batia em "Acesso restrito". Corrigido só no frontend (zero
-mudança em `api/dashboard-data.js`, que continua CPU ~zero):
-`index.html` com `?painel=concorrencia` (`MODO_CONCORRENCIA`) não chama
-`/api/dashboard-data` nem `/api/analytics-todos-data` — só confere
-`RicapetAuth.possuiAcesso('concorrencia')` (lista `sessao.paginas` que já
-vem do login, super_admin sempre passa) e mostra o overlay de acesso
-negado se faltar. A carga do Dashboard (`iniciarCargaDashboard`) só começa
-se a pessoa clicar no painel nativo (`mostrarPainelNativo`), que aí exige
-`dashboard` como sempre. Com isso `concorrencia` entrou no fim da ordem de
-fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
-(`login.html`) passou a tratar `/?painel=concorrencia` como página
-`concorrencia` (não `dashboard`) ao decidir se segue um `?redirect=`.
+**Análise de Concorrência removida (22/12/2026, Ricardo)**: o link, o
+iframe para `ricapet-concorrencia.vercel.app` em `index.html`
+(`?painel=concorrencia`), a página `concorrencia` de `PAGINAS_PAINEL`/Acessos
+e `api/concorrentes.js` (sobra de outro projeto, usava Redis direto) saíram
+do repo. O projeto `analise-concorrencia` continua existindo à parte.
 
 - `funcionarios.super_admin` (0/1) — nível acima do admin comum, ignora
   todo o controle abaixo (acesso total sempre). Só o Ricardo tem essa
@@ -1562,7 +1569,7 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `concorrencia`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`
@@ -1579,12 +1586,9 @@ fallback do login (`/?painel=concorrencia`), e `paginaDoCaminho`
   `api/collect.js` projeção financeira manual (`projecao-financeira`), e
   `exigirAdmin`/`exigirSuperAdmin` em `api/debug.js` (`ponto` por
   default, `projecao-financeira` nos endpoints de Fluxo de Caixa).
-- **Limitação conhecida, aceita de propósito**: `concorrencia` e `tv` não
-  têm endpoint próprio pra travar de verdade — só escondem o link na
-  barra lateral (`RicapetAuth.aplicarVisibilidadeMenu()` em
-  `assets/auth.js`). "Análise de Concorrência" é um `<iframe>` pra
-  `ricapet-concorrencia.vercel.app` (projeto/repo separado, sem SSO com
-  este); "Painel TV" é kiosk sem login por design (só o `DASHBOARD_TOKEN`
+- **Limitação conhecida, aceita de propósito**: `tv` não tem endpoint
+  próprio pra travar de verdade — só esconde o link na barra lateral
+  (`RicapetAuth.aplicarVisibilidadeMenu()` em `assets/auth.js`). "Painel TV" é kiosk sem login por design (só o `DASHBOARD_TOKEN`
   opcional protege de verdade). `estoque-saldo.html` (balanço mensal) lê
   via `ESTOQUE_PUBLIC_SECRET` compartilhado, não sessão por usuário —
   também fica de fora do controle real, só o link é escondido.
@@ -1697,9 +1701,6 @@ api/
   analytics-todos-data.js  aba "Desempenho" (vendas por produto/SKU) e BI Estratégico (?visao=bi)
   backfill-*.js            reprocessa período retroativo (rodar manualmente
                            quando faltar histórico ou mudar schema)
-  concorrentes.js          endpoint de outro projeto (ricapet-concorrencia)
-                           aparentemente reaproveitado/leftover neste repo —
-                           usa Redis direto, não Turso; confirmar se ainda é usado
   shopee-auth-url.js / shopee-callback.js   fluxo OAuth Shopee (rodar manualmente
                            1x por loja para gerar refresh_token)
   debug.js                 inspeção manual (usa o Redis legado)
@@ -1945,9 +1946,8 @@ JSONBIN_ESTOQUE_API_KEY
 JSONBIN_ESTOQUE_BIN_ID
 GOOGLE_SHEETS_WEBAPP_URL
 
-# api/concorrentes.js (possível leftover de outro projeto)
-REDIS_URL
-CONCORRENTES_WEBHOOK_SECRET
+# REDIS_URL / CONCORRENTES_WEBHOOK_SECRET eram do api/concorrentes.js,
+# removido em 22/12/2026 — podem ser apagadas na Vercel.
 ```
 
 ## Integrações externas / sistemas locais
@@ -1966,9 +1966,6 @@ CONCORRENTES_WEBHOOK_SECRET
 - Autorização OAuth inicial do ML/Shopee: se já existirem refresh_tokens
   salvos em outro projeto (ex.: painelvendas-seven), copiar em vez de
   refazer o fluxo.
-- `api/concorrentes.js` usa Redis direto e parece pertencer a outro
-  projeto (`ricapet-concorrencia`) — confirmar se ainda é necessário aqui
-  antes de mexer nele.
 
 ## Projetos relacionados (mesma conta Vercel `ricapet1` / GitHub `ricapetcomercio-eng`)
 
