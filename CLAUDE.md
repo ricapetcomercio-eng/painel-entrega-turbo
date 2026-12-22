@@ -997,15 +997,22 @@ coluna de motivo nem filtro nenhum.
   devolução (o fluxo normal de coleta de pedidos não sabe nada sobre
   devolução/reclamação — só quem grava isso é `enriquecerDevolucoes`).
 
-## Telas que não carregam (dez/2026, investigação aberta)
+## Telas que não carregam (dez/2026, causa achada)
 
 Desde 21/12/2026 algumas chamadas de `/api/analytics-todos-data` (rota de
 Vendas, Indicadores, Lucratividade, Metas, Status dos Pedidos e Expedição)
 estouram a memória ou passam de 300 s; quando uma trava, as outras da mesma
 instância caem juntas. O log da Vercel não mostra a query, então cada
 chamada agora registra `[analytics] inicio/fim visao=… pagina=… de=… ate=…
-<ms> rss=<MB>` (sem a sessão). Próximo passo: achar nos logs qual chamada
-tem `inicio` sem `fim` perto de um erro.
+<ms> rss=<MB>` (sem a sessão).
+
+Causa principal reproduzida localmente (22/12/2026): `dataFusoLoja`
+(`lib/registrosPonto.js`) criava um `Intl.DateTimeFormat` por chamada, e as
+metas dos Indicadores (`?visao=relatorios&acao=metas`) a chamavam até 4x por
+venda de 2 meses. **Nunca criar `Intl.DateTimeFormat` dentro de laço**: usar
+um só, no topo do módulo. Se voltar a acontecer, procurar nos logs qual
+chamada tem `inicio` sem `fim`.
+`lib/kv.js` repete leitura/gravação até 2 vezes em falha passageira do Turso.
 
 ## Saldo de Estoque: conta linha a linha (`public/estoque-saldo.html`, dez/2026)
 

@@ -999,8 +999,8 @@ async function responderVisaoRelatorios(req, res) {
     const anoAtual = hoje.slice(0, 4);
     const vendas = (await montarVendasPeriodo(db, inicioMs(`${mesAnterior}-01`), fimMs(hoje), { porAprovacao: true }))
       .filter((v) => v.situacao !== 'cancelado' && v.situacao !== 'devolvido')
-      .map((v) => RelatoriosCalc.calcularVenda(v, config));
-    const diaDe = (v) => dataFusoLoja(new Date(v.data));
+      .map((v) => ({ ...RelatoriosCalc.calcularVenda(v, config), dia: dataFusoLoja(new Date(v.data)) }));
+    const diaDe = (v) => v.dia; // calculado 1x por venda (era até 4x)
     const somaPor = (filtro) => {
       const out = {};
       CONTAS_RELATORIOS.forEach((c) => { out[c] = { faturamento: 0, lucro_liquido: 0 }; });
