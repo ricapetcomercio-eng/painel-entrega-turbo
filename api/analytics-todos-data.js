@@ -780,12 +780,37 @@ function chavesCustoSemSku(itemId, titulo) {
   if (titulo && String(titulo).trim()) out.push('titulo:' + String(titulo).trim().slice(0, 150));
   return out;
 }
+// SKU escrito diferente no anúncio e na planilha (maiúscula/minúscula, acento,
+// espaço): só vale se existir UM SKU equivalente com custo — `Coletor65x53_Azul`
+// e `_azul` são SKUs diferentes quando os dois existem (Ricardo, dez/2026).
+const normSku = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '').toLowerCase();
+function indicePorSkuNormal(mapa, temCusto) {
+  const idx = new Map();
+  Object.entries(mapa || {}).forEach(([k, v]) => {
+    if (!temCusto(v)) return;
+    const n = normSku(k);
+    idx.set(n, idx.has(n) ? null : v);
+  });
+  return idx;
+}
+const idxTabela = indicePorSkuNormal(require('../lib/tabelaProdutos.json'), (v) => v && typeof v.custo === 'number');
+let idxManuais = { origem: null, idx: null };
+function custoPorSkuParecido(sku, manuais) {
+  const n = normSku(sku);
+  if (!n) return null;
+  const t = idxTabela.get(n);
+  if (t) return t.custo;
+  if (!manuais) return null;
+  if (idxManuais.origem !== manuais) idxManuais = { origem: manuais, idx: indicePorSkuNormal(manuais, (v) => v && typeof v.custo === 'number') };
+  const m = idxManuais.idx.get(n);
+  return m ? m.custo : null;
+}
 function custoDoSku(prod, sku, manuais, itemId, titulo) {
   if (prod && typeof prod.custo === 'number') return prod.custo;
   if (!manuais) return null;
   const m = sku && manuais[String(sku).trim()];
   if (m) return m.custo;
-  if (sku && String(sku).trim()) return null;
+  if (sku && String(sku).trim()) return custoPorSkuParecido(sku, manuais);
   const a = chavesCustoSemSku(itemId, titulo).map((k) => manuais[k]).find(Boolean);
   return a ? a.custo : null;
 }
