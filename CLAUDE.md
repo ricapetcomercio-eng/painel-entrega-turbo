@@ -149,6 +149,7 @@ Throttles internos em `api/collect.js` (constantes no topo do arquivo):
 | Conferência de entrega (pedidos já bipados, últimos 7 dias) | 1 h | antes ninguém conferia a entrega depois da bipagem (ver Status dos Pedidos). Cada parte tem teto de tempo (Flex 3s, ML 4s, Shopee 2,5s por loja, "quem bipou" 5s) — a 1ª rodada sem teto na Shopee levou ~45s |
 | Lucro por venda: custos do mês no Omie (contas pagas, mês atual e anterior) | 1x/dia por mês × conta (confere a cada 10 min) | teto de 8s, 1 combinação por rodada |
 | Anúncios ativos ML + Shopee (Lucratividade) | 1 passada/dia, em partes (confere a cada 10 min, teto 8s) | ver "Relatórios: Lucratividade" |
+| Estoque no Full pela API (Meu Estoque) | 1 passada/dia, em partes (confere a cada 10 min, teto 8s) | ML: 1 chamada por código no Full; Shopee sem chamada nova |
 | Lucro por venda: comissão/frete de pedidos (últimos 35 dias, com mais de 2h) | 15 min | teto de 4s por marketplace; ML 2 chamadas/pedido, Shopee 1 (escrow, via Fixie). Ver "Lucro por venda" |
 
 ### Painel TV (`tv.html`) também mostra "geral" — não só pedidos com promessa expressa
@@ -886,7 +887,10 @@ por mês ou por dia. `?tipo=meu-estoque&mes=AAAA-MM|dia=AAAA-MM-DD`
 (`lib/meuEstoque.js`, só leitura, sessão + página `estoque`, só ao abrir).
 Botão Empresa / Full / Os dois somados (Ricardo, 22/12/2026).
 "Tem hoje" = na empresa + no Full, sempre de agora (não existe saldo de meses
-passados). O Full vem dos relatórios enviados na própria tela (kv
+passados). O Full vem da API 1x por dia (`lib/fullApi.js`: ML por
+`inventory_id`; Shopee pelo campo `shopee_stock` da passada de anúncios, ainda
+não conferido com resposta real) ou, onde ela não trouxer, dos relatórios
+enviados na própria tela (kv
 `entrega_turbo:estoque_full`, `?tipo=meu-estoque-full-set`); sem os dois, vale
 só o `estoque_saldo`. Conta explicada em `lib/meuEstoque.js`.
 "Vendeu" = regra do BI (`bi_vendas_dia`; hoje e ontem somados na hora de
