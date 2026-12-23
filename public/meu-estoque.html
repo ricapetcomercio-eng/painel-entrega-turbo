@@ -75,24 +75,26 @@
   .full-envios { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
   .full-envios label { font-weight: 700; font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
   .full-envios input { font: 500 13px var(--font-body); min-height: 40px; max-width: 100%; }
-  /* Ajuste manual do estoque da empresa (Ricardo, 23/12/2026) */
-  .aj-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 12px 0 6px; align-items: end; }
-  .aj-form label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
-  .aj-form select, .aj-form input { height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); padding: 0 10px; font: 500 14px var(--font-body); min-width: 0; }
-  .aj-form .seg { display: flex; }
-  .aj-form .seg button { min-height: 40px; flex: 1; white-space: nowrap; padding: 0 10px; }
-  .aj-form .largo { grid-column: 1 / -1; }
-  .aj-previa { font-size: 13.5px; margin: 6px 0 0; }
-  .aj-acoes { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-  .aj-hist { margin-top: 14px; }
-  .aj-hist table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  /* Ajuste direto na grade (Ricardo, 23/12/2026: "ajustar ali mesmo", motivo opcional) */
+  .grade td.editavel { min-width: 118px; }
+  .aj-cel { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .aj-cel button { width: 32px; height: 32px; flex: none; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card-2); color: var(--text-primary); font: 800 17px var(--font-body); cursor: pointer; line-height: 1; }
+  .aj-cel button:hover { background: var(--brand-primary-light); color: var(--brand-primary-dark); }
+  .aj-cel input { width: 50px; height: 32px; text-align: center; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); font: 800 16px var(--font-body); padding: 0 2px; -moz-appearance: textfield; }
+  .aj-cel input::-webkit-outer-spin-button, .aj-cel input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .aj-cel button:focus-visible, .aj-cel input:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+  .grade td.mudou { background: var(--brand-primary-light); border-color: var(--brand-primary); }
+  .grade td .delta { display: block; font: 800 11px var(--font-body); color: var(--brand-primary-dark); margin-top: 2px; }
+  .aj-barra { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--bg-card); border: 1px solid var(--brand-primary); border-radius: 14px; padding: 10px 14px; box-shadow: 0 6px 20px var(--shadow); }
+  .aj-barra b { font-size: 14px; }
+  .aj-barra select, .aj-barra input { height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); padding: 0 10px; font: 500 13.5px var(--font-body); min-width: 0; }
+  .aj-barra input { flex: 1 1 160px; }
+  .aj-barra .acoes { display: flex; gap: 8px; margin-left: auto; }
+  .aj-hist table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
   .aj-hist th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--border); }
   .aj-hist td { padding: 7px 8px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
   .aj-hist .mais { color: var(--success-text, var(--success)); font-weight: 800; }
   .aj-hist .menos { color: var(--danger-text, var(--danger)); font-weight: 800; }
-  .grade td .aj { display: inline-block; margin-top: 4px; font: 700 11px var(--font-body); color: var(--brand-primary-dark); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 2px 8px; cursor: pointer; }
-  .grade td .aj:hover { background: var(--brand-primary-light); }
-  .grade td .aj:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
   .rolos { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
   .rolos th, .rolos td { padding: 8px; text-align: right; border-bottom: 1px solid var(--border-soft); }
   .rolos th { font-size: 11px; text-transform: uppercase; color: var(--text-secondary); background: none; position: static; }
@@ -277,21 +279,10 @@
     </div>
     <p class="nota" id="full-status" role="status"></p>
   </details>
-  <details class="card full-caixa" id="aj-caixa">
-    <summary><b>Ajustar estoque da empresa</b> <span id="aj-resumo"></span></summary>
-    <p class="nota">Aumenta ou diminui as peças da empresa (o Full não muda aqui). Use para produção, compra, perda ou correção. Fica registrado quem fez, quando e o motivo. A próxima contagem física substitui o saldo, como sempre.</p>
-    <form id="aj-form" class="aj-form" novalidate>
-      <label>Produto<select id="aj-produto" required></select></label>
-      <label>Cor<select id="aj-cor" required></select></label>
-      <label>Tamanho<select id="aj-tamanho" required></select></label>
-      <div class="seg" role="group" aria-label="Aumentar ou diminuir"><button type="button" data-aj-sinal="1" aria-pressed="true">+ Aumentar</button><button type="button" data-aj-sinal="-1" aria-pressed="false">− Diminuir</button></div>
-      <label>Quantidade (peças)<input id="aj-qtd" type="number" inputmode="numeric" min="1" step="1" required></label>
-      <label>Motivo<select id="aj-motivo" required></select></label>
-      <label class="largo"><span>Observação <span id="aj-obs-obrig"></span></span><input id="aj-detalhe" type="text" maxlength="200" placeholder="Ex.: lote da costura de 23/12"></label>
-    </form>
-    <p class="aj-previa" id="aj-previa" aria-live="polite"></p>
-    <div class="aj-acoes"><button type="button" class="btn primary" id="aj-salvar">Salvar ajuste</button><span class="nota" id="aj-status" role="status"></span></div>
-    <div class="aj-hist" id="aj-hist"></div>
+  <details class="card full-caixa aj-hist" id="aj-caixa">
+    <summary><b>Ajustes de estoque</b> <span id="aj-resumo"></span></summary>
+    <p class="nota">Para ajustar, escolha <b>Empresa</b> e mexa no número de cada cor/tamanho (− / + ou digitando). Depois clique em <b>Salvar</b> na barra que aparece embaixo. O Full não muda aqui. A próxima contagem física substitui o saldo, como sempre.</p>
+    <div id="aj-hist"></div>
   </details>
   <details class="card full-caixa" id="rolos-caixa" hidden>
     <summary><b>Rolos de carpete</b> <span id="rolos-resumo"></span></summary>
@@ -319,6 +310,13 @@
     </select>
   </div>
   <div id="lista"><div class="skeleton" style="height:220px"></div></div>
+  <div class="aj-barra" id="aj-barra" hidden role="region" aria-label="Ajustes não salvos">
+    <b id="aj-conta"></b>
+    <select id="aj-motivo" aria-label="Motivo (opcional)"></select>
+    <input id="aj-detalhe" type="text" maxlength="200" placeholder="Observação (opcional)" aria-label="Observação (opcional)">
+    <span class="acoes"><button type="button" class="btn" id="aj-desfazer">Desfazer</button><button type="button" class="btn primary" id="aj-salvar">Salvar</button></span>
+    <span class="nota" id="aj-status" role="status" style="flex-basis:100%"></span>
+  </div>
   <p class="nota" id="nota"></p>
 </main>
 </div>
@@ -431,9 +429,20 @@
     const mapa = new Map(itens.map((i) => [i.cor + '|' + i.tamanho, i]));
     const cel = (i) => {
       if (!i) return '<td class="nada"></td>';
-      const c = i.saldo == null ? '' : i.saldo < 0 ? 'c-neg' : i.saldo === 0 ? 'c-zero' : '';
-      const palavraEstado = i.saldo == null ? (i.montado ? 'montado na hora' : 'sem contagem') : i.saldo < 0 ? 'negativo' : i.saldo === 0 ? 'zerado' : '';
-      return `<td class="${c}"><b class="${c === 'c-neg' ? 'neg' : c ? 'zero' : ''}">${i.saldo == null ? '—' : n(i.saldo)}</b><small>${palavraEstado ? palavraEstado + '<br>' : ''}${i.full ? n(i.full) + ' no Full<br>' : ''}${i.usou > 0 && !i.vendeu ? `usou ${n(i.usou)} na montagem` : `vendeu ${n(i.vendeu)}`}</small>${est.onde !== 'full' && podeAjustar(i) ? `<button type="button" class="aj" data-aj="${esc(i.produto + '|' + i.cor + '|' + i.tamanho)}" aria-label="Ajustar ${esc(i.produto + ' ' + i.cor + ' ' + nomeTam(i.tamanho))}">± ajustar</button>` : ''}</td>`;
+      const k = ajChave(i.produto, i.cor, i.tamanho);
+      const editar = est.onde === 'empresa' && i.saldo != null;
+      const d = editar ? (ajPend.get(k) || 0) : 0;
+      const v = i.saldo == null ? null : i.saldo + d;
+      const c = v == null ? '' : v < 0 ? 'c-neg' : v === 0 ? 'c-zero' : '';
+      const palavraEstado = v == null ? (i.montado ? 'montado na hora' : 'sem contagem') : v < 0 ? 'negativo' : v === 0 ? 'zerado' : '';
+      const info = `<small>${palavraEstado ? palavraEstado + '<br>' : ''}${i.full ? n(i.full) + ' no Full<br>' : ''}${i.usou > 0 && !i.vendeu ? `usou ${n(i.usou)} na montagem` : `vendeu ${n(i.vendeu)}`}</small>`;
+      if (!editar) return `<td class="${c}"><b class="${c === 'c-neg' ? 'neg' : c ? 'zero' : ''}">${v == null ? '—' : n(v)}</b>${info}</td>`;
+      const nome = esc(`${i.produto} ${i.cor === '-' ? '' : i.cor + ' '}${nomeTam(i.tamanho)}`);
+      return `<td class="editavel ${d ? 'mudou' : c}" data-k="${esc(k)}"><div class="aj-cel">
+        <button type="button" data-aj-passo="-1" aria-label="Tirar 1 de ${nome}">−</button>
+        <input type="number" inputmode="numeric" step="1" value="${v}" aria-label="Peças de ${nome} na empresa">
+        <button type="button" data-aj-passo="1" aria-label="Pôr 1 em ${nome}">+</button></div>
+        <span class="delta">${d ? `${d > 0 ? '+' : '−'}${n(Math.abs(d))} (era ${n(i.saldo)})` : ''}</span>${info}</td>`;
     };
     return `<div class="grade-wrap"><table class="grade"><thead><tr><td class="nada"></td>${tams.map((t) => `<th scope="col">${esc(nomeTam(t))}</th>`).join('')}</tr></thead><tbody>${
       cores.map((c) => `<tr><th scope="row">${esc(c === '-' ? 'Cor única' : c)}</th>${tams.map((t) => cel(mapa.get(c + '|' + t))).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -546,92 +555,77 @@
     }
   }
 
-  // ---- Ajuste manual do estoque da empresa (Ricardo, 23/12/2026) ----
-  // Só produto/cor/tamanho da contagem (os que têm saldo). Motivo obrigatório.
-  let ajMapa = new Map();   // "produto|cor|tamanho" -> item da rota
-  let ajSinal = 1;
+  // ---- Ajuste direto na grade (Ricardo, 23/12/2026) ----
+  // Só na visão Empresa e só linha da contagem. As mudanças ficam pendentes
+  // (ajPend: chave -> diferença) até "Salvar"; motivo opcional.
+  const ajPend = new Map();
   const ajChave = (p, c, t) => `${p}|${c}|${t}`;
-  function podeAjustar(i) { return ajMapa.has(ajChave(i.produto, i.cor, i.tamanho)); }
-  const ajNaEmpresa = (i) => (dado.full.erro || i.voce == null ? i.saldo : i.voce);
-  function ajOpcoes(sel, lista, rot, atual) {
-    sel.innerHTML = lista.map((v) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(rot ? rot(v) : v)}</option>`).join('');
+  const ajItem = (k) => dado && dado.itens.find((i) => ajChave(i.produto, i.cor, i.tamanho) === k);
+  const ajBase = (i) => (dado.full.erro || i.voce == null ? i.saldo : i.voce);
+  function ajBarra() {
+    const deltas = [...ajPend.values()];
+    $('aj-barra').hidden = !deltas.length;
+    if (!deltas.length) return;
+    const mais = deltas.filter((d) => d > 0).reduce((a, b) => a + b, 0), menos = deltas.filter((d) => d < 0).reduce((a, b) => a - b, 0);
+    $('aj-conta').textContent = `${deltas.length} ${deltas.length > 1 ? 'itens alterados' : 'item alterado'}${mais ? ` · +${n(mais)}` : ''}${menos ? ` · −${n(menos)}` : ''} peças`;
   }
-  function ajPreencher(produto, cor, tamanho) {
-    const itens = [...ajMapa.values()];
-    const produtos = [...new Set(itens.map((i) => i.produto))].sort(porNome);
-    const p = produtos.includes(produto) ? produto : produtos[0];
-    ajOpcoes($('aj-produto'), produtos, null, p);
-    const cores = [...new Set(itens.filter((i) => i.produto === p).map((i) => i.cor))].sort(porNome);
-    const c = cores.includes(cor) ? cor : cores[0];
-    ajOpcoes($('aj-cor'), cores, (v) => (v === '-' ? 'Cor única' : v), c);
-    const tams = itens.filter((i) => i.produto === p && i.cor === c).map((i) => i.tamanho).sort((a, b) => pesoTam(a) - pesoTam(b) || porNome(a, b));
-    ajOpcoes($('aj-tamanho'), tams, nomeTam, tams.includes(tamanho) ? tamanho : tams[0]);
-    ajPrevia();
+  function ajMudar(td, valor) {
+    const k = td.dataset.k; const i = ajItem(k); if (!i) return;
+    const base = ajBase(i);
+    const v = Math.round(Number(valor));
+    if (!Number.isFinite(v)) return;
+    const d = v - base;
+    if (d) ajPend.set(k, d); else ajPend.delete(k);
+    td.querySelector('input').value = v;
+    td.classList.toggle('mudou', !!d);
+    td.classList.toggle('c-zero', !d && v === 0); td.classList.toggle('c-neg', !d && v < 0);
+    td.querySelector('.delta').textContent = d ? `${d > 0 ? '+' : '−'}${n(Math.abs(d))} (era ${n(base)})` : '';
+    $('aj-status').textContent = '';
+    ajBarra();
   }
-  function ajAtual() { return ajMapa.get(ajChave($('aj-produto').value, $('aj-cor').value, $('aj-tamanho').value)); }
-  function ajPrevia() {
-    const i = ajAtual(); const q = Number($('aj-qtd').value);
-    const tem = i ? ajNaEmpresa(i) : null;
-    $('aj-obs-obrig').textContent = $('aj-motivo').value === 'outro' ? '(obrigatória)' : '(opcional)';
-    if (!i) { $('aj-previa').textContent = ''; return; }
-    $('aj-previa').innerHTML = Number.isInteger(q) && q > 0
-      ? `Na empresa hoje: <b>${n(tem)}</b> → vai ficar <b class="${tem + ajSinal * q < 0 ? 'neg' : ''}">${n(tem + ajSinal * q)}</b> peças.`
-      : `Na empresa hoje: <b>${n(tem)}</b> peças.`;
-  }
+  $('lista').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-aj-passo]'); if (!b) return;
+    ev.preventDefault();
+    const td = b.closest('td'); ajMudar(td, Number(td.querySelector('input').value || 0) + Number(b.dataset.ajPasso));
+  });
+  $('lista').addEventListener('change', (ev) => { if (ev.target.matches('.aj-cel input')) ajMudar(ev.target.closest('td'), ev.target.value); });
+  $('lista').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('.aj-cel input')) { ev.preventDefault(); ev.target.blur(); } });
+  $('aj-desfazer').addEventListener('click', () => { ajPend.clear(); ajBarra(); renderLista(); });
+  $('aj-salvar').addEventListener('click', async () => {
+    const st = $('aj-status'); const b = $('aj-salvar');
+    const itens = [...ajPend].map(([k, quantidade]) => { const [produto, cor, tamanho] = k.split('|'); return { produto, cor, tamanho, quantidade }; });
+    if (!itens.length) return;
+    b.disabled = true; st.textContent = 'Salvando…';
+    try {
+      const r = await fetch('/api/debug?tipo=meu-estoque-ajuste', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: (sessao && sessao.token) || '', itens, motivo: $('aj-motivo').value, detalhe: $('aj-detalhe').value.trim() }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { window.RicapetAuth.sair(); return; }
+      if (!r.ok || !j.ok) throw new Error(j.error || 'erro ' + r.status);
+      ajPend.clear(); $('aj-detalhe').value = ''; $('aj-motivo').value = '';
+      await carregar();
+      $('sub').textContent = `✓ ${itens.length} ajuste${itens.length > 1 ? 's' : ''} salvo${itens.length > 1 ? 's' : ''} · ` + $('sub').textContent;
+    } catch (e) { st.textContent = `⚠ Não salvou: ${e.message}. As mudanças continuam aqui; tente de novo.`; }
+    b.disabled = false;
+  });
+  window.addEventListener('beforeunload', (ev) => { if (ajPend.size) { ev.preventDefault(); ev.returnValue = ''; } });
   function ajPreparar() {
-    ajMapa = new Map(dado.itens.filter((i) => i.saldo != null).map((i) => [ajChave(i.produto, i.cor, i.tamanho), i]));
-    $('aj-caixa').hidden = !ajMapa.size;
-    if (!$('aj-motivo').options.length) ajOpcoes($('aj-motivo'), ['', ...Object.keys(dado.motivos_ajuste || {})], (v) => (v ? dado.motivos_ajuste[v] : 'Escolha…'), '');
-    ajPreencher($('aj-produto').value, $('aj-cor').value, $('aj-tamanho').value);
+    const motivos = dado.motivos_ajuste || {};
+    if (!$('aj-motivo').options.length) $('aj-motivo').innerHTML = '<option value="">Motivo (opcional)</option>' + Object.entries(motivos).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+    // Mudança pendente de linha que sumiu ou já foi salva por outra pessoa fica como está: a conta é sempre sobre o saldo novo.
+    [...ajPend.keys()].forEach((k) => { const i = ajItem(k); if (!i || i.saldo == null) ajPend.delete(k); });
+    ajBarra();
     const hist = dado.ajustes || [];
     const quando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-    $('aj-resumo').textContent = hist.length ? `· último em ${quando(hist[0].em)}` : '· nenhum ajuste ainda';
-    $('aj-hist').innerHTML = hist.length ? `<b style="font-size:13px">Últimos ajustes</b><div class="table-scroll"><table><thead><tr><th>Quando</th><th>Produto</th><th>Ajuste</th><th>Ficou</th><th>Motivo</th><th>Quem</th></tr></thead><tbody>${hist.map((a) => `<tr>
+    $('aj-resumo').textContent = hist.length ? `· último em ${quando(hist[0].em)}` : '· nenhum ainda';
+    $('aj-hist').innerHTML = hist.length ? `<div class="table-scroll"><table><thead><tr><th>Quando</th><th>Produto</th><th>Ajuste</th><th>Ficou</th><th>Motivo</th><th>Quem</th></tr></thead><tbody>${hist.map((a) => `<tr>
       <td>${quando(a.em)}</td>
       <td>${esc(a.produto)} · ${esc(a.cor === '-' ? 'cor única' : a.cor)} · ${esc(nomeTam(a.tamanho))}</td>
       <td class="${a.quantidade > 0 ? 'mais' : 'menos'}">${a.quantidade > 0 ? '+' : '−'}${n(Math.abs(a.quantidade))}</td>
       <td>${a.saldo_antes == null ? '—' : `${n(a.saldo_antes)} → ${n(a.saldo_depois)}`}</td>
-      <td>${esc((dado.motivos_ajuste || {})[a.motivo] || a.motivo)}${a.detalhe ? `<br><small>${esc(a.detalhe)}</small>` : ''}</td>
-      <td>${esc(a.por || '—')}</td></tr>`).join('')}</tbody></table></div><p class="nota">"Ficou" é o saldo da contagem com as vendas, antes e depois do ajuste.</p>` : '';
+      <td>${a.motivo ? esc(motivos[a.motivo] || a.motivo) : '—'}${a.detalhe ? `<br><small>${esc(a.detalhe)}</small>` : ''}</td>
+      <td>${esc(a.por || '—')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="nota">Nenhum ajuste feito ainda.</p>';
   }
-  $('aj-produto').addEventListener('change', () => ajPreencher($('aj-produto').value));
-  $('aj-cor').addEventListener('change', () => ajPreencher($('aj-produto').value, $('aj-cor').value));
-  ['aj-tamanho', 'aj-motivo'].forEach((id) => $(id).addEventListener('change', ajPrevia));
-  $('aj-qtd').addEventListener('input', ajPrevia);
-  document.querySelectorAll('[data-aj-sinal]').forEach((b) => b.addEventListener('click', () => {
-    ajSinal = Number(b.dataset.ajSinal);
-    document.querySelectorAll('[data-aj-sinal]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-    ajPrevia();
-  }));
-  $('aj-salvar').addEventListener('click', async () => {
-    const st = $('aj-status'); const i = ajAtual(); const q = Number($('aj-qtd').value);
-    const motivo = $('aj-motivo').value; const detalhe = $('aj-detalhe').value.trim();
-    if (!i) { st.textContent = '⚠ Escolha o produto, a cor e o tamanho.'; return; }
-    if (!Number.isInteger(q) || q <= 0) { st.textContent = '⚠ Informe a quantidade de peças (número inteiro).'; $('aj-qtd').focus(); return; }
-    if (!motivo) { st.textContent = '⚠ Escolha o motivo.'; $('aj-motivo').focus(); return; }
-    if (motivo === 'outro' && !detalhe) { st.textContent = '⚠ Escreva o motivo na observação.'; $('aj-detalhe').focus(); return; }
-    const b = $('aj-salvar'); b.disabled = true; st.textContent = 'Salvando…';
-    try {
-      const r = await fetch('/api/debug?tipo=meu-estoque-ajuste', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: (sessao && sessao.token) || '', produto: i.produto, cor: i.cor, tamanho: i.tamanho, quantidade: ajSinal * q, motivo, detalhe }) });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 401) { window.RicapetAuth.sair(); return; }
-      if (!r.ok || !j.ok) throw new Error(j.error || 'erro ' + r.status);
-      st.textContent = `✓ ${i.produto} ${i.cor === '-' ? '' : i.cor + ' '}${nomeTam(i.tamanho)}: ${ajSinal > 0 ? '+' : '−'}${n(q)} peças salvo.`;
-      $('aj-qtd').value = ''; $('aj-detalhe').value = '';
-      await carregar();
-    } catch (e) { st.textContent = `⚠ Não salvou: ${e.message}`; }
-    b.disabled = false;
-  });
-  $('lista').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-aj]'); if (!b) return;
-    ev.preventDefault();
-    const [p, c, t] = b.dataset.aj.split('|');
-    $('aj-caixa').open = true; ajPreencher(p, c, t);
-    $('aj-status').textContent = '';
-    $('aj-caixa').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    $('aj-qtd').focus({ preventScroll: true });
-  });
 
   // Relatório do Full: a leitura da planilha é feita aqui no navegador.
   let xlsx = null;

@@ -3465,14 +3465,14 @@ async function debugMeuEstoque(req, res) {
 }
 
 // Ajuste manual do estoque da empresa (Meu Estoque, Ricardo 23/12/2026):
-// aumenta ou diminui o saldo de 1 produto/cor/tamanho, com motivo obrigatório.
+// aumenta ou diminui o saldo de produto/cor/tamanho; motivo opcional.
 async function debugMeuEstoqueAjuste(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Use POST.' }); return; }
   const db = getDb();
   const funcionario = await exigirAdmin(req, res, db, 'estoque');
   if (!funcionario) return;
   try {
-    res.status(200).json({ ok: true, ajuste: await ajustarEstoque(req.body, funcionario.nome, db) });
+    res.status(200).json({ ok: true, ajustes: await ajustarEstoque(req.body, funcionario.nome, db) });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }

@@ -505,7 +505,7 @@
         <span>Diferença</span><span class="v">${c.diferenca == null ? '—' : fmtSinal(c.diferenca) || '0'}</span>
         <span class="total">Com a regra nova</span><span class="v total">${fmtN(c.novo)}</span>
       </div>
-      ${c.listaAjustes.length ? `<h4 style="margin:14px 0 6px;font-size:13px">Ajustes manuais</h4><div class="tabela-wrap"><table><thead><tr><th>Quando</th><th>Ajuste</th><th>Motivo</th><th>Quem</th></tr></thead><tbody>${c.listaAjustes.map((a) => `<tr><td>${fmtDiaHora(a.em)}</td><td class="num">${fmtSinal(a.quantidade)}</td><td>${esc((calc.motivos_ajuste || {})[a.motivo] || a.motivo)}${a.detalhe ? ' · ' + esc(a.detalhe) : ''}</td><td>${esc(a.por || '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${c.listaAjustes.length ? `<h4 style="margin:14px 0 6px;font-size:13px">Ajustes manuais</h4><div class="tabela-wrap"><table><thead><tr><th>Quando</th><th>Ajuste</th><th>Motivo</th><th>Quem</th></tr></thead><tbody>${c.listaAjustes.map((a) => `<tr><td>${fmtDiaHora(a.em)}</td><td class="num">${fmtSinal(a.quantidade)}</td><td>${a.motivo ? esc((calc.motivos_ajuste || {})[a.motivo] || a.motivo) : "—"}${a.detalhe ? ' · ' + esc(a.detalhe) : ''}</td><td>${esc(a.por || '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${lista(c.lista, 'Baixas como estão hoje')}
       ${mudou ? lista(c.listaNova, 'Baixas com a regra nova') : ''}`;
     document.getElementById('conta-fundo').classList.add('aberto');

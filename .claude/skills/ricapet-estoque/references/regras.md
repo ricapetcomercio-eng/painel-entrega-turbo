@@ -11,18 +11,20 @@ troque a marca e anote a data/decisão aqui.
   Não existe saldo inicial + entradas − saídas por período, nem histórico
   de saldo por mês (só o valor atual + o log `estoque_baixas`).
 - ✅ **Ajuste manual do estoque da empresa** (Ricardo, 23/12/2026): na tela
-  Meu Estoque, bloco "Ajustar estoque da empresa", aumenta ou diminui o
-  saldo de 1 produto/cor/tamanho da contagem (`lib/estoqueAjuste.js`,
-  `?tipo=meu-estoque-ajuste`). Decisões: vale **só para a empresa**
+  Meu Estoque, visão **Empresa**, cada cor/tamanho da contagem tem − / + e o
+  número editável; as mudanças ficam pendentes e uma barra embaixo grava
+  todas com "Salvar" (`lib/estoqueAjuste.js`, `?tipo=meu-estoque-ajuste`,
+  até 200 itens por vez). Decisões: vale **só para a empresa**
   (`estoque_saldo`; o Full continua vindo do marketplace); **motivo
-  obrigatório** (Produção, Compra, Perda/avaria, Correção de contagem ou
-  Outro com texto); quem pode: **quem tem a página Estoque** liberada. Cada
-  ajuste fica em `estoque_ajuste` (quem, quando, quanto, motivo, saldo antes
-  e depois), com histórico na tela e na conta do Saldo de Estoque. Quantidade
-  inteira; pode deixar o saldo negativo (mesma regra da baixa). A próxima
-  contagem física substitui o saldo e o ajuste anterior a ela deixa de contar.
-  Não existe outra entrada de mercadoria automática (compra/produção não vêm
-  de nenhum sistema).
+  opcional** (Produção, Compra, Perda/avaria, Correção de contagem ou Outro,
+  mais observação livre; no começo do mesmo dia ele tinha pedido obrigatório
+  e mudou: "o motivo pode ser opcional"); quem pode: **quem tem a página
+  Estoque** liberada. Cada ajuste fica em `estoque_ajuste` (quem, quando,
+  quanto, motivo, saldo antes e depois), com histórico na tela e na conta do
+  Saldo de Estoque. Quantidade inteira; pode deixar o saldo negativo (mesma
+  regra da baixa). A próxima contagem física substitui o saldo e o ajuste
+  anterior a ela deixa de contar. Não existe outra entrada de mercadoria
+  automática (compra/produção não vêm de nenhum sistema).
 - ⚙️ **Saldo pode ficar negativo** (a baixa não para em zero). ❓ se isso
   é desejado (sinal de contagem desatualizada) ou deveria travar/avisar.
 - ⚙️ Baixa num item que não existe em `estoque_saldo` cria a linha com
