@@ -879,6 +879,17 @@ categorias nas linhas, saldo acumulado embaixo). Peças do modelo:
 - `entrega_turbo:fluxo_caixa_site_manual` guarda o mapa `{ "AAAA-MM-DD":
   valor }` das vendas manuais do site.
 
+## Meu Estoque (`public/meu-estoque.html`, dez/2026)
+
+Tela simples de análise pedida pelo Ricardo: grupo → produto → cor × tamanho,
+por mês ou por dia. `?tipo=meu-estoque&mes=AAAA-MM|dia=AAAA-MM-DD`
+(`lib/meuEstoque.js`, só leitura, sessão + página `estoque`, só ao abrir).
+"Tem hoje" = `estoque_saldo` atual (não existe saldo de meses passados);
+"Vendeu" = regra do BI (`bi_vendas_dia`; hoje e ontem somados na hora de
+`historico_todos`) em peças, com a regra de kit e de linha da baixa. Grupo =
+primeira palavra do nome, só para organizar a tela. Aviso de "acabando" e dias
+de estoque não existem: dependem de regra do Ricardo (issue #252).
+
 ## Cópia de segurança do banco (`scripts/backup/`, dez/2026)
 
 `backup_painel.py` roda no computador do Ricardo e baixa, página por página,

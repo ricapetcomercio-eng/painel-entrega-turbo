@@ -95,7 +95,7 @@
   // abaixo, que roda imediatamente (não dentro de uma função só chamada
   // depois), então precisa já existir nesse ponto do arquivo.
   const PAGINA_POR_ARQUIVO = {
-    'estoque-atualizar.html': 'estoque', 'estoque.html': 'estoque',
+    'estoque-atualizar.html': 'estoque', 'estoque.html': 'estoque', 'estoque-saldo.html': 'estoque', 'meu-estoque.html': 'estoque',
     'ponto.html': 'ponto', 'bipagem.html': 'bipagem', 'bipagem-v2.html': 'bipagem',
     'projecao-financeira.html': 'projecao-financeira', 'fechamento.html': 'fechamento', 'bi.html': 'bi', 'transparencia.html': 'transparencia', 'status-pedidos.html': 'status-pedidos', 'lucro.html': 'lucro', 'indicadores.html': 'indicadores', 'vendas.html': 'vendas', 'lucratividade.html': 'lucratividade', 'metas.html': 'metas',
   };
@@ -185,9 +185,12 @@
   // data-menu-key) os links de página que este usuário não tem liberada.
   // Cosmético só — quem realmente barra é a checagem no backend (ver
   // lib/pontoAuth.js); isso aqui só evita mostrar um link que vai dar 403.
+  // Links que não são página própria na tela Acessos: valem a permissão da
+  // página "Estoque" (antes, quem não era super_admin nunca via os submenus).
+  const PERMISSAO_DO_LINK = { 'meu-estoque': 'estoque', reposicao: 'estoque', saldo: 'estoque', atualizar: 'estoque' };
   function aplicarVisibilidadeMenu() {
     document.querySelectorAll('[data-menu-key]').forEach((el) => {
-      const pagina = el.dataset.menuKey;
+      const pagina = PERMISSAO_DO_LINK[el.dataset.menuKey] || el.dataset.menuKey;
       if (pagina === 'acessos') { el.style.display = sessao && sessao.super_admin ? '' : 'none'; return; }
       if (!possuiAcesso(pagina)) el.style.display = 'none';
     });
