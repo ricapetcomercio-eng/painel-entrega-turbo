@@ -348,7 +348,7 @@
       if(!mapa.has(k)){
         const [produto, cor, tamanho] = k.split('|');
         mapa.set(k, { produto, cor, tamanho, contado: null, contado_em: null, saldo_atual: null,
-          saidas: 0, estornos: 0, lista: [], saidasNova: 0, estornosNova: 0, listaNova: [] });
+          saidas: 0, estornos: 0, lista: [], saidasNova: 0, estornosNova: 0, listaNova: [], ajustes: 0, listaAjustes: [] });
       }
       return mapa.get(k);
     };
@@ -368,8 +368,14 @@
       reg(pegar(kAtual), qtd, 'lista', 'saidas', 'estornos');
       reg(pegar(kNova || kAtual), qtdNova, 'listaNova', 'saidasNova', 'estornosNova');
     });
+    // Ajuste manual feito em Meu Estoque depois da contagem (Ricardo, 23/12/2026).
+    (c.ajustes || []).forEach((a) => {
+      const conta = pegar(a.produto + '|' + a.cor + '|' + a.tamanho);
+      if(a.em < inicio(conta)) return;
+      conta.ajustes += a.quantidade; conta.listaAjustes.push(a);
+    });
     mapa.forEach((conta) => {
-      const base = conta.contado || 0;
+      const base = (conta.contado || 0) + conta.ajustes;
       conta.esperado = base - conta.saidas + conta.estornos;
       conta.diferenca = conta.saldo_atual == null ? null : Math.round((conta.saldo_atual - conta.esperado) * 100) / 100;
       conta.novo = base - conta.saidasNova + conta.estornosNova;
@@ -405,7 +411,7 @@
     }
     caixa.innerHTML = '';
     if(!calc){ nota.textContent = ''; return; }
-    nota.innerHTML = `Conta de cada linha: <b>contado</b> na contagem física (data da última vez que aquela célula foi salva) <b>− peças vendidas</b> depois disso <b>+ peças que voltaram</b> (venda cancelada ou devolvida) <b>= esperado</b>. "Diferença" é o saldo atual menos o esperado: aparece quando o saldo foi mudado por outro caminho (importação da contagem ou da planilha numa data diferente). "Com a regra nova" refaz as baixas com a regra de kit que entrou em ${fmtDiaHora(calc.corte_regra_kit)} (kit baixa todas as peças e cai na linha certa do catálogo). Nada é gravado: é só a conta. Clique numa linha para ver os pedidos.`;
+    nota.innerHTML = `Conta de cada linha: <b>contado</b> na contagem física (data da última vez que aquela célula foi salva) <b>− peças vendidas</b> depois disso <b>+ peças que voltaram</b> (venda cancelada ou devolvida) <b>± ajustes manuais</b> feitos em Meu Estoque <b>= esperado</b>. "Diferença" é o saldo atual menos o esperado: aparece quando o saldo foi mudado por outro caminho (importação da contagem ou da planilha numa data diferente). "Com a regra nova" refaz as baixas com a regra de kit que entrou em ${fmtDiaHora(calc.corte_regra_kit)} (kit baixa todas as peças e cai na linha certa do catálogo). Nada é gravado: é só a conta. Clique numa linha para ver os pedidos.`;
   }
 
   function linhasDaTabela(){
@@ -455,6 +461,7 @@
         <td class="sub">${r.contado == null ? 'fora da contagem' : fmtDia(r.contado_em)}</td>
         <td class="num">${r.saidas ? '−' + fmtN(r.saidas) : '0'}</td>
         <td class="num">${r.estornos ? '+' + fmtN(r.estornos) : '0'}</td>
+        <td class="num">${r.ajustes ? fmtSinal(r.ajustes) : '0'}</td>
         <td class="num">${fmtN(r.esperado)}</td>
         <td class="num">${r.saldo_atual == null ? '—' : fmtN(r.saldo_atual)}</td>
         <td class="num ${difCls}">${dif == null ? '—' : dif ? fmtSinal(dif) : '0'}</td>
@@ -462,7 +469,7 @@
       </tr>`;
     }).join('');
     wrap.innerHTML = `<div class="tabela-wrap"><table>
-        <thead><tr><th>Produto</th><th>Cor</th><th>Tamanho</th><th>Contado</th><th>Em</th><th>− Vendidas</th><th>+ Voltaram</th><th>= Esperado</th><th>Saldo atual</th><th>Diferença</th><th class="grupo-novo">Com a regra nova</th></tr></thead>
+        <thead><tr><th>Produto</th><th>Cor</th><th>Tamanho</th><th>Contado</th><th>Em</th><th>− Vendidas</th><th>+ Voltaram</th><th>± Ajustes</th><th>= Esperado</th><th>Saldo atual</th><th>Diferença</th><th class="grupo-novo">Com a regra nova</th></tr></thead>
         <tbody>${linhasHtml}</tbody>
       </table></div>`;
   }
@@ -492,11 +499,13 @@
         <span>Contado na contagem física${c.contado == null ? ' (linha fora da contagem, conta como 0)' : ` em ${fmtDiaHora(c.contado_em)}`}</span><span class="v">${fmtN(c.contado || 0)}</span>
         <span>− Peças vendidas depois</span><span class="v">−${fmtN(c.saidas)}</span>
         <span>+ Peças que voltaram (cancelado/devolvido)</span><span class="v">+${fmtN(c.estornos)}</span>
+        <span>± Ajustes manuais (Meu Estoque)</span><span class="v">${c.ajustes ? fmtSinal(c.ajustes) : '0'}</span>
         <span class="total">= Saldo esperado</span><span class="v total">${fmtN(c.esperado)}</span>
         <span>Saldo atual no sistema</span><span class="v">${c.saldo_atual == null ? '—' : fmtN(c.saldo_atual)}</span>
         <span>Diferença</span><span class="v">${c.diferenca == null ? '—' : fmtSinal(c.diferenca) || '0'}</span>
         <span class="total">Com a regra nova</span><span class="v total">${fmtN(c.novo)}</span>
       </div>
+      ${c.listaAjustes.length ? `<h4 style="margin:14px 0 6px;font-size:13px">Ajustes manuais</h4><div class="tabela-wrap"><table><thead><tr><th>Quando</th><th>Ajuste</th><th>Motivo</th><th>Quem</th></tr></thead><tbody>${c.listaAjustes.map((a) => `<tr><td>${fmtDiaHora(a.em)}</td><td class="num">${fmtSinal(a.quantidade)}</td><td>${a.motivo ? esc((calc.motivos_ajuste || {})[a.motivo] || a.motivo) : "—"}${a.detalhe ? ' · ' + esc(a.detalhe) : ''}</td><td>${esc(a.por || '—')}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${lista(c.lista, 'Baixas como estão hoje')}
       ${mudou ? lista(c.listaNova, 'Baixas com a regra nova') : ''}`;
     document.getElementById('conta-fundo').classList.add('aberto');

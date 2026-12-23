@@ -898,6 +898,15 @@ só o `estoque_saldo`. Conta explicada em `lib/meuEstoque.js`.
 primeira palavra do nome, só para organizar a tela. Aviso de "acabando" e dias
 de estoque não existem: dependem de regra do Ricardo (issue #252).
 
+**Ajustar estoque da empresa** (Ricardo, 23/12/2026): na visão Empresa, cada
+cor/tamanho da grade tem − / + e o número editável; "Salvar" na barra de baixo
+grava tudo de uma vez no `estoque_saldo`. Só empresa, motivo opcional, quem tem
+a página `estoque`. `POST ?tipo=meu-estoque-ajuste` (`lib/estoqueAjuste.js`),
+histórico em `estoque_ajuste` (criada sozinha, na cópia de segurança; bloco
+"Ajustes de estoque" na tela com antes → depois). O Saldo de Estoque soma os
+ajustes depois da contagem na coluna "± Ajustes", para não virar "Diferença".
+Regra em `ricapet-estoque`, §1.
+
 **Montado na hora** (`lib/montagem.js`, Ricardo, 23/12/2026): produto que na
 contagem só existe como "… Sem Carpete" (arranhadores de Madeira, Cara de Gato,
 Parede, Rampa e Túnel, casinhas, Brinquedo Interativo, Degrau). Venda que sai da

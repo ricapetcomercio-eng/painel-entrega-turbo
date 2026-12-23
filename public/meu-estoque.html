@@ -75,6 +75,26 @@
   .full-envios { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
   .full-envios label { font-weight: 700; font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
   .full-envios input { font: 500 13px var(--font-body); min-height: 40px; max-width: 100%; }
+  /* Ajuste direto na grade (Ricardo, 23/12/2026: "ajustar ali mesmo", motivo opcional) */
+  .grade td.editavel { min-width: 118px; }
+  .aj-cel { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .aj-cel button { width: 32px; height: 32px; flex: none; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card-2); color: var(--text-primary); font: 800 17px var(--font-body); cursor: pointer; line-height: 1; }
+  .aj-cel button:hover { background: var(--brand-primary-light); color: var(--brand-primary-dark); }
+  .aj-cel input { width: 50px; height: 32px; text-align: center; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); font: 800 16px var(--font-body); padding: 0 2px; -moz-appearance: textfield; }
+  .aj-cel input::-webkit-outer-spin-button, .aj-cel input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .aj-cel button:focus-visible, .aj-cel input:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+  .grade td.mudou { background: var(--brand-primary-light); border-color: var(--brand-primary); }
+  .grade td .delta { display: block; font: 800 11px var(--font-body); color: var(--brand-primary-dark); margin-top: 2px; }
+  .aj-barra { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--bg-card); border: 1px solid var(--brand-primary); border-radius: 14px; padding: 10px 14px; box-shadow: 0 6px 20px var(--shadow); }
+  .aj-barra b { font-size: 14px; }
+  .aj-barra select, .aj-barra input { height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary); padding: 0 10px; font: 500 13.5px var(--font-body); min-width: 0; }
+  .aj-barra input { flex: 1 1 160px; }
+  .aj-barra .acoes { display: flex; gap: 8px; margin-left: auto; }
+  .aj-hist table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  .aj-hist th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .aj-hist td { padding: 7px 8px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  .aj-hist .mais { color: var(--success-text, var(--success)); font-weight: 800; }
+  .aj-hist .menos { color: var(--danger-text, var(--danger)); font-weight: 800; }
   .rolos { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
   .rolos th, .rolos td { padding: 8px; text-align: right; border-bottom: 1px solid var(--border-soft); }
   .rolos th { font-size: 11px; text-transform: uppercase; color: var(--text-secondary); background: none; position: static; }
@@ -259,6 +279,11 @@
     </div>
     <p class="nota" id="full-status" role="status"></p>
   </details>
+  <details class="card full-caixa aj-hist" id="aj-caixa">
+    <summary><b>Ajustes de estoque</b> <span id="aj-resumo"></span></summary>
+    <p class="nota">Para ajustar, escolha <b>Empresa</b> e mexa no número de cada cor/tamanho (− / + ou digitando). Depois clique em <b>Salvar</b> na barra que aparece embaixo. O Full não muda aqui. A próxima contagem física substitui o saldo, como sempre.</p>
+    <div id="aj-hist"></div>
+  </details>
   <details class="card full-caixa" id="rolos-caixa" hidden>
     <summary><b>Rolos de carpete</b> <span id="rolos-resumo"></span></summary>
     <div class="table-scroll"><table class="rolos"><thead><tr><th>Cor</th><th>Contado</th><th>Usado</th><th>Resta</th></tr></thead><tbody id="rolos-corpo"></tbody></table></div>
@@ -285,6 +310,13 @@
     </select>
   </div>
   <div id="lista"><div class="skeleton" style="height:220px"></div></div>
+  <div class="aj-barra" id="aj-barra" hidden role="region" aria-label="Ajustes não salvos">
+    <b id="aj-conta"></b>
+    <select id="aj-motivo" aria-label="Motivo (opcional)"></select>
+    <input id="aj-detalhe" type="text" maxlength="200" placeholder="Observação (opcional)" aria-label="Observação (opcional)">
+    <span class="acoes"><button type="button" class="btn" id="aj-desfazer">Desfazer</button><button type="button" class="btn primary" id="aj-salvar">Salvar</button></span>
+    <span class="nota" id="aj-status" role="status" style="flex-basis:100%"></span>
+  </div>
   <p class="nota" id="nota"></p>
 </main>
 </div>
@@ -397,9 +429,20 @@
     const mapa = new Map(itens.map((i) => [i.cor + '|' + i.tamanho, i]));
     const cel = (i) => {
       if (!i) return '<td class="nada"></td>';
-      const c = i.saldo == null ? '' : i.saldo < 0 ? 'c-neg' : i.saldo === 0 ? 'c-zero' : '';
-      const palavraEstado = i.saldo == null ? (i.montado ? 'montado na hora' : 'sem contagem') : i.saldo < 0 ? 'negativo' : i.saldo === 0 ? 'zerado' : '';
-      return `<td class="${c}"><b class="${c === 'c-neg' ? 'neg' : c ? 'zero' : ''}">${i.saldo == null ? '—' : n(i.saldo)}</b><small>${palavraEstado ? palavraEstado + '<br>' : ''}${i.full ? n(i.full) + ' no Full<br>' : ''}${i.usou > 0 && !i.vendeu ? `usou ${n(i.usou)} na montagem` : `vendeu ${n(i.vendeu)}`}</small></td>`;
+      const k = ajChave(i.produto, i.cor, i.tamanho);
+      const editar = est.onde === 'empresa' && i.saldo != null;
+      const d = editar ? (ajPend.get(k) || 0) : 0;
+      const v = i.saldo == null ? null : i.saldo + d;
+      const c = v == null ? '' : v < 0 ? 'c-neg' : v === 0 ? 'c-zero' : '';
+      const palavraEstado = v == null ? (i.montado ? 'montado na hora' : 'sem contagem') : v < 0 ? 'negativo' : v === 0 ? 'zerado' : '';
+      const info = `<small>${palavraEstado ? palavraEstado + '<br>' : ''}${i.full ? n(i.full) + ' no Full<br>' : ''}${i.usou > 0 && !i.vendeu ? `usou ${n(i.usou)} na montagem` : `vendeu ${n(i.vendeu)}`}</small>`;
+      if (!editar) return `<td class="${c}"><b class="${c === 'c-neg' ? 'neg' : c ? 'zero' : ''}">${v == null ? '—' : n(v)}</b>${info}</td>`;
+      const nome = esc(`${i.produto} ${i.cor === '-' ? '' : i.cor + ' '}${nomeTam(i.tamanho)}`);
+      return `<td class="editavel ${d ? 'mudou' : c}" data-k="${esc(k)}"><div class="aj-cel">
+        <button type="button" data-aj-passo="-1" aria-label="Tirar 1 de ${nome}">−</button>
+        <input type="number" inputmode="numeric" step="1" value="${v}" aria-label="Peças de ${nome} na empresa">
+        <button type="button" data-aj-passo="1" aria-label="Pôr 1 em ${nome}">+</button></div>
+        <span class="delta">${d ? `${d > 0 ? '+' : '−'}${n(Math.abs(d))} (era ${n(i.saldo)})` : ''}</span>${info}</td>`;
     };
     return `<div class="grade-wrap"><table class="grade"><thead><tr><td class="nada"></td>${tams.map((t) => `<th scope="col">${esc(nomeTam(t))}</th>`).join('')}</tr></thead><tbody>${
       cores.map((c) => `<tr><th scope="row">${esc(c === '-' ? 'Cor única' : c)}</th>${tams.map((t) => cel(mapa.get(c + '|' + t))).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -500,6 +543,7 @@
       tamGrupo = new Map();
       dado.itens.forEach((i) => { const w = palavra(i.produto); if (!tamGrupo.has(w)) tamGrupo.set(w, new Set()); tamGrupo.get(w).add(i.produto); });
       $('sub').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      ajPreparar();
       render();
     } catch (e) {
       if (meu !== pedido) return;
@@ -509,6 +553,78 @@
       $('avisos').innerHTML = `<div class="alert danger" role="alert"><div><b>Não deu para carregar o estoque</b><p>${esc(e.message || e)}</p><p><button type="button" class="btn" id="de-novo">Tentar de novo</button></p></div></div>`;
       $('de-novo').addEventListener('click', carregar);
     }
+  }
+
+  // ---- Ajuste direto na grade (Ricardo, 23/12/2026) ----
+  // Só na visão Empresa e só linha da contagem. As mudanças ficam pendentes
+  // (ajPend: chave -> diferença) até "Salvar"; motivo opcional.
+  const ajPend = new Map();
+  const ajChave = (p, c, t) => `${p}|${c}|${t}`;
+  const ajItem = (k) => dado && dado.itens.find((i) => ajChave(i.produto, i.cor, i.tamanho) === k);
+  const ajBase = (i) => (dado.full.erro || i.voce == null ? i.saldo : i.voce);
+  function ajBarra() {
+    const deltas = [...ajPend.values()];
+    $('aj-barra').hidden = !deltas.length;
+    if (!deltas.length) return;
+    const mais = deltas.filter((d) => d > 0).reduce((a, b) => a + b, 0), menos = deltas.filter((d) => d < 0).reduce((a, b) => a - b, 0);
+    $('aj-conta').textContent = `${deltas.length} ${deltas.length > 1 ? 'itens alterados' : 'item alterado'}${mais ? ` · +${n(mais)}` : ''}${menos ? ` · −${n(menos)}` : ''} peças`;
+  }
+  function ajMudar(td, valor) {
+    const k = td.dataset.k; const i = ajItem(k); if (!i) return;
+    const base = ajBase(i);
+    const v = Math.round(Number(valor));
+    if (!Number.isFinite(v)) return;
+    const d = v - base;
+    if (d) ajPend.set(k, d); else ajPend.delete(k);
+    td.querySelector('input').value = v;
+    td.classList.toggle('mudou', !!d);
+    td.classList.toggle('c-zero', !d && v === 0); td.classList.toggle('c-neg', !d && v < 0);
+    td.querySelector('.delta').textContent = d ? `${d > 0 ? '+' : '−'}${n(Math.abs(d))} (era ${n(base)})` : '';
+    $('aj-status').textContent = '';
+    ajBarra();
+  }
+  $('lista').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-aj-passo]'); if (!b) return;
+    ev.preventDefault();
+    const td = b.closest('td'); ajMudar(td, Number(td.querySelector('input').value || 0) + Number(b.dataset.ajPasso));
+  });
+  $('lista').addEventListener('change', (ev) => { if (ev.target.matches('.aj-cel input')) ajMudar(ev.target.closest('td'), ev.target.value); });
+  $('lista').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('.aj-cel input')) { ev.preventDefault(); ev.target.blur(); } });
+  $('aj-desfazer').addEventListener('click', () => { ajPend.clear(); ajBarra(); renderLista(); });
+  $('aj-salvar').addEventListener('click', async () => {
+    const st = $('aj-status'); const b = $('aj-salvar');
+    const itens = [...ajPend].map(([k, quantidade]) => { const [produto, cor, tamanho] = k.split('|'); return { produto, cor, tamanho, quantidade }; });
+    if (!itens.length) return;
+    b.disabled = true; st.textContent = 'Salvando…';
+    try {
+      const r = await fetch('/api/debug?tipo=meu-estoque-ajuste', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: (sessao && sessao.token) || '', itens, motivo: $('aj-motivo').value, detalhe: $('aj-detalhe').value.trim() }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { window.RicapetAuth.sair(); return; }
+      if (!r.ok || !j.ok) throw new Error(j.error || 'erro ' + r.status);
+      ajPend.clear(); $('aj-detalhe').value = ''; $('aj-motivo').value = '';
+      await carregar();
+      $('sub').textContent = `✓ ${itens.length} ajuste${itens.length > 1 ? 's' : ''} salvo${itens.length > 1 ? 's' : ''} · ` + $('sub').textContent;
+    } catch (e) { st.textContent = `⚠ Não salvou: ${e.message}. As mudanças continuam aqui; tente de novo.`; }
+    b.disabled = false;
+  });
+  window.addEventListener('beforeunload', (ev) => { if (ajPend.size) { ev.preventDefault(); ev.returnValue = ''; } });
+  function ajPreparar() {
+    const motivos = dado.motivos_ajuste || {};
+    if (!$('aj-motivo').options.length) $('aj-motivo').innerHTML = '<option value="">Motivo (opcional)</option>' + Object.entries(motivos).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+    // Mudança pendente de linha que sumiu ou já foi salva por outra pessoa fica como está: a conta é sempre sobre o saldo novo.
+    [...ajPend.keys()].forEach((k) => { const i = ajItem(k); if (!i || i.saldo == null) ajPend.delete(k); });
+    ajBarra();
+    const hist = dado.ajustes || [];
+    const quando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    $('aj-resumo').textContent = hist.length ? `· último em ${quando(hist[0].em)}` : '· nenhum ainda';
+    $('aj-hist').innerHTML = hist.length ? `<div class="table-scroll"><table><thead><tr><th>Quando</th><th>Produto</th><th>Ajuste</th><th>Ficou</th><th>Motivo</th><th>Quem</th></tr></thead><tbody>${hist.map((a) => `<tr>
+      <td>${quando(a.em)}</td>
+      <td>${esc(a.produto)} · ${esc(a.cor === '-' ? 'cor única' : a.cor)} · ${esc(nomeTam(a.tamanho))}</td>
+      <td class="${a.quantidade > 0 ? 'mais' : 'menos'}">${a.quantidade > 0 ? '+' : '−'}${n(Math.abs(a.quantidade))}</td>
+      <td>${a.saldo_antes == null ? '—' : `${n(a.saldo_antes)} → ${n(a.saldo_depois)}`}</td>
+      <td>${a.motivo ? esc(motivos[a.motivo] || a.motivo) : '—'}${a.detalhe ? `<br><small>${esc(a.detalhe)}</small>` : ''}</td>
+      <td>${esc(a.por || '—')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="nota">Nenhum ajuste feito ainda.</p>';
   }
 
   // Relatório do Full: a leitura da planilha é feita aqui no navegador.
