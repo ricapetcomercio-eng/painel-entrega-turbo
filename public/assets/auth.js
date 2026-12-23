@@ -97,7 +97,7 @@
   const PAGINA_POR_ARQUIVO = {
     'estoque-atualizar.html': 'estoque', 'estoque.html': 'estoque', 'estoque-saldo.html': 'estoque', 'meu-estoque.html': 'estoque',
     'ponto.html': 'ponto', 'bipagem.html': 'bipagem', 'bipagem-v2.html': 'bipagem',
-    'projecao-financeira.html': 'projecao-financeira', 'fechamento.html': 'fechamento', 'bi.html': 'bi', 'transparencia.html': 'transparencia', 'status-pedidos.html': 'status-pedidos', 'lucro.html': 'lucro', 'indicadores.html': 'indicadores', 'vendas.html': 'vendas', 'lucratividade.html': 'lucratividade', 'metas.html': 'metas',
+    'projecao-financeira.html': 'projecao-financeira', 'fechamento.html': 'fechamento', 'bi.html': 'bi', 'transparencia.html': 'transparencia', 'status-pedidos.html': 'status-pedidos', 'lucro.html': 'lucro', 'indicadores.html': 'indicadores', 'vendas.html': 'vendas', 'lucratividade.html': 'lucratividade', 'metas.html': 'metas', 'fornecedores.html': 'fornecedores',
   };
 
   // Veio de um link do Portal Ricapet (PortalRicapet, PWA) com ?pt=... --

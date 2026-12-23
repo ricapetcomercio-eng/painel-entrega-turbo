@@ -17,7 +17,7 @@
   var GRUPOS = [
     { id: 'vendas', rotulo: 'Vendas', chaves: ['status-pedidos', 'vendas', 'lucratividade', 'indicadores', 'metas', 'lucro', 'bi'] },
     { id: 'financeiro', rotulo: 'Financeiro', chaves: ['projecao-financeira', 'fechamento', 'transparencia'] },
-    { id: 'operacao', rotulo: 'Operação', chaves: ['bipagem', 'meu-estoque', 'estoque', 'dashboard', 'tv'] },
+    { id: 'operacao', rotulo: 'Operação', chaves: ['bipagem', 'meu-estoque', 'estoque', 'fornecedores', 'dashboard', 'tv'] },
     { id: 'equipe', rotulo: 'Equipe', chaves: ['ponto', 'acessos'] },
   ];
   var CHAVE_FECHADOS = 'ricapet_menu_grupos_fechados';
