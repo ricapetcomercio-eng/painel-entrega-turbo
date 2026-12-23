@@ -898,6 +898,14 @@ só o `estoque_saldo`. Conta explicada em `lib/meuEstoque.js`.
 primeira palavra do nome, só para organizar a tela. Aviso de "acabando" e dias
 de estoque não existem: dependem de regra do Ricardo (issue #252).
 
+**Montado na hora** (`lib/montagem.js`, Ricardo, 23/12/2026): produto que na
+contagem só existe como "… Sem Carpete" (arranhadores de Madeira, Cara de Gato,
+Parede, Rampa e Túnel, casinhas, Brinquedo Interativo, Degrau). Venda que sai da
+empresa tira 1 sem carpete e os m² do pedaço no "Rolo de Carpete" da cor (saldo
+em m² em `estoque_saldo`; a contagem física converte rolo em m²). Venda do Full
+não mexe em nenhum dos dois: lá o produto vai pronto. Sem medida em
+`AREA_M2_POR_PECA`, tira só o sem carpete.
+
 ## Cópia de segurança do banco (`scripts/backup/`, dez/2026)
 
 `backup_painel.py` roda no computador do Ricardo e baixa, página por página,

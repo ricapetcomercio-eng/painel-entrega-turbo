@@ -74,6 +74,10 @@
   .full-envios { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
   .full-envios label { font-weight: 700; font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
   .full-envios input { font: 500 13px var(--font-body); min-height: 40px; max-width: 100%; }
+  .rolos { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 0; }
+  .rolos th, .rolos td { padding: 8px; text-align: right; border-bottom: 1px solid var(--border-soft); }
+  .rolos th { font-size: 11px; text-transform: uppercase; color: var(--text-secondary); background: none; position: static; }
+  .rolos th:first-child, .rolos td:first-child { text-align: left; font-weight: 700; }
   .tem small { display: block; font-size: 11px; font-weight: 600; color: var(--text-secondary); }
 
   /* cor × tamanho */
@@ -249,6 +253,11 @@
     </div>
     <p class="nota" id="full-status" role="status"></p>
   </details>
+  <details class="card full-caixa" id="rolos-caixa" hidden>
+    <summary><b>Rolos de carpete</b> <span id="rolos-resumo"></span></summary>
+    <div class="table-scroll"><table class="rolos"><thead><tr><th>Cor</th><th>Contado</th><th>Usado</th><th>Resta</th></tr></thead><tbody id="rolos-corpo"></tbody></table></div>
+    <p class="nota" id="rolos-nota"></p>
+  </details>
   <div class="controles">
     <div class="seg" role="group" aria-label="Organizar a lista">
       <button type="button" data-ver="grupo">Grupo</button><button type="button" data-ver="produto">Produto</button><button type="button" data-ver="tamanho">Tamanho</button>
@@ -319,7 +328,7 @@
   function escolherEstoque() {
     const o = est.onde, somando = dado.full.somando, dif = (a, b) => Math.max(0, a - b);
     itens = dado.itens.map((i) => {
-      const x = { produto: i.produto, cor: i.cor, tamanho: i.tamanho, full: 0 };
+      const x = { produto: i.produto, cor: i.cor, tamanho: i.tamanho, full: 0, montado: i.montado, usou: o === 'full' ? 0 : i.usou || 0 };
       if (o === 'full') return { ...x, saldo: i.full > 0 || i.vendeu_full > 0 ? i.full : null, vendeu: i.vendeu_full, vendeu_ant: i.vendeu_full_ant };
       if (o === 'empresa') return { ...x, saldo: dado.full.erro ? i.saldo : i.voce, vendeu: dif(i.vendeu, i.vendeu_full), vendeu_ant: dif(i.vendeu_ant, i.vendeu_full_ant) };
       const soma = somando && (i.voce != null || i.full > 0);
@@ -331,9 +340,10 @@
     Object.keys(dado.por_dia).forEach((d) => { const f = dado.por_dia_full[d] || 0; porDia[d] = o === 'full' ? f : o === 'empresa' ? dif(dado.por_dia[d], f) : dado.por_dia[d]; });
   }
   function somar(itens) {
-    const s = { voce: 0, full: 0, tem: 0, vendeu: 0, ant: 0, zerados: 0, negativos: 0, contados: 0 };
+    const s = { voce: 0, full: 0, tem: 0, vendeu: 0, ant: 0, zerados: 0, negativos: 0, contados: 0, montados: 0 };
     itens.forEach((i) => {
       s.vendeu += i.vendeu; s.ant += i.vendeu_ant;
+      if (i.montado && i.saldo == null) s.montados++;
       if (i.saldo == null) return;
       s.contados++; s.tem += Math.max(0, i.saldo); s.full += i.full || 0; s.voce += Math.max(0, i.saldo) - (i.full || 0);
       if (i.saldo === 0) s.zerados++; if (i.saldo < 0) s.negativos++;
@@ -362,13 +372,13 @@
       if (f === 'com') return i.saldo > 0;
       if (f === 'zerado') return i.saldo === 0;
       if (f === 'negativo') return i.saldo != null && i.saldo < 0;
-      if (f === 'sem') return i.saldo == null;
-      if (f === 'parado') return i.saldo > 0 && i.vendeu <= 0;
+      if (f === 'sem') return i.saldo == null && !i.montado;
+      if (f === 'parado') return i.saldo > 0 && i.vendeu <= 0 && !(i.usou > 0);
       return true;
     });
   }
 
-  const selos = (s) => (s.contados ? '' : ' <span class="badge badge-neutral">sem contagem</span>')
+  const selos = (s) => (s.contados ? '' : ` <span class="badge badge-neutral">${s.montados ? 'montado na hora' : 'sem contagem'}</span>`)
     + (s.negativos ? ` <span class="badge badge-danger">${s.negativos} negativo${s.negativos > 1 ? 's' : ''}</span>` : '')
     + (s.zerados ? ` <span class="badge badge-warning">${s.zerados} zerado${s.zerados > 1 ? 's' : ''}</span>` : '');
   const cabeca = (nome, extra, s) => `<div class="linha"><span class="nome">${esc(nome)}${extra ? ` <small>${esc(extra)}</small>` : ''}${selos(s)}</span>
@@ -382,8 +392,8 @@
     const cel = (i) => {
       if (!i) return '<td class="nada"></td>';
       const c = i.saldo == null ? '' : i.saldo < 0 ? 'c-neg' : i.saldo === 0 ? 'c-zero' : '';
-      const palavraEstado = i.saldo == null ? 'sem contagem' : i.saldo < 0 ? 'negativo' : i.saldo === 0 ? 'zerado' : '';
-      return `<td class="${c}"><b class="${c === 'c-neg' ? 'neg' : c ? 'zero' : ''}">${i.saldo == null ? '—' : n(i.saldo)}</b><small>${palavraEstado ? palavraEstado + '<br>' : ''}${i.full ? n(i.full) + ' no Full<br>' : ''}vendeu ${n(i.vendeu)}</small></td>`;
+      const palavraEstado = i.saldo == null ? (i.montado ? 'montado na hora' : 'sem contagem') : i.saldo < 0 ? 'negativo' : i.saldo === 0 ? 'zerado' : '';
+      return `<td class="${c}"><b class="${c === 'c-neg' ? 'neg' : c ? 'zero' : ''}">${i.saldo == null ? '—' : n(i.saldo)}</b><small>${palavraEstado ? palavraEstado + '<br>' : ''}${i.full ? n(i.full) + ' no Full<br>' : ''}${i.usou > 0 && !i.vendeu ? `usou ${n(i.usou)} na montagem` : `vendeu ${n(i.vendeu)}`}</small></td>`;
     };
     return `<div class="grade-wrap"><table class="grade"><thead><tr><td class="nada"></td>${tams.map((t) => `<th scope="col">${esc(nomeTam(t))}</th>`).join('')}</tr></thead><tbody>${
       cores.map((c) => `<tr><th scope="row">${esc(c === '-' ? 'Cor única' : c)}</th>${tams.map((t) => cel(mapa.get(c + '|' + t))).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -437,6 +447,14 @@
     if (dado.full.sem_produto > 0 && est.onde !== 'empresa') avisos.push(`${n(dado.full.sem_produto)} unidade(s) no Full não entraram: o SKU não está na planilha de produtos.`);
     $('avisos').innerHTML = avisos.length ? `<div class="alert warning"><div><b>Atenção</b>${avisos.map((a) => `<p>${esc(a)}</p>`).join('')}</div></div>` : '';
 
+    const rolos = dado.full.rolos || [];
+    $('rolos-caixa').hidden = est.onde === 'full' || !rolos.length;
+    const m2 = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }).replace('-', '−') + ' m²';
+    $('rolos-resumo').textContent = `· restam ${m2(rolos.reduce((t, r) => t + r.contado - r.usado, 0))}`;
+    $('rolos-corpo').innerHTML = rolos.map((r) => `<tr><td>${esc(r.cor)}</td><td>${m2(r.contado)}</td><td>${m2(r.usado)}</td><td class="${r.contado - r.usado < 0 ? 'neg' : ''}"><b>${m2(r.contado - r.usado)}</b></td></tr>`).join('');
+    const semMedida = dado.full.rolo_sem_medida || [];
+    $('rolos-nota').textContent = 'Usado = pedaços dos produtos montados na hora, vendidos pela empresa desde a última contagem. Não inclui o carpete cortado para outros produtos, para repor estoque ou para mandar ao Full.' + (semMedida.length ? ` Falta a medida do pedaço de: ${semMedida.join(', ')}.` : '');
+
     $('card-dias').hidden = est.tipo !== 'mes';
     if (est.tipo === 'mes') {
       const dias = [];
@@ -448,7 +466,7 @@
         return `<button type="button" data-dia="${d}" title="${t}" aria-label="${t}"><i style="height:${(v / max * 84).toFixed(1)}%"></i><span class="${i % 5 === 0 ? 'marca' : ''}">${Number(d.slice(8))}</span></button>`;
       }).join('');
     }
-    $('nota').innerHTML = `<b>Tem hoje</b> é sempre o estoque de agora: na <b>Empresa</b>, a última contagem menos o que saiu daqui; no <b>Full</b>, a última leitura menos o que saiu de lá. Peça que você manda daqui para o Full só sai da Empresa na próxima contagem. Meses passados mostram só o que vendeu. <b>Vendeu</b> conta peças de Mercado Livre e Shopee pela data da venda, sem canceladas; kit conta todas as peças. <b>Negativo</b> quer dizer que vendeu mais do que foi contado. <b>Sem contagem</b> é produto vendido que não está na lista da contagem. O grupo é a primeira palavra do nome. A conta de cada linha está em <a href="/estoque-saldo.html">Saldo de Estoque</a>.`;
+    $('nota').innerHTML = `<b>Tem hoje</b> é sempre o estoque de agora: na <b>Empresa</b>, a última contagem menos o que saiu daqui; no <b>Full</b>, a última leitura menos o que saiu de lá. Peça que você manda daqui para o Full só sai da Empresa na próxima contagem. Meses passados mostram só o que vendeu. <b>Vendeu</b> conta peças de Mercado Livre e Shopee pela data da venda, sem canceladas; kit conta todas as peças. <b>Negativo</b> quer dizer que vendeu mais do que foi contado. <b>Montado na hora</b> não tem estoque próprio: a venda da empresa tira 1 sem carpete e o pedaço do rolo. <b>Sem contagem</b> é produto vendido que não está na lista da contagem. O grupo é a primeira palavra do nome. A conta de cada linha está em <a href="/estoque-saldo.html">Saldo de Estoque</a>.`;
     renderLista();
   }
 

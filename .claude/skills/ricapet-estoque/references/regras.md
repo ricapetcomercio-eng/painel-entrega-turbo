@@ -29,6 +29,11 @@ troque a marca e anote a data/decisão aqui.
 - ✅ **Par do Arranhador de Braço** (`_Par`) = 1 lado direito + 1 lado
   esquerdo (Ricardo, 22/12/2026): duas linhas em `estoque_baixas`, a 2ª com
   `item_index` + 1000. O modelo Simples não tem lado: 2 peças na linha dele.
+- ✅ **Montado na hora** (Ricardo, 23/12/2026): venda da empresa tira 1
+  "Sem Carpete" + m² do rolo da cor; venda do Full tira o produto pronto
+  (só do Full). Ver `lib/montagem.js`; mesma ideia do `_Par` em
+  `estoque_baixas` (2ª linha = `item_index` + 1000). Carpete cortado para
+  outros produtos, reposição ou envio ao Full não é registrado.
 - ⚙️ **Idempotência**: se já existe qualquer linha em `estoque_baixas`
   para o `id_unico` do pedido (mesmo revertida), o pedido inteiro é
   pulado. Por item, `ON CONFLICT DO NOTHING`. Reprocessar pedidos é seguro
