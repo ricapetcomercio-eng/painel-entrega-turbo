@@ -60,13 +60,10 @@ Levantado em out/2026 lendo o código.
 ## Operação, segurança e consistência
 20. **Mês do balanço em UTC** (pode virar o mês entre 21h e 23h59 do dia
     30/31 em Brasília).
-21. **Rotas de escrita de estoque só pedem o segredo**, sem sessão
-    (`importar-contagem-fisica`, `importar-saldo-da-planilha`,
-    `completar-catalogo-faltante`, `corrigir-cor-...`), e o segredo está
-    escrito em páginas públicas (`estoque-saldo.html`,
-    `estoque-atualizar.html`). Qualquer pessoa com o link consegue
-    zerar o saldo. Pedir ao dono: trocar o segredo e exigir sessão.
-22. **`estoque-contagem-set` sem validação** — corpo vazio apaga a contagem.
+21. ✅ **Rotas de estoque exigem login + página `estoque`** (dez/2026); as sem
+    tela só com `CRON_SECRET`.
+22. ✅ **Contagem vazia é recusada** ao gravar e ao importar, e falha de
+    leitura não salva mais por cima (dez/2026).
 23. **Sem rotina de recálculo do saldo** a partir de `estoque_baixas`
     (comentário diz que "pode ser recalculado", mas não existe).
 24. **Sincronia `CATALOG` → `catalog.json`** é manual e o script gerador

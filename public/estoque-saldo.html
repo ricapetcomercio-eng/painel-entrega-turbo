@@ -255,7 +255,7 @@
 
 <script>
 (function(){
-  const ESTOQUE_SALDO_URL = '/api/debug?tipo=estoque-saldo&secret=631ac83f9b7c5ae518c3dfe378b09ba64cd96aaba9c87f5f';
+  const ESTOQUE_SALDO_URL = '/api/debug?tipo=estoque-saldo';
 
   // Sessão do login único (RicapetAuth.sessao vem de assets/auth.js, que já
   // redirecionou pra /login.html se não houver sessão válida).
@@ -522,7 +522,7 @@
   async function carregar(){
     document.getElementById('conteudo').innerHTML = '<div class="loading-note">Carregando…</div>';
     try {
-      const [resp] = await Promise.all([fetch(ESTOQUE_SALDO_URL), carregarCalculo()]);
+      const [resp] = await Promise.all([fetch(ESTOQUE_SALDO_URL + '&sessao=' + encodeURIComponent((window.RicapetAuth.sessao || {}).token || '')), carregarCalculo()]);
       const json = await resp.json();
       if(!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
       ultimoDado = json;

@@ -186,7 +186,6 @@
   // /api/debug (mesma rota usada por estoque.html; sem api/estoque.js
   // próprio pra não estourar o limite de 12 functions do plano Hobby).
   // ===================================================================
-  const ESTOQUE_PUBLIC_SECRET = '631ac83f9b7c5ae518c3dfe378b09ba64cd96aaba9c87f5f';
   function jsonbinConfigured(){
     return true;
   }
@@ -199,7 +198,7 @@
       // decidir o que "absorver" de volta pro estado local (absorverStockRemoto),
       // uma leitura velha fazia um campo recem-salvo aparentar ter "voltado" pro
       // valor de antes assim que qualquer outro campo era salvo em seguida.
-      const resp = await fetch('/api/debug?tipo=estoque-contagem-get&secret=' + ESTOQUE_PUBLIC_SECRET + '&sessao=' + encodeURIComponent(sessao.token) + '&_=' + Date.now(), {
+      const resp = await fetch('/api/debug?tipo=estoque-contagem-get&sessao=' + encodeURIComponent(sessao.token) + '&_=' + Date.now(), {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache' }
       });
@@ -212,7 +211,7 @@
   async function jsonbinPut(record){
     try {
       const sessao = window.RicapetAuth.sessao;
-      const resp = await fetch('/api/debug?tipo=estoque-contagem-set&secret=' + ESTOQUE_PUBLIC_SECRET + '&sessao=' + encodeURIComponent(sessao.token), {
+      const resp = await fetch('/api/debug?tipo=estoque-contagem-set&sessao=' + encodeURIComponent(sessao.token), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ record })
@@ -371,6 +370,14 @@
     dirtyRolls.clear();
 
     const record = await jsonbinGet();
+    // Não conseguiu ler a contagem atual: salvar agora gravaria só o que foi
+    // digitado e apagaria todo o resto. Mantém pendente e mostra o erro.
+    if(!record){
+      pendingStock.forEach(k => dirtyStock.add(k));
+      pendingRolls.forEach(k => dirtyRolls.add(k));
+      setSavePill('error');
+      return;
+    }
     const remoteEstoque = (record && record.estoque) || {};
     const mergedStock = remoteEstoque.stock ? JSON.parse(JSON.stringify(remoteEstoque.stock)) : {};
     const mergedRolls = remoteEstoque.rolls ? JSON.parse(JSON.stringify(remoteEstoque.rolls)) : {};
@@ -394,7 +401,7 @@
     // voltar desatualizado (ex.: outro aparelho/aba salvando ao mesmo tempo) e, como o valor era
     // usado sem mesclar, o PUT final sobrescrevia o campo "estoque" inteiro com esse instantâneo
     // velho -- é isso que fazia uma contagem recém-digitada "voltar" para um valor antigo.
-    const fullRecord = record || {};
+    const fullRecord = record;
     fullRecord.estoque = payload;
     const ok = await jsonbinPut(fullRecord);
 
@@ -702,7 +709,7 @@
     try {
       const rows = buildRowsForSheet();
       const sessao = window.RicapetAuth.sessao;
-      const resp = await fetch('/api/debug?tipo=estoque-sheets-log&secret=' + ESTOQUE_PUBLIC_SECRET + '&sessao=' + encodeURIComponent(sessao.token), {
+      const resp = await fetch('/api/debug?tipo=estoque-sheets-log&sessao=' + encodeURIComponent(sessao.token), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rows, data: new Date().toISOString() })
@@ -731,10 +738,8 @@
   // ===================================================================
   // Manda a contagem física atual pro endpoint que define o saldo inicial
   // do estoque que passa a descer sozinho a cada venda (ver
-  // lib/estoqueSaldo.js no projeto painel-entrega-turbo). O secret aqui é
-  // um secret PRÓPRIO desse endpoint (não o CRON_SECRET do outro projeto),
-  // pensado pra ficar embutido num arquivo client-side como este.
-  const PAINEL_ENTREGA_TURBO_ESTOQUE_URL = '/api/debug?tipo=importar-contagem-fisica&secret=631ac83f9b7c5ae518c3dfe378b09ba64cd96aaba9c87f5f';
+  // lib/estoqueSaldo.js). Exige o login com a página Estoque liberada.
+  const PAINEL_ENTREGA_TURBO_ESTOQUE_URL = '/api/debug?tipo=importar-contagem-fisica';
 
   async function enviarComoSaldoInicial(){
     const statusEl = document.getElementById('saldo-inicial-status');
@@ -744,7 +749,7 @@
     statusEl.className = 'gravar-status';
     try {
       await flushSave(); // garante que a contagem atual já está salva antes de importar
-      const resp = await fetch(PAINEL_ENTREGA_TURBO_ESTOQUE_URL);
+      const resp = await fetch(PAINEL_ENTREGA_TURBO_ESTOQUE_URL + '&sessao=' + encodeURIComponent(window.RicapetAuth.sessao.token), { method: 'POST' });
       let json = {};
       try { json = await resp.json(); } catch(e){ /* ignora corpo vazio/errado */ }
       if(resp.ok && json.ok){
