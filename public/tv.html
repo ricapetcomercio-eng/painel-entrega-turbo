@@ -75,6 +75,9 @@
   .header h1 { font-size: 26px; margin: 0; letter-spacing: 0.01em; }
   .header .sub { color: var(--muted); font-size: 15px; margin-top: 2px; }
   .relogio { font-family: var(--fonte-numero); font-size: 46px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .faixa-coleta { background: #ffc107; color: #1a1a1a; text-align: center; font-weight: 800; font-size: 24px; padding: 10px 16px; }
+  .faixa-coleta.grave { background: #c62828; color: #fff; }
+  .faixa-coleta[hidden] { display: none; }
   .conexao { font-size: 15px; color: var(--muted); text-align: right; margin-top: 2px; }
   .conexao .ponto { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--verde); margin-right: 6px; vertical-align: middle; }
 
@@ -303,6 +306,7 @@
 <body>
 
   <div class="topo-fixo">
+    <div class="faixa-coleta" id="faixaColeta" role="status" hidden></div>
     <div class="faixa-emergencia" id="faixaEmergencia">⚠ MUITOS PEDIDOS CRÍTICOS — AÇÃO IMEDIATA NA EXPEDIÇÃO ⚠</div>
 
     <div class="header">
@@ -1023,6 +1027,33 @@
     document.getElementById('relogio').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   }
 
+  // Aviso de coleta parada (issue #219): a TV pode estar falando com o
+  // servidor e mesmo assim mostrar pedido velho. Usa a hora da coleta do
+  // Flex, a mais frequente. Só avisa seg-sáb das 6h às 18h (horário do cron),
+  // e conta a partir das 6h para não alarmar logo cedo.
+  const COLETA_ATENCAO_MIN = 15;
+  const COLETA_GRAVE_MIN = 30;
+  let coletaFlexEm = null;
+
+  function atualizarAvisoColeta() {
+    const faixa = document.getElementById('faixaColeta');
+    const agora = Date.now();
+    const coletaMs = coletaFlexEm ? new Date(coletaFlexEm).getTime() : NaN;
+    // Brasília é UTC-3 o ano todo; não depende do relógio/fuso do PC da TV.
+    const sp = new Date(agora - 3 * 3600000);
+    const hora = sp.getUTCHours();
+    const noHorario = sp.getUTCDay() !== 0 && hora >= 6 && hora < 18;
+    if (!noHorario || !Number.isFinite(coletaMs)) { faixa.hidden = true; return; }
+    const inicioHoje = Date.UTC(sp.getUTCFullYear(), sp.getUTCMonth(), sp.getUTCDate(), 9);
+    const minutos = Math.floor((agora - Math.max(coletaMs, inicioHoje)) / 60000);
+    if (minutos < COLETA_ATENCAO_MIN) { faixa.hidden = true; return; }
+    const quando = new Date(coletaMs).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const texto = `⚠ PEDIDOS DESATUALIZADOS: última coleta em ${quando}. Avise o Ricardo.`;
+    if (faixa.textContent !== texto) faixa.textContent = texto;
+    faixa.classList.toggle('grave', minutos >= COLETA_GRAVE_MIN);
+    faixa.hidden = false;
+  }
+
   async function buscarDados() {
     try {
       const resp = await fetch('/api/dashboard-data' + (TOKEN ? '?token=' + encodeURIComponent(TOKEN) : ''));
@@ -1042,7 +1073,9 @@
       detectarEventosSonoros(novosCards);
       cardsAtuais = novosCards;
       atrasoSemanaAtual = dados.atrasoSemana || null;
+      coletaFlexEm = dados.atualizado_em_flex || coletaFlexEm;
       renderizarCards();
+      atualizarAvisoColeta();
 
       document.getElementById('pontoConexao').style.background = 'var(--verde)';
       document.getElementById('ultimaAtualizacao').textContent = 'atualizado ' + new Date().toLocaleTimeString('pt-BR');
@@ -1059,6 +1092,8 @@
   setInterval(atualizarRelogio, 1000);
   setInterval(atualizarContadoresAoVivo, 1000);
   setInterval(buscarDados, INTERVALO_BUSCA_MS);
+  // À parte da busca: se a internet cair, o aviso aparece do mesmo jeito.
+  setInterval(atualizarAvisoColeta, 30000);
   atualizarRelogio();
   aplicarVisibilidadeShopeeTodos();
   aplicarVisibilidadeMlTodos();

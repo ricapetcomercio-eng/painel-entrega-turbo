@@ -125,7 +125,6 @@ vercel.json               {} — vazio de propósito (sem cron nativo)
 - `DASHBOARD_TOKEN_NOVO` — opcional; segunda senha aceita, para trocar a
   senha sem apagar a TV (`docs/troca-senha-tv.md`).
 - `PENDENCIAS_ML_SECRET` — secret próprio de `/api/pendencias-ml`.
-- `ESTOQUE_PUBLIC_SECRET` — secret das rotas públicas de estoque.
 - `APPMAX_WEBHOOK_SECRET` — webhook da Appmax.
 
 ### Ponto

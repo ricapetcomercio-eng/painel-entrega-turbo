@@ -879,6 +879,15 @@ categorias nas linhas, saldo acumulado embaixo). Peças do modelo:
 - `entrega_turbo:fluxo_caixa_site_manual` guarda o mapa `{ "AAAA-MM-DD":
   valor }` das vendas manuais do site.
 
+## Cópia de segurança do banco (`scripts/backup/`, dez/2026)
+
+`backup_painel.py` roda no computador do Ricardo e baixa, página por página,
+`?tipo=backup` (`lib/backup.js`, só leitura, só com `CRON_SECRET`) para um
+arquivo SQLite em `C:\BACKUP_PAINEL`. Lista de permissão em `lib/backup.js`:
+**tabela nova que só exista aqui precisa ser incluída lá**. Tokens de
+marketplace ficam de fora. Nunca usar GitHub Actions deste repo para isso: o
+repo é público e os arquivos gerados também seriam.
+
 ## Bipagem (`public/bipagem.html`): n_id_pedido ≠ order_id, precisa resolver
 
 `bipagem_diaria.n_id_pedido` (mandado pelo `checkout_bipagem.py`/RobotOmie)
@@ -1012,6 +1021,12 @@ Pedidos resolvidos antes da correção: `lib/prazoFlexHistorico.js` busca o SLA
 de novo dentro da coleta (4s por rodada, 1 chamada por pedido dos últimos 8
 dias, no máximo 2 passadas) e se desliga sozinho (kv
 `entrega_turbo:flex_prazo_oficial_correcao`).
+
+## Aviso de coleta parada na TV (dez/2026)
+
+Faixa no topo da `tv.html` quando a última coleta do Flex tem 15 min ou mais
+(amarela) ou 30 min ou mais (vermelha), só seg-sáb das 6h às 18h de Brasília,
+contando a partir das 6h. Não avisa ninguém fora da TV (issue #230).
 
 ## Telas que não carregam (dez/2026, causa achada)
 
@@ -1612,9 +1627,9 @@ do repo. O projeto `analise-concorrencia` continua existindo à parte.
 - **Limitação conhecida, aceita de propósito**: `tv` não tem endpoint
   próprio pra travar de verdade — só esconde o link na barra lateral
   (`RicapetAuth.aplicarVisibilidadeMenu()` em `assets/auth.js`). "Painel TV" é kiosk sem login por design (só o `DASHBOARD_TOKEN`
-  opcional protege de verdade). `estoque-saldo.html` (balanço mensal) lê
-  via `ESTOQUE_PUBLIC_SECRET` compartilhado, não sessão por usuário —
-  também fica de fora do controle real, só o link é escondido.
+  opcional protege de verdade). As telas de
+  estoque exigem login + página `estoque` em todas as rotas desde dez/2026
+  (`exigirEstoque` em `api/debug.js`); o `ESTOQUE_PUBLIC_SECRET` deixou de existir.
 - **Auto-migração e ordem de execução importam aqui**: `super_admin` e
   `funcionarios_paginas` entram no mesmo mecanismo de auto-migração de
   `garantirEsquemaPonto` (roda na 1ª chamada que precisar, ver comentário

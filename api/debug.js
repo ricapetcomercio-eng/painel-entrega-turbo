@@ -19,6 +19,7 @@ const { resolverPedidoBipagem, resolverBipagensPendentes } = require('../lib/bip
 const { resumirClaimsPeriodo } = require('../lib/mlClaims');
 const { importarContagemFisica, importarSaldoDaPlanilha, completarCatalogoFaltante, corrigirCorArranhadorAdesivoBege, enviarBalancoAgora } = require('../lib/estoqueSaldo');
 const { montarCalculoEstoque } = require('../lib/estoqueCalculo');
+const backup = require('../lib/backup');
 const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/registrosPonto');
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
@@ -367,7 +368,27 @@ async function debugAdicionarColunaTipo(req, res) {
 
 // -------- Saldo de estoque (ver lib/estoqueSaldo.js) --------
 
+// Estoque: exige login com a página Estoque liberada. O CRON_SECRET também
+// passa (uso manual do Ricardo). Até dez/2026 bastava um segredo escrito nas
+// páginas, e o repositório é público.
+async function exigirEstoque(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (cronSecret && req.query.secret === cronSecret) return true;
+  const resultado = await obterAdminSessao((req.body && req.body.sessao) || req.query.sessao, getDb(), 'estoque');
+  if (resultado.erro) { res.status(resultado.status).json({ ok: false, error: resultado.erro }); return false; }
+  return true;
+}
+
+async function debugBackup(req, res) {
+  const { tabela, depois_de: depoisDe, completo } = req.query;
+  res.setHeader('Cache-Control', 'no-store');
+  if (!tabela) { res.status(200).json({ ok: true, tabelas: await backup.listarTabelas({ completo: completo === '1' }) }); return; }
+  if (tabela === 'contagem_fisica') { res.status(200).json({ ok: true, contagem: await backup.lerContagemFisica() }); return; }
+  res.status(200).json({ ok: true, ...(await backup.lerPagina(tabela, depoisDe)) });
+}
+
 async function debugImportarContagemFisica(req, res) {
+  if (!(await exigirEstoque(req, res))) return;
   const resultado = await importarContagemFisica();
   res.status(200).json({ ok: true, tipo: 'importar-contagem-fisica', ...resultado });
 }
@@ -388,6 +409,7 @@ async function debugCorrigirCorArranhadorAdesivoBege(req, res) {
 }
 
 async function debugEstoqueSaldo(req, res) {
+  if (!(await exigirEstoque(req, res))) return;
   const db = getDb();
   const rs = await db.execute('SELECT produto, cor, tamanho, saldo, atualizado_em FROM estoque_saldo ORDER BY produto, tamanho, cor');
   const naoMapeadas = await db.execute('SELECT COUNT(*) AS total FROM estoque_vendas_nao_mapeadas');
@@ -412,32 +434,37 @@ async function debugEstoqueSaldo(req, res) {
 // MESMAS credenciais que estoque.html usava hardcoded (mesmo bin/planilha).
 // Não são variáveis novas a criar.
 async function debugEstoqueContagemGet(req, res) {
-  const resultado = await obterAdminSessao((req.body && req.body.sessao) || req.query.sessao, getDb(), 'estoque');
-  if (resultado.erro) { res.status(resultado.status).json({ ok: false, error: resultado.erro }); return; }
+  if (!(await exigirEstoque(req, res))) return;
   const apiKey = process.env.JSONBIN_ESTOQUE_API_KEY;
   const binId = process.env.JSONBIN_ESTOQUE_BIN_ID;
   if (!apiKey || !binId) { res.status(200).json({ ok: true, record: null }); return; }
   try {
     const resp = await fetch(`https://api.jsonbin.io/v3/b/${binId}/latest`, { headers: { 'X-Master-Key': apiKey } });
-    if (!resp.ok) { res.status(200).json({ ok: true, record: null }); return; }
+    // Falha de leitura é erro, nunca "contagem vazia": a tela salvaria por
+    // cima e apagaria a contagem inteira.
+    if (!resp.ok) { res.status(502).json({ ok: false, error: `JSONBin respondeu ${resp.status}.` }); return; }
     const json = await resp.json();
     res.status(200).json({ ok: true, record: json.record || null });
   } catch (err) {
-    res.status(200).json({ ok: true, record: null });
+    res.status(502).json({ ok: false, error: err.message });
   }
 }
 
 async function debugEstoqueContagemSet(req, res) {
-  const resultado = await obterAdminSessao((req.body && req.body.sessao) || req.query.sessao, getDb(), 'estoque');
-  if (resultado.erro) { res.status(resultado.status).json({ ok: false, error: resultado.erro }); return; }
+  if (!(await exigirEstoque(req, res))) return;
   const apiKey = process.env.JSONBIN_ESTOQUE_API_KEY;
   const binId = process.env.JSONBIN_ESTOQUE_BIN_ID;
   if (!apiKey || !binId) { res.status(200).json({ ok: false, error: 'JSONBin não configurado no servidor.' }); return; }
+  const record = req.body && req.body.record;
+  if (!record || typeof record !== 'object' || Array.isArray(record) || !Object.keys(record).length) {
+    res.status(400).json({ ok: false, error: 'Contagem vazia: nada foi gravado.' });
+    return;
+  }
   try {
     const resp = await fetch(`https://api.jsonbin.io/v3/b/${binId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'X-Master-Key': apiKey },
-      body: JSON.stringify((req.body && req.body.record) || {}),
+      body: JSON.stringify(record),
     });
     res.status(200).json({ ok: resp.ok });
   } catch (err) {
@@ -446,8 +473,7 @@ async function debugEstoqueContagemSet(req, res) {
 }
 
 async function debugEstoqueSheetsLog(req, res) {
-  const resultado = await obterAdminSessao((req.body && req.body.sessao) || req.query.sessao, getDb(), 'estoque');
-  if (resultado.erro) { res.status(resultado.status).json({ ok: false, error: resultado.erro }); return; }
+  if (!(await exigirEstoque(req, res))) return;
   const url = process.env.GOOGLE_SHEETS_WEBAPP_URL;
   if (!url) { res.status(200).json({ ok: false, error: 'Google Sheets não configurado no servidor.' }); return; }
   try {
@@ -3614,8 +3640,8 @@ async function debugPontoAdminAFD(req, res) {
 }
 
 // Rotas chamadas direto do app nativo (Ricapet) sem exigir o CRON_SECRET --
-// usam o PONTO_PUBLIC_SECRET, próprio e mais fraco, mesma lógica do
-// ESTOQUE_PUBLIC_SECRET abaixo.
+// usam o PONTO_PUBLIC_SECRET, próprio e mais fraco (fica escrito na página,
+// então não protege sozinho: rota sensível confere PIN ou sessão).
 const TIPOS_PUBLICOS_PONTO = new Set([
   'ponto-funcionarios', 'ponto-login', 'ponto-bater', 'ponto-historico', 'ponto-local',
   'ponto-editar-proprio', 'ponto-solicitar-correcao', 'ponto-validar-token',
@@ -3624,11 +3650,16 @@ const TIPOS_PUBLICOS_PONTO = new Set([
   'ponto-admin-feriado', 'ponto-admin-empresa', 'log-evento-sessao', 'portal-log-acesso', 'portal-trocar-token',
 ]);
 
-// Rotas chamadas direto do navegador (botão/tela em painel-estoque-adesivo,
-// outro projeto) — usam o ESTOQUE_PUBLIC_SECRET, mais fraco, em vez do
-// CRON_SECRET (que também protege rotas sensíveis como troca de token
-// OAuth), pra não expor esse último num arquivo client-side.
-const TIPOS_PUBLICOS_ESTOQUE = new Set(['importar-contagem-fisica', 'importar-saldo-da-planilha', 'estoque-saldo', 'completar-catalogo-faltante', 'corrigir-cor-arranhador-adesivo-bege', 'estoque-contagem-get', 'estoque-contagem-set', 'estoque-sheets-log']);
+// Rotas das telas de estoque: login com a página Estoque (ver exigirEstoque).
+// As outras de estoque (importar-saldo-da-planilha, completar-catalogo-faltante,
+// corrigir-cor-arranhador-adesivo-bege) nenhuma tela usa: só com CRON_SECRET.
+const ROTAS_ESTOQUE_LOGIN = {
+  'importar-contagem-fisica': debugImportarContagemFisica,
+  'estoque-saldo': debugEstoqueSaldo,
+  'estoque-contagem-get': debugEstoqueContagemGet,
+  'estoque-contagem-set': debugEstoqueContagemSet,
+  'estoque-sheets-log': debugEstoqueSheetsLog,
+};
 
 // Rota chamada pela Appmax (servidor deles, não navegador) -- secret
 // próprio (APPMAX_WEBHOOK_SECRET), isolado dos outros pra poder trocar
@@ -3672,11 +3703,19 @@ module.exports = async (req, res) => {
     }
   }
 
+  if (Object.hasOwn(ROTAS_ESTOQUE_LOGIN, req.query.tipo)) {
+    try {
+      return await ROTAS_ESTOQUE_LOGIN[req.query.tipo](req, res);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err.message });
+      return;
+    }
+  }
+
   const cronSecret = process.env.CRON_SECRET;
-  const isRotaPublicaEstoque = TIPOS_PUBLICOS_ESTOQUE.has(req.query.tipo);
   const isRotaPublicaPonto = TIPOS_PUBLICOS_PONTO.has(req.query.tipo);
   const isRotaPublicaAppmax = TIPOS_PUBLICOS_APPMAX.has(req.query.tipo);
-  if (isRotaPublicaEstoque || isRotaPublicaPonto) {
+  if (isRotaPublicaPonto) {
     // ponto-login/ponto-bater são POST com Content-Type: application/json,
     // o que faz o navegador mandar um preflight OPTIONS antes -- precisa
     // responder Allow-Methods/Allow-Headers, não só Allow-Origin (que
@@ -3686,12 +3725,10 @@ module.exports = async (req, res) => {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') { res.status(204).end(); return; }
   }
-  const estoquePublicSecret = process.env.ESTOQUE_PUBLIC_SECRET;
   const pontoPublicSecret = process.env.PONTO_PUBLIC_SECRET;
   const appmaxWebhookSecret = process.env.APPMAX_WEBHOOK_SECRET;
   const secretAutorizado =
     (cronSecret && req.query.secret === cronSecret) ||
-    (isRotaPublicaEstoque && estoquePublicSecret && req.query.secret === estoquePublicSecret) ||
     (isRotaPublicaPonto && pontoPublicSecret && req.query.secret === pontoPublicSecret) ||
     (isRotaPublicaAppmax && appmaxWebhookSecret && req.query.secret === appmaxWebhookSecret);
   if (!secretAutorizado) {
@@ -4325,12 +4362,8 @@ module.exports = async (req, res) => {
     if (req.query.tipo === 'migrar-redis-turso') return await debugMigrarRedisTurso(req, res);
     if (req.query.tipo === 'corrigir-shipment-id') return await debugCorrigirShipmentId(req, res);
     if (req.query.tipo === 'adicionar-coluna-tipo') return await debugAdicionarColunaTipo(req, res);
-    if (req.query.tipo === 'importar-contagem-fisica') return await debugImportarContagemFisica(req, res);
+    if (req.query.tipo === 'backup') return await debugBackup(req, res);
     if (req.query.tipo === 'importar-saldo-da-planilha') return await debugImportarSaldoDaPlanilha(req, res);
-    if (req.query.tipo === 'estoque-saldo') return await debugEstoqueSaldo(req, res);
-    if (req.query.tipo === 'estoque-contagem-get') return await debugEstoqueContagemGet(req, res);
-    if (req.query.tipo === 'estoque-contagem-set') return await debugEstoqueContagemSet(req, res);
-    if (req.query.tipo === 'estoque-sheets-log') return await debugEstoqueSheetsLog(req, res);
     if (req.query.tipo === 'completar-catalogo-faltante') return await debugCompletarCatalogoFaltante(req, res);
     if (req.query.tipo === 'corrigir-cor-arranhador-adesivo-bege') return await debugCorrigirCorArranhadorAdesivoBege(req, res);
     if (req.query.tipo === 'balanco-mensal') return await debugBalancoMensal(req, res);
