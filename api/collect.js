@@ -44,6 +44,7 @@ const { coletarProjecaoFinanceiraShopee } = require('../lib/shopeeProjecao');
 const { coletarContasPagar } = require('../lib/omieContasPagar');
 const { obterAdminSessao } = require('../lib/pontoAuth');
 const { calcularAtrasoSemana } = require('../lib/atrasoSemanal');
+const { corrigirPrazosFlex } = require('../lib/prazoFlexHistorico');
 const { reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
 const { resolverBipagensPendentes } = require('../lib/bipagemResolver');
 const { preencherCustosPedidos } = require('../lib/lucroVenda');
@@ -1072,8 +1073,19 @@ module.exports = async (req, res) => {
   }
 
   // -------- "Total de atraso da semana" (TV) — só lê o Turso, throttle próprio --------
+  // Correção única do prazo oficial dos Flex já resolvidos (lib/prazoFlexHistorico.js):
+  // até 4s por rodada; depois de concluída, só lê 1 linha do kv.
+  let prazosFlexConcluiuAgora = false;
+  try {
+    const r = await corrigirPrazosFlex({ tempoMaxMs: 4000 });
+    prazosFlexConcluiuAgora = r.concluiu_agora;
+    if (r.processados !== undefined) console.log(`[flex-prazos] processados=${r.processados} corrigidos=${r.corrigidos} sem_sla=${r.sem_sla} concluido=${r.concluido}`);
+  } catch (err) {
+    erros.push({ fonte: 'flex_prazos', mensagem: err.message });
+  }
+
   const ultimaExecucaoAtrasoSemana = await kvGet('entrega_turbo:ultima_execucao_atraso_semana_ts');
-  const deveRodarAtrasoSemana = !ultimaExecucaoAtrasoSemana || (agora - ultimaExecucaoAtrasoSemana >= INTERVALO_MINIMO_ATRASO_SEMANA_MS);
+  const deveRodarAtrasoSemana = prazosFlexConcluiuAgora || !ultimaExecucaoAtrasoSemana || (agora - ultimaExecucaoAtrasoSemana >= INTERVALO_MINIMO_ATRASO_SEMANA_MS);
   if (deveRodarAtrasoSemana) {
     await medirTempo('atraso_semana', async () => {
       await kvSet('entrega_turbo:ultima_execucao_atraso_semana_ts', agora);

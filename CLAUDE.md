@@ -1005,8 +1005,13 @@ enquanto o pedido espera; ao resolver, o prazo guardado era trocado pelo
 calculado (21h do dia da venda), e venda da tarde coletada na manhã seguinte
 virava atraso falso. Agora pedido resolvido mantém o prazo guardado
 (`reverificarStatusPedido` e o `ON CONFLICT` de `registrarHistoricoFlex`). O
-calculado só vale quando nunca houve SLA. Pedidos resolvidos antes da correção
-perderam o prazo original: o total se acerta sozinho em ~7 dias.
+calculado só vale quando nunca houve SLA. Pedido Flex sem prazo oficial fica
+fora do total e é contado em `atrasoSemana.flex_sem_prazo_oficial`;
+`atrasoSemana.por_dia` traz os atrasados por dia da coleta e origem.
+Pedidos resolvidos antes da correção: `lib/prazoFlexHistorico.js` busca o SLA
+de novo dentro da coleta (4s por rodada, 1 chamada por pedido dos últimos 8
+dias, no máximo 2 passadas) e se desliga sozinho (kv
+`entrega_turbo:flex_prazo_oficial_correcao`).
 
 ## Telas que não carregam (dez/2026, causa achada)
 
