@@ -134,8 +134,8 @@
   },
   "(M)ArranhadorBraco_Azul_Par_Simples": {
     "cor": "Azul",
-    "custo": 46.34,
-    "produto": "Arranhador De Braço",
+    "custo": 38.94,
+    "produto": "Arranhador De Braço Simples",
     "tamanho": "M",
     "unidades": 2
   },
@@ -2902,7 +2902,7 @@
     "custo": 5.31,
     "produto": "Chuchups",
     "tamanho": "-",
-    "unidades": 4
+    "unidades": 1
   },
   "Chuchups_FrangocomAtum": {
     "cor": "Frango Com Atum",
@@ -2916,14 +2916,14 @@
     "custo": 5.31,
     "produto": "Chuchups",
     "tamanho": "-",
-    "unidades": 4
+    "unidades": 1
   },
   "Chuchups_FrangocomAtum-kit4": {
     "cor": "Frango Com Atum",
     "custo": 5.31,
     "produto": "Chuchups",
     "tamanho": "-",
-    "unidades": 4
+    "unidades": 1
   },
   "Chuchups_Salmão": {
     "cor": "Salmão",
@@ -2937,7 +2937,7 @@
     "custo": 5.31,
     "produto": "Chuchups",
     "tamanho": "-",
-    "unidades": 4
+    "unidades": 1
   },
   "Coletor100x60_Cinza": {
     "cor": "Cinza",
