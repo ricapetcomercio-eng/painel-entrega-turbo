@@ -332,6 +332,25 @@
     });
     return [...m.values()].map((g) => ({ ...g, onde: [...g.onde].join(', ') })).sort((a, b) => b.vendas - a.vendas);
   }
+  /**
+   * Busca automática ao abrir a tela (Ricardo, 23/12/2026: "buscar ao abrir a
+   * tela"): se há venda sem comissão/frete que o marketplace já pode informar
+   * (Shopee não paga/em cancelamento fica de fora), aperta o "Buscar agora"
+   * sozinho, 1 vez por carregamento e no máximo a cada 10 min por navegador.
+   */
+  const CHAVE_AUTO_BUSCA = 'ricapet_relatorios_autobusca';
+  function autoBuscarCustos(estado, caixa, pend) {
+    if (estado.autoBuscou) return; estado.autoBuscou = true;
+    const st = (v) => String(v.status_pedido || '').toUpperCase();
+    const buscaveis = pend.filter((v) => !(v.marketplace === 'shopee' && ['UNPAID', 'IN_CANCEL', 'TO_RETURN'].includes(st(v))));
+    if (!buscaveis.length) return;
+    let ultima = 0; try { ultima = Number(localStorage.getItem(CHAVE_AUTO_BUSCA)) || 0; } catch (_) {}
+    if (Date.now() - ultima < 10 * 60 * 1000) return;
+    const b = caixa && caixa.querySelector('[data-alerta="buscar-custos"]'); if (!b) return;
+    try { localStorage.setItem(CHAVE_AUTO_BUSCA, String(Date.now())); } catch (_) {}
+    estado.pendentesIds = buscaveis.map((v) => v.id);
+    setTimeout(() => b.click(), 0);
+  }
   /** "Buscar agora" das vendas sem comissão/frete: até 5 partes de 40 por clique. */
   async function buscarCustosAgora(ids, botao) {
     const lotes = []; for (let i = 0; i < ids.length && lotes.length < 5; i += 40) lotes.push(ids.slice(i, i + 40));
@@ -517,5 +536,5 @@
     window.RicapetAuth.aplicarVisibilidadeMenu();
   }
 
-  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, aviso, motivoPendentes, soPagas, semCustoPorSku, avisoDispensado, dispensarAviso, statusDoBotao, buscarCustosAgora, buscarAnunciosAgora, abrirCustosSku, baixarCsv, iniciarSidebar };
+  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, aviso, motivoPendentes, soPagas, semCustoPorSku, avisoDispensado, dispensarAviso, statusDoBotao, buscarCustosAgora, autoBuscarCustos, buscarAnunciosAgora, abrirCustosSku, baixarCsv, iniciarSidebar };
 })();
