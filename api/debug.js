@@ -21,6 +21,7 @@ const { importarContagemFisica, importarSaldoDaPlanilha, completarCatalogoFaltan
 const { montarCalculoEstoque } = require('../lib/estoqueCalculo');
 const backup = require('../lib/backup');
 const { montarMeuEstoque, gravarRelatorioFull } = require('../lib/meuEstoque');
+const { ajustarEstoque, listarAjustes, MOTIVOS: MOTIVOS_AJUSTE } = require('../lib/estoqueAjuste');
 const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/registrosPonto');
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
@@ -3459,7 +3460,22 @@ async function debugMeuEstoque(req, res) {
   const funcionario = await exigirAdmin(req, res, db, 'estoque');
   if (!funcionario) return;
   const { mes, dia } = req.query;
-  res.status(200).json({ ok: true, ...(await montarMeuEstoque({ mes, dia })) });
+  const [dados, ajustes] = await Promise.all([montarMeuEstoque({ mes, dia }), listarAjustes({ limite: 30 }, db)]);
+  res.status(200).json({ ok: true, ...dados, ajustes, motivos_ajuste: MOTIVOS_AJUSTE });
+}
+
+// Ajuste manual do estoque da empresa (Meu Estoque, Ricardo 23/12/2026):
+// aumenta ou diminui o saldo de 1 produto/cor/tamanho, com motivo obrigatório.
+async function debugMeuEstoqueAjuste(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Use POST.' }); return; }
+  const db = getDb();
+  const funcionario = await exigirAdmin(req, res, db, 'estoque');
+  if (!funcionario) return;
+  try {
+    res.status(200).json({ ok: true, ajuste: await ajustarEstoque(req.body, funcionario.nome, db) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
 }
 
 async function debugEstoqueCalculo(req, res) {
@@ -3467,7 +3483,9 @@ async function debugEstoqueCalculo(req, res) {
   const funcionario = await exigirAdmin(req, res, db, 'estoque');
   if (!funcionario) return;
   try {
-    res.status(200).json({ ok: true, tipo: 'estoque-calculo', ...(await montarCalculoEstoque()) });
+    const calculo = await montarCalculoEstoque();
+    const ajustes = calculo.desde ? await listarAjustes({ desde: calculo.desde, limite: 5000 }, db) : [];
+    res.status(200).json({ ok: true, tipo: 'estoque-calculo', ...calculo, ajustes, motivos_ajuste: MOTIVOS_AJUSTE });
   } catch (err) {
     res.status(502).json({ ok: false, error: err.message });
   }
@@ -3727,7 +3745,7 @@ const TIPOS_SESSAO_ADMIN = new Set([
   'fluxo-caixa-config-get', 'fluxo-caixa-config-set', 'acessos-listar', 'acessos-definir',
   'bipagem-resolver-pendentes', 'ponto-renovar-sessao', 'acessos-historico', 'fechamento-dados',
   'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set', 'relatorios-anuncio-set', 'relatorios-custo-sku-set', 'relatorios-buscar-custos', 'relatorios-buscar-anuncios',
-  'estoque-calculo', 'meu-estoque', 'meu-estoque-full-set',
+  'estoque-calculo', 'meu-estoque', 'meu-estoque-full-set', 'meu-estoque-ajuste',
   'fornecedores-dados', 'fornecedores-salvar', 'fornecedores-importar', 'fornecedores-termos-set',
 ]);
 
@@ -3749,6 +3767,7 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'relatorios-anuncio-set') return await debugRelatoriosAnuncioSet(req, res);
       if (req.query.tipo === 'relatorios-custo-sku-set') return await debugRelatoriosCustoSkuSet(req, res);
       if (req.query.tipo === 'meu-estoque-full-set') return await debugMeuEstoqueFullSet(req, res);
+      if (req.query.tipo === 'meu-estoque-ajuste') return await debugMeuEstoqueAjuste(req, res);
       if (req.query.tipo === 'meu-estoque') return await debugMeuEstoque(req, res);
       if (req.query.tipo === 'estoque-calculo') return await debugEstoqueCalculo(req, res);
       if (req.query.tipo === 'relatorios-buscar-custos') return await debugRelatoriosBuscarCustos(req, res);
