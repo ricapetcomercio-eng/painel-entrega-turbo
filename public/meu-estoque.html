@@ -30,6 +30,8 @@
   .seg button[aria-pressed="true"] { background: var(--brand-primary-light); color: var(--brand-primary-dark); }
   :root[data-theme="dark"] .seg button[aria-pressed="true"] { color: var(--text-primary); }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { color: var(--text-primary); } }
+  .seg.onde { display: flex; }
+  .seg.onde button { flex: 1; min-height: 46px; font-size: 14.5px; }
   .periodo { display: inline-flex; align-items: center; gap: 6px; }
   .periodo .btn.icon { width: 40px; height: 40px; font-size: 18px; }
   .periodo b { min-width: 150px; text-align: center; font-size: 14px; }
@@ -66,6 +68,13 @@
   .dentro { background: var(--bg-page); }
   .dentro .linha { padding-left: 32px; }
   .neg { color: var(--danger-text); } .zero { color: var(--warning-text); }
+
+  .full-caixa summary { cursor: pointer; font-size: 14px; }
+  .full-caixa summary span { color: var(--text-secondary); font-size: 12.5px; }
+  .full-envios { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 10px 0; }
+  .full-envios label { font-weight: 700; font-size: 13.5px; display: flex; flex-direction: column; gap: 6px; }
+  .full-envios input { font: 500 13px var(--font-body); min-height: 40px; max-width: 100%; }
+  .tem small { display: block; font-size: 11px; font-weight: 600; color: var(--text-secondary); }
 
   /* cor × tamanho */
   .grade-wrap { overflow-x: auto; padding: 4px 16px 16px 32px; }
@@ -223,11 +232,23 @@
 </header>
 <main class="shell">
   <div id="avisos" aria-live="polite"></div>
+  <div class="seg onde" role="group" aria-label="Qual estoque ver">
+    <button type="button" data-onde="soma">Os dois somados</button><button type="button" data-onde="empresa">Empresa</button><button type="button" data-onde="full">Full</button>
+  </div>
   <div class="kpi-row quatro" id="kpis"></div>
   <section class="card" id="card-dias" hidden>
     <div class="card-head"><h3>Peças vendidas por dia</h3><span class="hint">toque num dia para abrir</span></div>
     <div class="dias" id="dias"></div>
   </section>
+  <details class="card full-caixa" id="full-caixa">
+    <summary><b>Peças no Full</b> <span id="full-resumo"></span></summary>
+    <p class="nota">Envie os dois relatórios de Full do fechamento (planilha com a aba "Resumo Unificado"), no mesmo dia em que baixar. Cada envio substitui o anterior.</p>
+    <div class="full-envios">
+      <label>Mercado Livre <span class="nota" id="full-em-mercado_livre"></span><input type="file" accept=".xlsx" data-full="mercado_livre"></label>
+      <label>Shopee <span class="nota" id="full-em-shopee"></span><input type="file" accept=".xlsx" data-full="shopee"></label>
+    </div>
+    <p class="nota" id="full-status" role="status"></p>
+  </details>
   <div class="controles">
     <div class="seg" role="group" aria-label="Organizar a lista">
       <button type="button" data-ver="grupo">Grupo</button><button type="button" data-ver="produto">Produto</button><button type="button" data-ver="tamanho">Tamanho</button>
@@ -273,8 +294,10 @@
   const andarDia = (d, q) => new Date(Date.parse(d + 'T12:00:00Z') + q * 86400000).toISOString().slice(0, 10);
   const andarMes = (m, q) => { const [a, b] = m.split('-').map(Number); return new Date(Date.UTC(a, b - 1 + q, 1)).toISOString().slice(0, 7); };
 
-  const est = { tipo: 'mes', mes: hoje().slice(0, 7), dia: hoje(), ver: 'grupo' };
-  let dado = null;
+  const est = { tipo: 'mes', mes: hoje().slice(0, 7), dia: hoje(), ver: 'grupo', onde: 'soma' };
+  let dado = null;   // resposta da rota
+  let itens = [];    // itens do estoque escolhido (soma, empresa ou full)
+  let porDia = {};
   let pedido = 0;
   const abertos = new Set();
 
@@ -293,12 +316,26 @@
   const porNome = (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true });
 
   // Soma: negativo não desconta peça de outra cor/tamanho; ele aparece no selo.
+  function escolherEstoque() {
+    const o = est.onde, somando = dado.full.somando, dif = (a, b) => Math.max(0, a - b);
+    itens = dado.itens.map((i) => {
+      const x = { produto: i.produto, cor: i.cor, tamanho: i.tamanho, full: 0 };
+      if (o === 'full') return { ...x, saldo: i.full > 0 || i.vendeu_full > 0 ? i.full : null, vendeu: i.vendeu_full, vendeu_ant: i.vendeu_full_ant };
+      if (o === 'empresa') return { ...x, saldo: dado.full.erro ? i.saldo : i.voce, vendeu: dif(i.vendeu, i.vendeu_full), vendeu_ant: dif(i.vendeu_ant, i.vendeu_full_ant) };
+      const soma = somando && (i.voce != null || i.full > 0);
+      return { ...x, // Falta na empresa não come peça do Full: assim a soma bate com os dois.
+        saldo: !soma ? i.saldo : i.full > 0 ? Math.max(0, i.voce || 0) + i.full : i.voce, full: soma ? i.full : 0, vendeu: i.vendeu, vendeu_ant: i.vendeu_ant };
+    });
+    if (o === 'full') itens = itens.filter((i) => i.saldo != null || i.vendeu_ant > 0);
+    porDia = {};
+    Object.keys(dado.por_dia).forEach((d) => { const f = dado.por_dia_full[d] || 0; porDia[d] = o === 'full' ? f : o === 'empresa' ? dif(dado.por_dia[d], f) : dado.por_dia[d]; });
+  }
   function somar(itens) {
-    const s = { tem: 0, vendeu: 0, ant: 0, zerados: 0, negativos: 0, contados: 0 };
+    const s = { voce: 0, full: 0, tem: 0, vendeu: 0, ant: 0, zerados: 0, negativos: 0, contados: 0 };
     itens.forEach((i) => {
       s.vendeu += i.vendeu; s.ant += i.vendeu_ant;
       if (i.saldo == null) return;
-      s.contados++; s.tem += Math.max(0, i.saldo);
+      s.contados++; s.tem += Math.max(0, i.saldo); s.full += i.full || 0; s.voce += Math.max(0, i.saldo) - (i.full || 0);
       if (i.saldo === 0) s.zerados++; if (i.saldo < 0) s.negativos++;
     });
     return s;
@@ -320,7 +357,7 @@
   function filtrar() {
     const q = $('busca').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const f = $('mostrar').value;
-    return dado.itens.filter((i) => {
+    return itens.filter((i) => {
       if (q && !(i.produto + ' ' + i.cor).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)) return false;
       if (f === 'com') return i.saldo > 0;
       if (f === 'zerado') return i.saldo === 0;
@@ -335,7 +372,7 @@
     + (s.negativos ? ` <span class="badge badge-danger">${s.negativos} negativo${s.negativos > 1 ? 's' : ''}</span>` : '')
     + (s.zerados ? ` <span class="badge badge-warning">${s.zerados} zerado${s.zerados > 1 ? 's' : ''}</span>` : '');
   const cabeca = (nome, extra, s) => `<div class="linha"><span class="nome">${esc(nome)}${extra ? ` <small>${esc(extra)}</small>` : ''}${selos(s)}</span>
-    <span class="tem">${s.contados ? n(s.tem) : '—'}</span><span class="vend">${n(s.vendeu)}</span><span class="ant">${n(s.ant)}</span></div>`;
+    <span class="tem">${s.contados ? n(s.tem) : '—'}${s.full ? `<small>${n(s.full)} no Full</small>` : ''}</span><span class="vend">${n(s.vendeu)}</span><span class="ant">${n(s.ant)}</span></div>`;
   const bloco = (chave, nome, extra, s, dentro) => `<details data-k="${esc(chave)}"${abertos.has(chave) ? ' open' : ''}><summary>${cabeca(nome, extra, s)}</summary><div class="dentro">${dentro}</div></details>`;
 
   function grade(itens) {
@@ -346,7 +383,7 @@
       if (!i) return '<td class="nada"></td>';
       const c = i.saldo == null ? '' : i.saldo < 0 ? 'c-neg' : i.saldo === 0 ? 'c-zero' : '';
       const palavraEstado = i.saldo == null ? 'sem contagem' : i.saldo < 0 ? 'negativo' : i.saldo === 0 ? 'zerado' : '';
-      return `<td class="${c}"><b class="${c === 'c-neg' ? 'neg' : c ? 'zero' : ''}">${i.saldo == null ? '—' : n(i.saldo)}</b><small>${palavraEstado ? palavraEstado + '<br>' : ''}vendeu ${n(i.vendeu)}</small></td>`;
+      return `<td class="${c}"><b class="${c === 'c-neg' ? 'neg' : c ? 'zero' : ''}">${i.saldo == null ? '—' : n(i.saldo)}</b><small>${palavraEstado ? palavraEstado + '<br>' : ''}${i.full ? n(i.full) + ' no Full<br>' : ''}vendeu ${n(i.vendeu)}</small></td>`;
     };
     return `<div class="grade-wrap"><table class="grade"><thead><tr><td class="nada"></td>${tams.map((t) => `<th scope="col">${esc(nomeTam(t))}</th>`).join('')}</tr></thead><tbody>${
       cores.map((c) => `<tr><th scope="row">${esc(c === '-' ? 'Cor única' : c)}</th>${tams.map((t) => cel(mapa.get(c + '|' + t))).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -356,6 +393,7 @@
   function renderLista() {
     if (!dado) return;
     const itens = filtrar();
+    if (!itens.length && est.onde === 'full' && !$('busca').value && $('mostrar').value === 'todos') { $('lista').innerHTML = '<div class="empty-state">Nada do Full para mostrar. Abra "Peças no Full" e envie os relatórios.</div>'; return; }
     if (!itens.length) { $('lista').innerHTML = '<div class="empty-state">Nenhum produto com esse filtro. Troque a busca ou escolha "Mostrar tudo".</div>'; return; }
     let html;
     if (est.ver === 'produto') html = produtos(itens, 'p:');
@@ -372,11 +410,12 @@
   }
 
   function render() {
-    const s = somar(dado.itens);
+    escolherEstoque();
+    const s = somar(itens);
     const p = dado.periodo;
     const comparado = est.tipo === 'dia' ? `${n(s.ant)} no dia anterior` : p.parcial ? `${n(s.ant)} de ${br(p.ant_de).slice(0, 5)} a ${br(p.ant_ate).slice(0, 5)}` : `${n(s.ant)} em ${nomeMes(p.ant_de.slice(0, 7)).toLowerCase()}`;
     const kpi = (r, v, sub, tom) => `<div class="kpi ${tom || ''}"><div class="kpi-top"><span class="kpi-label">${r}</span></div><div class="kpi-value">${v}</div><div class="kpi-sub">${sub}</div></div>`;
-    $('kpis').innerHTML = kpi('Peças em estoque', n(s.tem), 'agora, sem contar o Full')
+    $('kpis').innerHTML = kpi('Peças em estoque', n(s.tem), est.onde === 'full' ? 'no Full, agora' : est.onde === 'empresa' ? 'na empresa, agora' : dado.full.somando ? `${n(s.voce)} na empresa · ${n(s.full)} no Full` : 'sem as peças do Full')
       + kpi(est.tipo === 'dia' ? 'Vendidas no dia' : 'Vendidas no mês', n(s.vendeu), comparado)
       + kpi('Zerados', n(s.zerados), 'cor/tamanho sem peça', s.zerados ? 'tone-warn' : '')
       + kpi('Negativos', n(s.negativos), 'precisam ser contados', s.negativos ? 'tone-bad' : '');
@@ -384,26 +423,32 @@
     const avisos = [];
     if (dado.primeiro_dia_vendas && p.ant_de < dado.primeiro_dia_vendas) avisos.push(`As vendas guardadas aqui começam em ${br(dado.primeiro_dia_vendas)}. Antes disso, aparece zero.`);
     if (dado.vendas_sem_produto > 0) avisos.push(`${n(dado.vendas_sem_produto)} unidade(s) vendida(s) no período não entraram: o SKU não está na planilha de produtos.`);
+    if (dado.full.erro) avisos.push(`Não deu para separar Empresa e Full agora: ${dado.full.erro}`);
+    else if (!dado.full.somando && est.onde !== 'empresa') avisos.push('Falta relatório do Full, então a soma ainda não inclui essas peças. Abra "Peças no Full" e envie os dois.');
+    const vence = ['mercado_livre', 'shopee'].map((m) => dado.full[m]).filter(Boolean).sort()[0];
+    ['mercado_livre', 'shopee'].forEach((m) => { $('full-em-' + m).textContent = dado.full[m] ? 'enviado em ' + new Date(dado.full[m]).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'ainda não enviado'; });
+    $('full-resumo').textContent = dado.full.somando ? `· relatório de ${new Date(vence).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : '· faltam relatórios';
     $('avisos').innerHTML = avisos.length ? `<div class="alert warning"><div><b>Atenção</b>${avisos.map((a) => `<p>${esc(a)}</p>`).join('')}</div></div>` : '';
 
     $('card-dias').hidden = est.tipo !== 'mes';
     if (est.tipo === 'mes') {
       const dias = [];
       for (let d = p.de; d <= p.ate; d = andarDia(d, 1)) dias.push(d);
-      const max = Math.max(1, ...dias.map((d) => dado.por_dia[d] || 0));
+      const max = Math.max(1, ...dias.map((d) => porDia[d] || 0));
       $('dias').innerHTML = dias.map((d, i) => {
-        const v = Math.max(0, dado.por_dia[d] || 0);
+        const v = Math.max(0, porDia[d] || 0);
         const t = `${br(d)}: ${n(v)} peça${v === 1 ? '' : 's'}`;
         return `<button type="button" data-dia="${d}" title="${t}" aria-label="${t}"><i style="height:${(v / max * 84).toFixed(1)}%"></i><span class="${i % 5 === 0 ? 'marca' : ''}">${Number(d.slice(8))}</span></button>`;
       }).join('');
     }
-    $('nota').innerHTML = `<b>Tem hoje</b> é sempre o estoque de agora: última contagem menos as vendas. Meses passados mostram só o que vendeu. <b>Vendeu</b> conta peças de Mercado Livre e Shopee pela data da venda, sem canceladas; kit conta todas as peças. <b>Negativo</b> quer dizer que vendeu mais do que foi contado. <b>Sem contagem</b> é produto vendido que não está na lista da contagem. O grupo é a primeira palavra do nome. A conta de cada linha está em <a href="/estoque-saldo.html">Saldo de Estoque</a>.`;
+    $('nota').innerHTML = `<b>Tem hoje</b> é sempre o estoque de agora: na <b>Empresa</b>, a última contagem menos o que saiu daqui; no <b>Full</b>, o último relatório menos o que saiu de lá. Peça que você manda daqui para o Full só acerta com contagem e relatório novos. Meses passados mostram só o que vendeu. <b>Vendeu</b> conta peças de Mercado Livre e Shopee pela data da venda, sem canceladas; kit conta todas as peças. <b>Negativo</b> quer dizer que vendeu mais do que foi contado. <b>Sem contagem</b> é produto vendido que não está na lista da contagem. O grupo é a primeira palavra do nome. A conta de cada linha está em <a href="/estoque-saldo.html">Saldo de Estoque</a>.`;
     renderLista();
   }
 
   function controles() {
     document.querySelectorAll('[data-tipo]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tipo === est.tipo));
     document.querySelectorAll('[data-ver]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.ver === est.ver));
+    document.querySelectorAll('[data-onde]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.onde === est.onde));
     const ehHoje = est.dia === hoje();
     $('rotulo').textContent = est.tipo === 'mes' ? nomeMes(est.mes) : ehHoje ? `Hoje, ${br(est.dia).slice(0, 5)}` : br(est.dia);
     $('depois').disabled = est.tipo === 'mes' ? est.mes >= hoje().slice(0, 7) : est.dia >= hoje();
@@ -435,11 +480,56 @@
     }
   }
 
+  // Relatório do Full: a leitura da planilha é feita aqui no navegador.
+  let xlsx = null;
+  function carregarXlsx() {
+    if (window.XLSX) return Promise.resolve();
+    if (!xlsx) xlsx = new Promise((ok, falha) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload = ok; s.onerror = () => { xlsx = null; falha(new Error('Sem internet para abrir a planilha.')); };
+      document.head.appendChild(s);
+    });
+    return xlsx;
+  }
+  function lerResumo(buf) {
+    const aba = window.XLSX.read(buf, { type: 'array' }).Sheets['Resumo Unificado'];
+    if (!aba) throw new Error('Esse arquivo não tem a aba "Resumo Unificado".');
+    const linhas = window.XLSX.utils.sheet_to_json(aba, { header: 1, raw: true });
+    const cab = (linhas[0] || []).map((h) => String(h || '').trim().toUpperCase());
+    const c = Object.fromEntries(['PRODUTO', 'COR', 'TAMANHO', 'QUANTIDADE_TOTAL', 'EMPRESA'].map((h) => [h, cab.indexOf(h)]));
+    if (c.PRODUTO < 0 || c.QUANTIDADE_TOTAL < 0) throw new Error('Faltam as colunas PRODUTO e QUANTIDADE_TOTAL na planilha.');
+    const v = (l, k) => (c[k] < 0 ? '' : l[c[k]]);
+    const saida = linhas.slice(1).filter((l) => l && v(l, 'PRODUTO') && !/^total/i.test(String(v(l, 'PRODUTO')).trim())).map((l) => {
+      const q = v(l, 'QUANTIDADE_TOTAL');
+      if (q !== '' && q != null && !Number.isFinite(Number(q))) throw new Error(`Quantidade inválida em ${v(l, 'PRODUTO')}. Abra a planilha no Excel, salve e envie de novo.`);
+      return { produto: v(l, 'PRODUTO'), cor: v(l, 'COR') || '-', tamanho: v(l, 'TAMANHO') || '-', empresa: v(l, 'EMPRESA') || null, qtd: Math.max(0, Number(q) || 0) };
+    });
+    if (!saida.some((l) => l.qtd > 0)) throw new Error('A planilha está sem quantidades. Abra no Excel, salve e envie de novo.');
+    return saida;
+  }
+  document.querySelectorAll('[data-full]').forEach((inp) => inp.addEventListener('change', async () => {
+    const arq = inp.files[0]; if (!arq) return;
+    const st = $('full-status'); const nome = inp.dataset.full === 'shopee' ? 'Shopee' : 'Mercado Livre';
+    inp.disabled = true; st.textContent = `Lendo ${nome}…`;
+    try {
+      await carregarXlsx();
+      const linhas = lerResumo(await arq.arrayBuffer());
+      const r = await fetch('/api/debug?tipo=meu-estoque-full-set&token=' + encodeURIComponent((sessao && sessao.token) || ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ marketplace: inp.dataset.full, linhas }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || 'erro ' + r.status);
+      st.textContent = `✓ ${nome}: ${n(j.pecas)} peças no Full.`;
+      await carregar();
+    } catch (e) { st.textContent = `⚠ ${nome} não foi enviado: ${e.message}`; }
+    inp.disabled = false; inp.value = '';
+  }));
+
   function andar(q) { if (est.tipo === 'mes') est.mes = andarMes(est.mes, q); else est.dia = andarDia(est.dia, q); carregar(); }
   $('antes').addEventListener('click', () => andar(-1));
   $('depois').addEventListener('click', () => andar(1));
   document.querySelectorAll('[data-tipo]').forEach((b) => b.addEventListener('click', () => { if (est.tipo !== b.dataset.tipo) { est.tipo = b.dataset.tipo; carregar(); } }));
   document.querySelectorAll('[data-ver]').forEach((b) => b.addEventListener('click', () => { est.ver = b.dataset.ver; controles(); renderLista(); }));
+  document.querySelectorAll('[data-onde]').forEach((b) => b.addEventListener('click', () => { est.onde = b.dataset.onde; controles(); if (dado) render(); }));
   $('dias').addEventListener('click', (e) => { const b = e.target.closest('[data-dia]'); if (b) { est.tipo = 'dia'; est.dia = b.dataset.dia; carregar(); window.scrollTo(0, 0); } });
   $('busca').addEventListener('input', renderLista);
   $('mostrar').addEventListener('change', renderLista);

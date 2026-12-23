@@ -884,7 +884,11 @@ categorias nas linhas, saldo acumulado embaixo). Peças do modelo:
 Tela simples de análise pedida pelo Ricardo: grupo → produto → cor × tamanho,
 por mês ou por dia. `?tipo=meu-estoque&mes=AAAA-MM|dia=AAAA-MM-DD`
 (`lib/meuEstoque.js`, só leitura, sessão + página `estoque`, só ao abrir).
-"Tem hoje" = `estoque_saldo` atual (não existe saldo de meses passados);
+Botão Empresa / Full / Os dois somados (Ricardo, 22/12/2026).
+"Tem hoje" = na empresa + no Full, sempre de agora (não existe saldo de meses
+passados). O Full vem dos relatórios enviados na própria tela (kv
+`entrega_turbo:estoque_full`, `?tipo=meu-estoque-full-set`); sem os dois, vale
+só o `estoque_saldo`. Conta explicada em `lib/meuEstoque.js`.
 "Vendeu" = regra do BI (`bi_vendas_dia`; hoje e ontem somados na hora de
 `historico_todos`) em peças, com a regra de kit e de linha da baixa. Grupo =
 primeira palavra do nome, só para organizar a tela. Aviso de "acabando" e dias
