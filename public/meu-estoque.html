@@ -242,7 +242,7 @@
   </section>
   <details class="card full-caixa" id="full-caixa">
     <summary><b>Peças no Full</b> <span id="full-resumo"></span></summary>
-    <p class="nota">Envie os dois relatórios de Full do fechamento (planilha com a aba "Resumo Unificado"), no mesmo dia em que baixar. Cada envio substitui o anterior.</p>
+    <p class="nota" id="full-ajuda">O painel busca sozinho, uma vez por dia. Onde ainda não vier automático, envie o relatório de Full do fechamento (planilha com a aba "Resumo Unificado"), no mesmo dia em que baixar.</p>
     <div class="full-envios">
       <label>Mercado Livre <span class="nota" id="full-em-mercado_livre"></span><input type="file" accept=".xlsx" data-full="mercado_livre"></label>
       <label>Shopee <span class="nota" id="full-em-shopee"></span><input type="file" accept=".xlsx" data-full="shopee"></label>
@@ -393,7 +393,7 @@
   function renderLista() {
     if (!dado) return;
     const itens = filtrar();
-    if (!itens.length && est.onde === 'full' && !$('busca').value && $('mostrar').value === 'todos') { $('lista').innerHTML = '<div class="empty-state">Nada do Full para mostrar. Abra "Peças no Full" e envie os relatórios.</div>'; return; }
+    if (!itens.length && est.onde === 'full' && !$('busca').value && $('mostrar').value === 'todos') { $('lista').innerHTML = '<div class="empty-state">Ainda não há dados do Full. O painel busca uma vez por dia; se quiser agora, envie os relatórios em "Peças no Full".</div>'; return; }
     if (!itens.length) { $('lista').innerHTML = '<div class="empty-state">Nenhum produto com esse filtro. Troque a busca ou escolha "Mostrar tudo".</div>'; return; }
     let html;
     if (est.ver === 'produto') html = produtos(itens, 'p:');
@@ -424,10 +424,17 @@
     if (dado.primeiro_dia_vendas && p.ant_de < dado.primeiro_dia_vendas) avisos.push(`As vendas guardadas aqui começam em ${br(dado.primeiro_dia_vendas)}. Antes disso, aparece zero.`);
     if (dado.vendas_sem_produto > 0) avisos.push(`${n(dado.vendas_sem_produto)} unidade(s) vendida(s) no período não entraram: o SKU não está na planilha de produtos.`);
     if (dado.full.erro) avisos.push(`Não deu para separar Empresa e Full agora: ${dado.full.erro}`);
-    else if (!dado.full.somando && est.onde !== 'empresa') avisos.push('Falta relatório do Full, então a soma ainda não inclui essas peças. Abra "Peças no Full" e envie os dois.');
+    else if (!dado.full.somando && est.onde !== 'empresa') avisos.push(`Falta o Full ${['mercado_livre', 'shopee'].filter((m) => !dado.full[m]).map((m) => (m === 'shopee' ? 'da Shopee' : 'do Mercado Livre')).join(' e ')}, então a soma ainda não inclui as peças do Full. Se não vier sozinho, envie o relatório em "Peças no Full".`);
     const vence = ['mercado_livre', 'shopee'].map((m) => dado.full[m]).filter(Boolean).sort()[0];
-    ['mercado_livre', 'shopee'].forEach((m) => { $('full-em-' + m).textContent = dado.full[m] ? 'enviado em ' + new Date(dado.full[m]).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : 'ainda não enviado'; });
-    $('full-resumo').textContent = dado.full.somando ? `· relatório de ${new Date(vence).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}` : '· faltam relatórios';
+    const quando = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const auto = dado.full.automatico || [];
+    ['mercado_livre', 'shopee'].forEach((m) => {
+      $('full-em-' + m).textContent = auto.includes(m) ? `automático, lido em ${quando(dado.full[m])}` : dado.full[m] ? `relatório enviado em ${quando(dado.full[m])}` : 'ainda sem dados';
+      document.querySelector(`[data-full="${m}"]`).hidden = auto.includes(m);
+    });
+    $('full-ajuda').hidden = auto.length === 2;
+    $('full-resumo').textContent = vence ? `· atualizado em ${quando(vence)}${dado.full.somando ? '' : ', falta um'}` : '· sem dados ainda';
+    if (dado.full.sem_produto > 0 && est.onde !== 'empresa') avisos.push(`${n(dado.full.sem_produto)} unidade(s) no Full não entraram: o SKU não está na planilha de produtos.`);
     $('avisos').innerHTML = avisos.length ? `<div class="alert warning"><div><b>Atenção</b>${avisos.map((a) => `<p>${esc(a)}</p>`).join('')}</div></div>` : '';
 
     $('card-dias').hidden = est.tipo !== 'mes';
@@ -441,7 +448,7 @@
         return `<button type="button" data-dia="${d}" title="${t}" aria-label="${t}"><i style="height:${(v / max * 84).toFixed(1)}%"></i><span class="${i % 5 === 0 ? 'marca' : ''}">${Number(d.slice(8))}</span></button>`;
       }).join('');
     }
-    $('nota').innerHTML = `<b>Tem hoje</b> é sempre o estoque de agora: na <b>Empresa</b>, a última contagem menos o que saiu daqui; no <b>Full</b>, o último relatório menos o que saiu de lá. Peça que você manda daqui para o Full só acerta com contagem e relatório novos. Meses passados mostram só o que vendeu. <b>Vendeu</b> conta peças de Mercado Livre e Shopee pela data da venda, sem canceladas; kit conta todas as peças. <b>Negativo</b> quer dizer que vendeu mais do que foi contado. <b>Sem contagem</b> é produto vendido que não está na lista da contagem. O grupo é a primeira palavra do nome. A conta de cada linha está em <a href="/estoque-saldo.html">Saldo de Estoque</a>.`;
+    $('nota').innerHTML = `<b>Tem hoje</b> é sempre o estoque de agora: na <b>Empresa</b>, a última contagem menos o que saiu daqui; no <b>Full</b>, a última leitura menos o que saiu de lá. Peça que você manda daqui para o Full só sai da Empresa na próxima contagem. Meses passados mostram só o que vendeu. <b>Vendeu</b> conta peças de Mercado Livre e Shopee pela data da venda, sem canceladas; kit conta todas as peças. <b>Negativo</b> quer dizer que vendeu mais do que foi contado. <b>Sem contagem</b> é produto vendido que não está na lista da contagem. O grupo é a primeira palavra do nome. A conta de cada linha está em <a href="/estoque-saldo.html">Saldo de Estoque</a>.`;
     renderLista();
   }
 

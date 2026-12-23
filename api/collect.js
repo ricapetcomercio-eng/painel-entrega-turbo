@@ -49,6 +49,7 @@ const { reagregarDias, hojeSaoPaulo, somarDias } = require('../lib/biVendas');
 const { resolverBipagensPendentes } = require('../lib/bipagemResolver');
 const { preencherCustosPedidos } = require('../lib/lucroVenda');
 const { sincronizarAnuncios } = require('../lib/anuncios');
+const { sincronizarFull } = require('../lib/fullApi');
 const { atualizarCustosOmie } = require('../lib/lucroOmie');
 
 // Janela de DESCOBERTA de pedidos Turbo novos (não confundir com a
@@ -137,6 +138,11 @@ const TEMPO_MAXIMO_LUCRO_OMIE_MS = 8000;
 // Depois que as 4 terminam no dia, não chama API nenhuma. Ver lib/anuncios.js.
 const INTERVALO_MINIMO_ANUNCIOS_MS = 10 * 60 * 1000;
 const TEMPO_MAXIMO_ANUNCIOS_MS = 8000;
+
+// Estoque no Full pela API (Ricardo, 22/12/2026, "uma vez por dia"): mesma
+// ideia dos anúncios. Terminou no dia, só lê o kv. Ver lib/fullApi.js.
+const INTERVALO_MINIMO_FULL_MS = 10 * 60 * 1000;
+const TEMPO_MAXIMO_FULL_MS = 8000;
 
 // Processamento em lotes paralelos — bem mais rápido que um por um, ainda
 // gentil com a API do ML (pausa entre lotes, poucas chamadas simultâneas).
@@ -1156,6 +1162,21 @@ module.exports = async (req, res) => {
         (r.passos || []).filter((x) => x.erro).forEach((x) => erros.push({ fonte: `anuncios:${x.chave}`, mensagem: x.erro }));
       } catch (err) {
         erros.push({ fonte: 'anuncios', mensagem: err.message });
+      }
+    });
+  }
+
+  // -------- Estoque no Full (Meu Estoque) — 1 passada por dia, em partes --------
+  const ultimaExecucaoFull = await kvGet('entrega_turbo:ultima_execucao_full_ts');
+  if (!ultimaExecucaoFull || (agora - ultimaExecucaoFull >= INTERVALO_MINIMO_FULL_MS)) {
+    await medirTempo('full', async () => {
+      await kvSet('entrega_turbo:ultima_execucao_full_ts', agora);
+      try {
+        const r = await sincronizarFull({ tempoMaxMs: TEMPO_MAXIMO_FULL_MS });
+        if (r.passos.length) console.log('[full-api]', JSON.stringify(r.passos));
+        r.passos.filter((x) => x.erro).forEach((x) => erros.push({ fonte: `full:${x.conta}`, mensagem: x.erro }));
+      } catch (err) {
+        erros.push({ fonte: 'full', mensagem: err.message });
       }
     });
   }
