@@ -242,7 +242,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="assets/relatorios-calc.js?v=20261222a"></script>
-<script src="assets/relatorios-ui.js?v=20261222a"></script>
+<script src="assets/relatorios-ui.js?v=20261223a"></script>
 <script>
 (function () {
   const U = window.RelUI, C = window.RelatoriosCalc;
@@ -301,7 +301,7 @@
     const out = [];
     const pend = base.filter((v) => v.pendente);
     estado.pendentesIds = pend.map((v) => v.id);
-    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: `Somam ${U.brl(pend.reduce((s, v) => s + v.venda, 0))} e entram com comissão e frete zerados (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.${U.motivoPendentes(pend, estado.ultimaBusca)}`, botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
+    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: `Somam ${U.brl(pend.reduce((s, v) => s + v.venda, 0))} e entram com comissão e frete zerados (o lucro aparece maior). A tela busca sozinha ao abrir (no máximo a cada 10 min) e a coleta a cada 15 min.${U.motivoPendentes(pend, estado.ultimaBusca)}`, botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
     const canc = base.filter((v) => v.situacao === 'cancelado');
     if (canc.length && el('f-pag').value !== 'cancelado' && el('f-shopee').value !== 'cancelados') out.push(U.aviso({ cls: 'warning', titulo: `${U.num(canc.length)} ${canc.length === 1 ? 'venda cancelada incluída' : 'vendas canceladas incluídas'}`, texto: `Somam ${U.brl(canc.reduce((s, v) => s + v.venda, 0))}.`, botoes: [{ acao: 'so-pagas', rotulo: 'Mostrar só as pagas', principal: true }] }));
     const semCmv = base.filter((v) => v.semCmv);
@@ -309,6 +309,7 @@
     estado.semCustoLista = U.semCustoPorSku(itensSemCusto);
     if (semCmv.length) out.push(U.aviso({ cls: 'warning', titulo: `${U.num(semCmv.length)} ${semCmv.length === 1 ? 'venda com produto' : 'vendas com produto'} sem custo`, texto: `O SKU não tem custo na TABELA_AUXILIAR, então o CMV fica incompleto (lucro aparece maior). ${U.num(estado.semCustoLista.length)} ${estado.semCustoLista.length === 1 ? 'produto' : 'produtos'} para informar.`, botoes: [{ acao: 'informar-custos', rotulo: 'Informar custos', principal: true }] }));
     el('alertas').innerHTML = out.join('');
+    if (pend.length && U.autoBuscarCustos) U.autoBuscarCustos(estado, el('alertas'), pend);
   }
 
   function renderKpis(base) {

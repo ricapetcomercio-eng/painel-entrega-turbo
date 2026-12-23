@@ -261,7 +261,7 @@
 </div>
 </div>
 <script src="assets/relatorios-calc.js?v=20261222a"></script>
-<script src="assets/relatorios-ui.js?v=20261222a"></script>
+<script src="assets/relatorios-ui.js?v=20261223a"></script>
 <script>
 (function () {
   const U = window.RelUI, C = window.RelatoriosCalc;
@@ -346,7 +346,7 @@
     const out = [];
     const pend = base.filter((v) => v.pendente);
     estado.pendentesIds = pend.map((v) => v.id);
-    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: 'Aparecem com o selo "sem comissão/frete" e entram zeradas (o lucro aparece maior). A coleta busca sozinha a cada 15 min; o botão busca agora no marketplace.' + U.motivoPendentes(pend, estado.ultimaBusca), botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
+    if (pend.length) out.push(U.aviso({ titulo: `${U.num(pend.length)} ${pend.length === 1 ? 'venda ainda sem' : 'vendas ainda sem'} comissão e frete`, texto: 'Aparecem com o selo "sem comissão/frete" e entram zeradas (o lucro aparece maior). A tela busca sozinha ao abrir (no máximo a cada 10 min) e a coleta a cada 15 min.' + U.motivoPendentes(pend, estado.ultimaBusca), botoes: [{ acao: 'buscar-custos', rotulo: pend.length > 200 ? 'Buscar agora (200 primeiras)' : 'Buscar agora', principal: true }] }));
     const itensSemCusto = []; base.forEach((v) => v.itens.forEach((i) => { if (i.custo == null) itensSemCusto.push({ ...i, marketplace: v.marketplace, conta: v.conta }); }));
     estado.semCustoLista = U.semCustoPorSku(itensSemCusto);
     if (itensSemCusto.length) {
@@ -355,6 +355,7 @@
     }
     if (estado.aba !== 'vendas' && !U.avisoDispensado('sem-item-id') && base.some((v) => v.itens.some((i) => !i.item_id))) out.push(U.aviso({ titulo: 'Vendas antigas sem o código do anúncio', texto: 'Vendas coletadas antes de o código do anúncio (MLB) ser guardado foram ligadas ao anúncio pelo SKU. As que não deu para ligar (sem SKU ou com o SKU em mais de um anúncio) ficam agrupadas pelo SKU ou pelo título.', botoes: [{ acao: 'dispensar:sem-item-id', rotulo: 'Entendi' }] }));
     el('alertas').innerHTML = out.join('');
+    if (pend.length && U.autoBuscarCustos) U.autoBuscarCustos(estado, el('alertas'), pend);
   }
 
   function renderFaixas(base) {

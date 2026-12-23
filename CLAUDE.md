@@ -1426,8 +1426,12 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
   aviso das três telas traz o botão na própria mensagem (`RelUI.aviso`):
   - sem comissão/frete → "Buscar agora" (`?tipo=relatorios-buscar-custos`,
     POST, sessão; até 40 vendas por chamada, teto de 8s, a tela faz até 5
-    partes por clique; `preencherCustosDe` em `lib/lucroVenda.js`). Chama a
-    API só quando alguém clica;
+    partes por clique; `preencherCustosDe` em `lib/lucroVenda.js`). Desde
+    23/12/2026 (Ricardo: "buscar ao abrir a tela") Vendas e Indicadores
+    apertam esse botão sozinhos ao abrir, se houver venda que o marketplace
+    já informa (Shopee não paga/em cancelamento fica de fora), no máximo 1
+    vez a cada 10 min por navegador (`autoBuscarCustos` em `relatorios-ui.js`,
+    `localStorage['ricapet_relatorios_autobusca']`);
   - produto sem custo → "Informar custos": janela com 1 campo por SKU, kv
     `entrega_turbo:relatorios_custo_sku` (`?tipo=relatorios-custo-sku-set`).
     vale em todas as telas e, quando o SKU também tem custo na
