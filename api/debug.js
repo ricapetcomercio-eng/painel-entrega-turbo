@@ -25,6 +25,7 @@ const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/re
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
 const { gravarMetasLucro } = require('../lib/lucroMetas');
+const fornecedores = require('../lib/fornecedores');
 const { gravarConfigRelatorios, gravarAjusteAnuncio, gravarCustosSku } = require('../lib/relatoriosConfig');
 const { preencherCustosDe, MAX_SOB_DEMANDA } = require('../lib/lucroVenda');
 const { sincronizarAnuncios } = require('../lib/anuncios');
@@ -3355,6 +3356,38 @@ async function debugTransparenciaPremissasSet(req, res) {
   res.status(200).json({ ok: true, tipo: 'transparencia-premissas-set', premissas });
 }
 
+// Painel de Fornecedores (public/fornecedores.html, lib/fornecedores.js):
+// sessão de admin + página `fornecedores`. Nenhuma API externa: a busca é
+// feita no Claude/Gemini e o resultado colado na tela (fornecedores-importar).
+async function debugFornecedores(req, res) {
+  const db = getDb();
+  const admin = await exigirAdmin(req, res, db, 'fornecedores');
+  if (!admin) return;
+  const tipo = req.query.tipo;
+  const corpo = req.body || {};
+  if (tipo !== 'fornecedores-dados' && req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Use POST.' }); return; }
+  try {
+    if (tipo === 'fornecedores-salvar') {
+      const id = await fornecedores.salvarFornecedor(corpo.fornecedor, admin.nome, db);
+      res.status(200).json({ ok: true, id, ...(await fornecedores.lerPainel(db)) });
+      return;
+    }
+    if (tipo === 'fornecedores-importar') {
+      const r = await fornecedores.importarSugestoes(corpo.insumo, corpo.texto, admin.nome, db);
+      res.status(200).json({ ok: true, importacao: r, ...(await fornecedores.lerPainel(db)) });
+      return;
+    }
+    if (tipo === 'fornecedores-termos-set') {
+      await fornecedores.gravarTermos(corpo.termos, admin.nome);
+      res.status(200).json({ ok: true, ...(await fornecedores.lerPainel(db)) });
+      return;
+    }
+    res.status(200).json({ ok: true, ...(await fornecedores.lerPainel(db)) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+}
+
 // Metas da tela Metas (public/metas.html) e da aba do Lucro por venda
 // (public/lucro.html): basta ter uma das duas páginas liberadas. Grava só o
 // objeto de metas (lista de permissão em lib/lucroMetas.js).
@@ -3695,6 +3728,7 @@ const TIPOS_SESSAO_ADMIN = new Set([
   'bipagem-resolver-pendentes', 'ponto-renovar-sessao', 'acessos-historico', 'fechamento-dados',
   'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set', 'relatorios-anuncio-set', 'relatorios-custo-sku-set', 'relatorios-buscar-custos', 'relatorios-buscar-anuncios',
   'estoque-calculo', 'meu-estoque', 'meu-estoque-full-set',
+  'fornecedores-dados', 'fornecedores-salvar', 'fornecedores-importar', 'fornecedores-termos-set',
 ]);
 
 module.exports = async (req, res) => {
@@ -3719,6 +3753,7 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'estoque-calculo') return await debugEstoqueCalculo(req, res);
       if (req.query.tipo === 'relatorios-buscar-custos') return await debugRelatoriosBuscarCustos(req, res);
       if (req.query.tipo === 'relatorios-buscar-anuncios') return await debugRelatoriosBuscarAnuncios(req, res);
+      if (req.query.tipo.startsWith('fornecedores-')) return await debugFornecedores(req, res);
     } catch (err) {
       res.status(500).json({ error: err.message });
       return;

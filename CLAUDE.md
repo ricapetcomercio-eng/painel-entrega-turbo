@@ -906,6 +906,32 @@ em m² em `estoque_saldo`; a contagem física converte rolo em m²). Venda do Fu
 não mexe em nenhum dos dois: lá o produto vai pronto. Sem medida em
 `AREA_M2_POR_PECA`, tira só o sem carpete.
 
+## Fornecedores (`public/fornecedores.html`, dez/2026)
+
+Pedido do Ricardo (23/12/2026): buscar **pelo menos 5 fornecedores por insumo
+a cada trimestre do calendário** (jan-mar, abr-jun, jul-set, out-dez; o
+trimestre zera sozinho). Insumos: rolo de carpete, madeira/MDF, adesivo e
+embalagem (`INSUMOS` em `lib/fornecedores.js`). De cada fornecedor: contato,
+cotação, nota (1-5), observação e anexo **por link** (Drive etc.; não sobe
+arquivo).
+
+- **Busca sem API**: a do Google (Custom Search) não aceita conta nova e
+  fecha em 01/01/2027. Decisão do Ricardo: a busca é feita no Claude (site)
+  ou no Gemini do Chrome. A tela copia um pedido pronto (`pedidoParaIa`,
+  termos editáveis em kv `entrega_turbo:fornecedores_config`), a pessoa cola
+  a tabela da resposta e cada linha vira **sugestão** (`importarSugestoes`;
+  aceita tabela markdown, tabulação ou ` | `). O painel não chama nenhuma API
+  externa nem roda no coletor.
+- **Meta conta só confirmado**: sugestão não conta; a equipe confere, completa
+  e clica em "Salvar e confirmar". Conta quem foi confirmado dentro do
+  trimestre atual (`confirmado_em`, fuso de SP). Cadastro à mão já entra
+  confirmado. Mesmo site no mesmo insumo não repete (índice único por
+  domínio).
+- Tabela `fornecedor` (criada sozinha), incluída na cópia de segurança.
+  Rotas `?tipo=fornecedores-dados|-salvar|-importar|-termos-set` em
+  `api/debug.js` (sessão + página `fornecedores`, default-deny: liberar em
+  Acessos).
+
 ## Cópia de segurança do banco (`scripts/backup/`, dez/2026)
 
 `backup_painel.py` roda no computador do Ricardo e baixa, página por página,
@@ -1392,8 +1418,8 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
   `marketplace:conta:item_id`, lista de permissão), rota
   `?tipo=relatorios-anuncio-set`; vale nas três telas (`paramsAnuncio` em
   `relatorios-calc.js`). Significado de "valor adicional" e "desconto na
-  comissão" foi interpretado a partir dos nomes no Seconds — confirmar com o
-  Ricardo se algum número não bater.
+  comissão" foi interpretado a partir dos nomes no Seconds e **confirmado
+  pelo Ricardo em 22/12/2026**.
 - **Foto do anúncio** em Vendas vem da tabela `anuncio` (por `item_id`, ou
   pelo SKU para venda antiga sem `item_id`).
 - **Avisos com botão para resolver (dez/2026, pedido do Ricardo)**: todo
@@ -1612,7 +1638,7 @@ ordem padrão mudou, para ninguém ficar preso na ordem antiga). **Subgrupos
 (Ricardo, 23/12/2026)**: `assets/menu-grupos.js` (incluído logo depois do
 `menu-mobile.js` em toda tela com menu) junta os links em Vendas (Status dos
 Pedidos, Vendas, Lucratividade, Indicadores, Metas), Financeiro (Fluxo de
-Caixa), Operação (Performance Expedição, Meu Estoque, Estoque Adesivo) e
+Caixa), Operação (Performance Expedição, Meu Estoque, Estoque Adesivo, Fornecedores) e
 Equipe (Ponto, Acessos). Cada grupo abre e fecha; o da tela atual fica sempre
 aberto; fechados em `localStorage['ricapet_menu_grupos_fechados']`. O HTML
 continua com a lista solta: o lápis desfaz os grupos enquanto edita e os
@@ -1643,14 +1669,14 @@ do repo. O projeto `analise-concorrencia` continua existindo à parte.
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Desde 23/12/2026 (Ricardo: "mantenha somente estes acessos") a
   tela só mostra as colunas das telas do menu, na ordem do menu: Status dos
   Pedidos, Vendas, Lucratividade, Indicadores, Metas, Fluxo de Caixa,
   Performance Expedição (`bipagem`), Estoque (`estoque`, vale para Meu
-  Estoque e Estoque Adesivo) e Controle de Ponto. As colunas saem de
+  Estoque e Estoque Adesivo), Fornecedores e Controle de Ponto. As colunas saem de
   `PAGINAS` no script da tela. Salvar uma linha apaga a liberação antiga dos
   painéis escondidos (Dashboard, Lucro, Fechamento, BI, Transparência, TV);
   `PAGINAS_PAINEL` no servidor não mudou. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`

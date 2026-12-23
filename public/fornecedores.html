@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fornecedores — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<script src="assets/menu-grupos.js?v=20261223b" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  /* Fornecedores (dez/2026, pedido do Ricardo): pelo menos 5 fornecedores
+     confirmados por insumo a cada trimestre. A busca (Claude/Gemini, colada aqui) só sugere;
+     a equipe confere, pede cotação e confirma. Dados: lib/fornecedores.js,
+     rotas ?tipo=fornecedores-* em api/debug.js. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg-page); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 8px 24px; min-height: 64px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hrow h1 { font-size: 1.05rem; font-weight: 700; margin: 0 auto 0 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); }
+  .updated-note { font-size: 11.5px; color: var(--text-secondary); }
+  .alertas { display: flex; flex-direction: column; gap: 10px; }
+  .kpi-row.insumos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .kpi-row.insumos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi.clicavel { cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .kpi.clicavel:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .kpi.selecionado { border-color: var(--brand-primary); box-shadow: inset 0 3px 0 var(--brand-primary), var(--elev-1); }
+  .barra-meta { height: 8px; border-radius: var(--radius-pill); background: var(--bg-card-2); overflow: hidden; }
+  .barra-meta > span { display: block; height: 100%; background: var(--brand-primary); }
+  .barra-meta.ok > span { background: var(--success); }
+  .table-card .table-scroll { max-height: 64vh; }
+  td.forn { white-space: normal; min-width: 220px; max-width: 340px; }
+  td.forn a { color: var(--brand-primary-dark); font-size: 11.5px; word-break: break-all; }
+  td.forn .trecho { display: block; font-size: 11px; color: var(--text-secondary); margin-top: 2px; white-space: normal; }
+  td.quebra { white-space: normal; min-width: 150px; font-size: 12px; }
+  .estrelas { color: var(--warning); letter-spacing: 1px; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+  @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+  .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--text-soft); }
+  .form-grid label.largo { grid-column: 1 / -1; }
+  .form-grid h4 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary); }
+  .campo { font: inherit; font-weight: 400; width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .campo:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+  textarea.campo { min-height: 64px; resize: vertical; }
+  .modal.largo { max-width: min(720px, 94vw); width: 720px; }
+  .modal h3 { margin: 0 0 4px; font-size: 15px; }
+  .modal .dica { margin: 0 0 12px; font-size: 12px; color: var(--text-secondary); }
+  .modal-erro { margin-top: 10px; }
+  .modal-acoes .esquerda { margin-right: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/status-pedidos.html" data-menu-key="status-pedidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M8 13l2.5 2.5L16 10"/></svg>
+    Status dos Pedidos
+  </a>
+
+  <a class="sidebar-link" href="/vendas.html" data-menu-key="vendas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+    Vendas
+  </a>
+
+  <a class="sidebar-link" href="/lucratividade.html" data-menu-key="lucratividade">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    Lucratividade
+  </a>
+
+  <a class="sidebar-link" href="/indicadores.html" data-menu-key="indicadores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Indicadores Financeiros
+  </a>
+
+  <a class="sidebar-link" href="/metas.html" data-menu-key="metas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+    Metas
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Performance Expedição
+  </a>
+
+  <a class="sidebar-link" href="/meu-estoque.html" data-menu-key="meu-estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+    Meu Estoque
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link ativo" href="/fornecedores.html" data-menu-key="fornecedores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+    Fornecedores
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <a class="sidebar-link" href="/lucro.html" data-menu-key="lucro">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6"/><path d="M12 6.5V8M12 16v1.5"/></svg>
+    Lucro por venda
+  </a>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link" href="/transparencia.html" data-menu-key="transparencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 006 0L5 7z"/><path d="M19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>
+    Transparência Financeira
+  </a>
+
+  <a class="sidebar-link" href="/tv.html" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>Fornecedores<span class="h-sub" id="sub-trimestre">Meta: 5 fornecedores confirmados por insumo a cada trimestre</span></h1>
+    <span class="updated-note" id="atualizado"></span>
+    <button type="button" class="btn" id="btn-termos">Termos da busca</button>
+    <button type="button" class="btn primary" id="btn-novo">+ Adicionar fornecedor</button>
+  </div>
+</header>
+<div class="shell">
+  <div class="alertas" id="alertas" aria-live="polite"></div>
+  <div class="kpi-row insumos" id="kpis"><div class="loading-note">Carregando…</div></div>
+  <div class="table-card">
+    <div class="table-card-head">
+      <h3 id="titulo-lista">Fornecedores</h3>
+      <p>Como buscar: escolha o insumo, clique em <b>Copiar pedido para a IA</b>, cole no Claude ou no Gemini, copie a tabela da resposta e cole em <b>Colar resultado da IA</b>. Cada linha vira sugestão; abra, confira o site, peça cotação e clique em <b>Salvar e confirmar</b>. Só confirmado conta para a meta do trimestre.</p>
+    </div>
+    <div class="filter-bar" style="padding: 10px 18px 0;">
+      <select id="f-insumo" aria-label="Insumo"><option value="">Todos os insumos</option></select>
+      <select id="f-status" aria-label="Situação">
+        <option value="sugerido">Sugestões para conferir</option>
+        <option value="confirmado">Confirmados</option>
+        <option value="descartado">Descartados</option>
+        <option value="">Todas as situações</option>
+      </select>
+      <input type="search" id="f-busca" placeholder="Procurar nome, site, cidade…" aria-label="Procurar">
+      <button type="button" class="btn" id="btn-copiar">Copiar pedido para a IA</button>
+      <button type="button" class="btn" id="btn-colar">Colar resultado da IA</button>
+      <span class="result-count" id="contagem"></span>
+    </div>
+    <div class="table-scroll" id="area-tabela"><div class="loading-note" style="padding: 10px 18px;">Carregando…</div></div>
+  </div>
+</div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="fundo-modal"></div>
+<div class="modal largo" id="modal-forn" role="dialog" aria-modal="true" aria-labelledby="modal-forn-titulo">
+  <h3 id="modal-forn-titulo">Fornecedor</h3>
+  <p class="dica" id="modal-forn-dica"></p>
+  <form id="form-forn" class="form-grid" autocomplete="off">
+    <label>Insumo<select class="campo" name="insumo" id="campo-insumo"></select></label>
+    <label>Nome do fornecedor<input class="campo" name="nome" required maxlength="300"></label>
+    <h4>Contato</h4>
+    <label class="largo">Site<input class="campo" name="site" placeholder="https://…" maxlength="1000"></label>
+    <label>Telefone / WhatsApp<input class="campo" name="telefone" maxlength="300"></label>
+    <label>E-mail<input class="campo" name="email" type="email" maxlength="300"></label>
+    <label class="largo">Cidade / UF<input class="campo" name="cidade" maxlength="300"></label>
+    <h4>Cotação</h4>
+    <label>Preço<input class="campo" name="preco" placeholder="ex.: R$ 12,50 o metro" maxlength="300"></label>
+    <label>Pedido mínimo<input class="campo" name="pedido_minimo" maxlength="300"></label>
+    <label>Prazo de entrega<input class="campo" name="prazo" maxlength="300"></label>
+    <label>Frete<input class="campo" name="frete" maxlength="300"></label>
+    <label class="largo">Forma de pagamento<input class="campo" name="pagamento" maxlength="300"></label>
+    <h4>Avaliação</h4>
+    <label>Nota<select class="campo" name="nota"><option value="">Sem nota</option><option value="5">★★★★★ Ótimo</option><option value="4">★★★★ Bom</option><option value="3">★★★ Regular</option><option value="2">★★ Ruim</option><option value="1">★ Péssimo</option></select></label>
+    <label>Anexo (link)<input class="campo" name="anexo" placeholder="Link do Drive, catálogo, PDF…" maxlength="1000"></label>
+    <label class="largo">Observação<textarea class="campo" name="observacao" maxlength="2000" placeholder="Qualidade da amostra, atendimento, se vale comprar…"></textarea></label>
+  </form>
+  <div class="alert danger modal-erro" id="modal-forn-erro" role="alert" hidden><div><b>Não salvou</b><p id="modal-forn-erro-txt"></p></div></div>
+  <div class="modal-acoes">
+    <div class="esquerda">
+      <button type="button" class="btn" id="btn-descartar">Descartar</button>
+    </div>
+    <button type="button" class="btn" id="btn-fechar-forn">Cancelar</button>
+    <button type="button" class="btn" id="btn-salvar-forn">Salvar</button>
+    <button type="button" class="btn primary" id="btn-confirmar-forn">Salvar e confirmar</button>
+  </div>
+</div>
+
+<div class="modal largo" id="modal-colar" role="dialog" aria-modal="true" aria-labelledby="modal-colar-titulo">
+  <h3 id="modal-colar-titulo">Colar resultado da IA</h3>
+  <p class="dica" id="modal-colar-dica"></p>
+  <label class="form-grid" style="grid-template-columns: 1fr;"><span style="font-size:11.5px;font-weight:700;color:var(--text-soft);">Tabela copiada do Claude ou do Gemini</span>
+    <textarea class="campo" id="campo-colar" style="min-height: 220px; font-family: ui-monospace, monospace; font-size: 12px;" placeholder="Nome | Site | Telefone/WhatsApp | E-mail | Cidade/UF"></textarea>
+  </label>
+  <div class="alert danger modal-erro" id="modal-colar-erro" role="alert" hidden><div><b>Não importou</b><p id="modal-colar-erro-txt"></p></div></div>
+  <div class="modal-acoes">
+    <button type="button" class="btn" id="btn-fechar-colar">Cancelar</button>
+    <button type="button" class="btn primary" id="btn-importar">Importar sugestões</button>
+  </div>
+</div>
+
+<div class="modal" id="modal-termos" role="dialog" aria-modal="true" aria-labelledby="modal-termos-titulo">
+  <h3 id="modal-termos-titulo">Termos da busca</h3>
+  <p class="dica">O que vai no pedido para a IA, por insumo (ex.: o nome que o mercado usa). Deixe em branco para voltar ao padrão.</p>
+  <form id="form-termos" class="form-grid" style="grid-template-columns: 1fr;"></form>
+  <div class="alert danger modal-erro" id="modal-termos-erro" role="alert" hidden><div><b>Não salvou</b><p id="modal-termos-erro-txt"></p></div></div>
+  <div class="modal-acoes">
+    <button type="button" class="btn" id="btn-fechar-termos">Cancelar</button>
+    <button type="button" class="btn primary" id="btn-salvar-termos">Salvar</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const sessaoAtual = window.RicapetAuth.sessao;
+  const elNomeUsuario = document.getElementById('sidebarNomeUsuario');
+  const elAvatarUsuario = document.getElementById('sidebarAvatarInicial');
+  if (sessaoAtual && elNomeUsuario && elAvatarUsuario) {
+    elNomeUsuario.textContent = sessaoAtual.nome;
+    elAvatarUsuario.textContent = sessaoAtual.nome.charAt(0).toUpperCase();
+  }
+  const elLinkSair = document.getElementById('linkSair');
+  if (elLinkSair) elLinkSair.addEventListener('click', (ev) => { ev.preventDefault(); window.RicapetAuth.sair(); });
+  window.RicapetAuth.aplicarVisibilidadeMenu();
+
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtData = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); };
+  const fmtDataHora = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  const diaBR = (aaaammdd) => aaaammdd.split('-').reverse().join('/');
+  const ROTULO_STATUS = { sugerido: 'Sugestão', confirmado: 'Confirmado', descartado: 'Descartado' };
+  const CLASSE_STATUS = { sugerido: 'badge info', confirmado: 'badge success', descartado: 'badge neutral' };
+
+  const estado = { dados: null, editando: null, ocupado: false };
+
+  async function chamar(tipo, corpo) {
+    const opcoes = corpo
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: sessaoAtual && sessaoAtual.token, ...corpo }) }
+      : {};
+    const url = '/api/debug?tipo=' + tipo + (corpo ? '' : '&token=' + encodeURIComponent((sessaoAtual && sessaoAtual.token) || ''));
+    const resp = await fetch(url, opcoes);
+    const json = await resp.json().catch(() => ({}));
+    if (resp.status === 403) { window.RicapetAuth.mostrarAcessoNegado(json.error); throw new Error(json.error || 'Sem acesso.'); }
+    if (resp.status === 401) { window.RicapetAuth.sair(); throw new Error('Sessão vencida.'); }
+    if (json.fornecedores) aplicarDados(json);
+    if (!resp.ok || json.ok === false) throw new Error(json.error || ('Erro ' + resp.status));
+    return json;
+  }
+
+  function nomeInsumo(chave) {
+    const m = estado.dados && estado.dados.metas.find((x) => x.insumo === chave);
+    return m ? m.nome : chave;
+  }
+
+  function aplicarDados(d) {
+    estado.dados = d;
+    const t = d.trimestre;
+    el('sub-trimestre').textContent = 'Meta: ' + d.meta_por_insumo + ' fornecedores confirmados por insumo · ' + t.id.replace('-T', ' · ' ) .replace(/^(\d{4}) · (\d)$/, '$2º trimestre de $1') + ' (' + diaBR(t.inicio) + ' a ' + diaBR(t.fim) + ')';
+    el('atualizado').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+    const selInsumo = el('f-insumo');
+    if (selInsumo.options.length === 1) {
+      d.metas.forEach((m) => selInsumo.add(new Option(m.nome, m.insumo)));
+      d.metas.forEach((m) => el('campo-insumo').add(new Option(m.nome, m.insumo)));
+    }
+    renderAlertas(); renderKpis(); renderTabela();
+  }
+
+  function renderAlertas() {
+    const avisos = [];
+    const faltando = estado.dados.metas.filter((m) => m.confirmados < m.meta);
+    if (faltando.length) {
+      avisos.push('<div class="alert"><div><b>Faltam fornecedores neste trimestre</b><p>' + faltando.map((m) => esc(m.nome) + ': ' + (m.meta - m.confirmados)).join(' · ') + '. Busque com a IA (botões abaixo) ou cadastre à mão.</p></div></div>');
+    }
+    el('alertas').innerHTML = avisos.join('');
+  }
+
+  function renderKpis() {
+    const sel = el('f-insumo').value;
+    el('kpis').innerHTML = estado.dados.metas.map((m) => {
+      const ok = m.confirmados >= m.meta;
+      const pct = Math.min(100, Math.round((m.confirmados / m.meta) * 100));
+      return '<button type="button" class="kpi clicavel ' + (ok ? 'tone-good' : 'tone-warn') + (sel === m.insumo ? ' selecionado' : '') + '" data-insumo="' + esc(m.insumo) + '" aria-pressed="' + (sel === m.insumo) + '">'
+        + '<span class="kpi-label">' + esc(m.nome) + '</span>'
+        + '<span class="kpi-value">' + m.confirmados + '<small>de ' + m.meta + ' confirmados</small></span>'
+        + '<span class="barra-meta' + (ok ? ' ok' : '') + '" role="img" aria-label="' + pct + '% da meta"><span style="width:' + pct + '%"></span></span>'
+        + '<span class="kpi-sub">' + (ok ? '✓ Meta do trimestre atingida' : 'Faltam ' + (m.meta - m.confirmados)) + ' · ' + m.sugeridos + ' sugest' + (m.sugeridos === 1 ? 'ão' : 'ões') + ' para conferir</span>'
+        + '</button>';
+    }).join('');
+  }
+
+  function filtrados() {
+    const insumo = el('f-insumo').value;
+    const status = el('f-status').value;
+    const termo = el('f-busca').value.trim().toLowerCase();
+    return estado.dados.fornecedores.filter((f) => (!insumo || f.insumo === insumo) && (!status || f.status === status)
+      && (!termo || [f.nome, f.site, f.cidade, f.email, f.telefone, f.observacao].some((v) => v && String(v).toLowerCase().includes(termo))));
+  }
+
+  function renderTabela() {
+    const lista = filtrados();
+    const insumo = el('f-insumo').value;
+    el('titulo-lista').textContent = (insumo ? nomeInsumo(insumo) : 'Todos os insumos') + ' — ' + el('f-status').selectedOptions[0].textContent.toLowerCase();
+    el('contagem').textContent = lista.length + (lista.length === 1 ? ' fornecedor' : ' fornecedores');
+    ['btn-copiar', 'btn-colar'].forEach((id) => { el(id).disabled = !insumo; el(id).title = insumo ? '' : 'Escolha um insumo primeiro (filtro ao lado ou clique no quadro do insumo)'; });
+    if (!lista.length) {
+      const status = el('f-status').value;
+      const msg = status === 'sugerido' ? 'Nenhuma sugestão para conferir. Escolha um insumo e use “Copiar pedido para a IA”, ou cadastre à mão.' : 'Nenhum fornecedor nesta seleção.';
+      el('area-tabela').innerHTML = '<div class="empty-state" style="margin: 12px 18px 18px;">' + msg + '</div>';
+      return;
+    }
+    el('area-tabela').innerHTML = '<table><thead><tr><th>Fornecedor</th><th>Insumo</th><th>Situação</th><th>Contato</th><th>Cotação</th><th>Nota</th><th>Anexo</th><th></th></tr></thead><tbody>'
+      + lista.map((f) => {
+        const contato = [f.telefone, f.email, f.cidade].filter(Boolean).map(esc).join('<br>') || '<span class="muted">—</span>';
+        const cotacao = [f.preco && 'Preço: ' + f.preco, f.pedido_minimo && 'Mínimo: ' + f.pedido_minimo, f.prazo && 'Prazo: ' + f.prazo].filter(Boolean).map(esc).join('<br>') || '<span class="muted">—</span>';
+        const situacao = '<span class="' + CLASSE_STATUS[f.status] + '">' + ROTULO_STATUS[f.status] + '</span>'
+          + (f.status === 'confirmado' && f.confirmado_em ? '<span class="trecho muted" style="display:block;font-size:11px;margin-top:3px;">em ' + fmtData(f.confirmado_em) + (f.do_trimestre ? '' : ' (trimestre passado)') + '</span>' : '')
+          + (f.origem === 'ia' ? '<span class="muted" style="display:block;font-size:11px;margin-top:3px;">achado pela IA</span>' : '');
+        return '<tr>'
+          + '<td class="forn"><b>' + esc(f.nome || f.dominio || 'Sem nome') + '</b>' + (f.site ? '<br><a href="' + esc(f.site) + '" target="_blank" rel="noopener noreferrer">' + esc(f.dominio || f.site) + '</a>' : '') + (f.trecho && f.status === 'sugerido' ? '<span class="trecho">' + esc(f.trecho) + '</span>' : '') + '</td>'
+          + '<td>' + esc(nomeInsumo(f.insumo)) + '</td>'
+          + '<td>' + situacao + '</td>'
+          + '<td class="quebra">' + contato + '</td>'
+          + '<td class="quebra">' + cotacao + '</td>'
+          + '<td>' + (f.nota ? '<span class="estrelas" aria-label="Nota ' + f.nota + ' de 5">' + '★'.repeat(f.nota) + '</span>' : '<span class="muted">—</span>') + '</td>'
+          + '<td>' + (f.anexo ? '<a href="' + esc(f.anexo) + '" target="_blank" rel="noopener noreferrer">Abrir</a>' : '<span class="muted">—</span>') + '</td>'
+          + '<td><button type="button" class="btn" data-abrir="' + f.id + '">' + (f.status === 'sugerido' ? 'Conferir' : 'Abrir') + '</button></td>'
+          + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  // ---- modais ----
+  let ultimoFoco = null;
+  function abrirModal(id) {
+    ultimoFoco = document.activeElement;
+    el('fundo-modal').classList.add('aberto');
+    el(id).classList.add('aberto');
+    const primeiro = el(id).querySelector('input, select, textarea, button');
+    if (primeiro) setTimeout(() => primeiro.focus(), 30);
+  }
+  function fecharModais() {
+    ['modal-forn', 'modal-termos', 'modal-colar'].forEach((id) => el(id).classList.remove('aberto'));
+    el('fundo-modal').classList.remove('aberto');
+    if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
+  }
+  el('fundo-modal').addEventListener('click', fecharModais);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharModais(); });
+
+  function abrirFornecedor(f) {
+    estado.editando = f || null;
+    const form = el('form-forn');
+    form.reset();
+    el('modal-forn-erro').hidden = true;
+    el('campo-insumo').disabled = !!f;
+    if (f) {
+      ['insumo', 'nome', 'site', 'telefone', 'email', 'cidade', 'preco', 'pedido_minimo', 'prazo', 'frete', 'pagamento', 'nota', 'anexo', 'observacao'].forEach((c) => { if (form.elements[c]) form.elements[c].value = f[c] == null ? '' : f[c]; });
+      el('modal-forn-titulo').textContent = f.status === 'sugerido' ? 'Conferir sugestão' : 'Fornecedor';
+      el('modal-forn-dica').textContent = f.status === 'sugerido'
+        ? 'Achado pela IA. Abra o site, confira se vende ' + nomeInsumo(f.insumo).toLowerCase() + ', complete o contato e a cotação e clique em “Salvar e confirmar”. Se não servir, “Descartar”.'
+        : 'Situação: ' + ROTULO_STATUS[f.status] + (f.confirmado_em ? ' em ' + fmtDataHora(f.confirmado_em) + (f.confirmado_por ? ' por ' + f.confirmado_por : '') : '') + '.';
+      el('btn-descartar').hidden = f.status === 'descartado';
+      el('btn-confirmar-forn').hidden = f.status === 'confirmado';
+      el('btn-salvar-forn').textContent = f.status === 'descartado' ? 'Voltar para sugestões' : 'Salvar';
+    } else {
+      el('modal-forn-titulo').textContent = 'Adicionar fornecedor';
+      el('modal-forn-dica').textContent = 'Fornecedor encontrado pela equipe. Ao salvar, já conta como confirmado no trimestre.';
+      if (el('f-insumo').value) el('campo-insumo').value = el('f-insumo').value;
+      el('btn-descartar').hidden = true;
+      el('btn-confirmar-forn').hidden = true;
+      el('btn-salvar-forn').textContent = 'Salvar';
+    }
+    abrirModal('modal-forn');
+  }
+
+  async function salvarFornecedor(status) {
+    if (estado.ocupado) return;
+    const form = el('form-forn');
+    const f = estado.editando;
+    const dados = {};
+    ['nome', 'site', 'telefone', 'email', 'cidade', 'preco', 'pedido_minimo', 'prazo', 'frete', 'pagamento', 'nota', 'anexo', 'observacao'].forEach((c) => { dados[c] = form.elements[c].value; });
+    if (f) dados.id = f.id; else dados.insumo = el('campo-insumo').value;
+    if (status) dados.status = status;
+    else if (f && f.status === 'descartado') dados.status = 'sugerido';
+    if (!dados.nome.trim() && status !== 'descartado') { mostrarErroModal('modal-forn', 'Informe o nome do fornecedor.'); form.elements.nome.focus(); return; }
+    estado.ocupado = true;
+    try {
+      await chamar('fornecedores-salvar', { fornecedor: dados });
+      fecharModais();
+    } catch (e) {
+      mostrarErroModal('modal-forn', e.message);
+    } finally { estado.ocupado = false; renderTabela(); }
+  }
+  function mostrarErroModal(id, msg) { el(id + '-erro-txt').textContent = msg; el(id + '-erro').hidden = false; }
+
+  el('btn-novo').addEventListener('click', () => abrirFornecedor(null));
+  el('btn-fechar-forn').addEventListener('click', fecharModais);
+  el('btn-salvar-forn').addEventListener('click', () => salvarFornecedor(null));
+  el('btn-confirmar-forn').addEventListener('click', () => salvarFornecedor('confirmado'));
+  el('btn-descartar').addEventListener('click', () => salvarFornecedor('descartado'));
+  el('area-tabela').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-abrir]');
+    if (!b) return;
+    abrirFornecedor(estado.dados.fornecedores.find((f) => String(f.id) === b.dataset.abrir));
+  });
+  el('kpis').addEventListener('click', (ev) => {
+    const k = ev.target.closest('[data-insumo]');
+    if (!k) return;
+    el('f-insumo').value = el('f-insumo').value === k.dataset.insumo ? '' : k.dataset.insumo;
+    renderKpis(); renderTabela();
+  });
+  ['f-insumo', 'f-status'].forEach((id) => el(id).addEventListener('change', () => { renderKpis(); renderTabela(); }));
+  el('f-busca').addEventListener('input', renderTabela);
+
+  // ---- busca pela IA (Claude/Gemini): copiar pedido e colar resultado ----
+  function avisar(classe, titulo, msg) {
+    el('alertas').insertAdjacentHTML('afterbegin', '<div class="alert ' + classe + '"' + (classe === 'danger' ? ' role="alert"' : '') + '><div><b>' + esc(titulo) + '</b><p>' + esc(msg) + '</p></div></div>');
+  }
+  el('btn-copiar').addEventListener('click', async () => {
+    const insumo = el('f-insumo').value;
+    const cfg = estado.dados.config.insumos.find((i) => i.chave === insumo);
+    if (!cfg) return;
+    try {
+      await navigator.clipboard.writeText(cfg.pedido_ia);
+      avisar('success', 'Pedido copiado', 'Abra o Claude (claude.ai) ou o Gemini no Chrome, cole (Ctrl+V) e envie. Depois copie a tabela da resposta e clique em “Colar resultado da IA”.');
+    } catch (e) {
+      window.prompt('Copie o pedido abaixo (Ctrl+C):', cfg.pedido_ia);
+    }
+  });
+  el('btn-colar').addEventListener('click', () => {
+    const insumo = el('f-insumo').value;
+    if (!insumo) return;
+    el('campo-colar').value = '';
+    el('modal-colar-erro').hidden = true;
+    el('modal-colar-dica').textContent = 'Insumo: ' + nomeInsumo(insumo) + '. Cole a tabela inteira da resposta (pode incluir o cabeçalho). Site já cadastrado não repete.';
+    abrirModal('modal-colar');
+  });
+  el('btn-fechar-colar').addEventListener('click', fecharModais);
+  el('btn-importar').addEventListener('click', async () => {
+    const insumo = el('f-insumo').value;
+    if (estado.ocupado || !insumo) return;
+    estado.ocupado = true;
+    el('btn-importar').disabled = true;
+    try {
+      const r = await chamar('fornecedores-importar', { insumo, texto: el('campo-colar').value });
+      const i = r.importacao || {};
+      fecharModais();
+      el('f-status').value = 'sugerido'; renderTabela();
+      avisar('success', 'Sugestões de ' + nomeInsumo(insumo) + ' importadas', (i.novos || 0) + ' nova' + (i.novos === 1 ? '' : 's') + ' de ' + (i.linhas || 0) + ' linha' + (i.linhas === 1 ? '' : 's') + (i.repetidos ? ' (' + i.repetidos + (i.repetidos === 1 ? ' já estava cadastrada)' : ' já estavam cadastradas)') : '') + '.');
+    } catch (e) {
+      mostrarErroModal('modal-colar', e.message);
+    } finally { estado.ocupado = false; el('btn-importar').disabled = false; }
+  });
+
+  // ---- termos ----
+  el('btn-termos').addEventListener('click', () => {
+    if (!estado.dados) return;
+    el('modal-termos-erro').hidden = true;
+    el('form-termos').innerHTML = estado.dados.config.insumos.map((i) => '<label>' + esc(i.nome) + '<input class="campo" name="' + esc(i.chave) + '" maxlength="200" value="' + esc(i.termo === i.termo_padrao ? '' : i.termo) + '" placeholder="' + esc(i.termo_padrao) + '"></label>').join('');
+    abrirModal('modal-termos');
+  });
+  el('btn-fechar-termos').addEventListener('click', fecharModais);
+  el('btn-salvar-termos').addEventListener('click', async () => {
+    const termos = {};
+    Array.from(el('form-termos').elements).forEach((c) => { termos[c.name] = c.value; });
+    try { await chamar('fornecedores-termos-set', { termos }); fecharModais(); }
+    catch (e) { mostrarErroModal('modal-termos', e.message); }
+  });
+
+  async function carregar() {
+    try {
+      await chamar('fornecedores-dados');
+    } catch (e) {
+      el('kpis').innerHTML = '';
+      el('area-tabela').innerHTML = '';
+      el('alertas').innerHTML = '<div class="alert danger" role="alert"><div><b>Não foi possível carregar os fornecedores</b><p>' + esc(e.message) + '</p><p><button type="button" class="btn" id="btn-tentar">Tentar de novo</button></p></div></div>';
+      const t = el('btn-tentar'); if (t) t.addEventListener('click', carregar);
+    }
+  }
+  carregar();
+})();
+</script>
+<script>
+// Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma
+// chave de localStorage usada nas outras páginas (ricapet_ordem_menu_sidebar).
+(function () {
+  const CHAVE_ORDEM = 'ricapet_ordem_menu_sidebar_v3';
+  const nav = document.querySelector('.sidebar');
+  const titulo = document.getElementById('tituloPaineis');
+  if (!nav || !titulo) return;
+
+  function coletarUnidades() {
+    const unidades = [];
+    let el = titulo.nextElementSibling;
+    while (el && !el.classList.contains('sidebar-separador') && !el.classList.contains('sidebar-footer')) {
+      if (el.dataset && el.dataset.menuKey) {
+        const unidade = [el];
+        if (el.nextElementSibling && el.nextElementSibling.classList.contains('sidebar-submenu')) {
+          unidade.push(el.nextElementSibling);
+        }
+        unidades.push(unidade);
+        el = unidade[unidade.length - 1].nextElementSibling;
+      } else {
+        el = el.nextElementSibling;
+      }
+    }
+    return unidades;
+  }
+
+  function salvarOrdemAtual() {
+    const chaves = coletarUnidades().map((u) => u[0].dataset.menuKey);
+    localStorage.setItem(CHAVE_ORDEM, JSON.stringify(chaves));
+  }
+
+  function aplicarOrdemSalva() {
+    let ordem;
+    try { ordem = JSON.parse(localStorage.getItem(CHAVE_ORDEM) || '[]'); } catch (e) { ordem = []; }
+    if (!ordem.length) return;
+    const unidades = coletarUnidades();
+    const mapa = new Map(unidades.map((u) => [u[0].dataset.menuKey, u]));
+    const usadas = new Set();
+    let ancora = titulo;
+    ordem.forEach((chave) => {
+      const u = mapa.get(chave);
+      if (!u) return;
+      usadas.add(chave);
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+    unidades.forEach((u) => {
+      if (usadas.has(u[0].dataset.menuKey)) return;
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+  }
+
+  let arrastando = null;
+
+  function configurarArrasto(u) {
+    const link = u[0];
+    link.addEventListener('dragstart', (e) => {
+      arrastando = u;
+      link.classList.add('arrastando');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    link.addEventListener('dragend', () => {
+      link.classList.remove('arrastando');
+      document.querySelectorAll('.alvo-antes, .alvo-depois').forEach((el) => el.classList.remove('alvo-antes', 'alvo-depois'));
+      arrastando = null;
+    });
+    link.addEventListener('dragover', (e) => {
+      if (!arrastando || arrastando[0] === link) return;
+      e.preventDefault();
+      const rect = link.getBoundingClientRect();
+      const depois = (e.clientY - rect.top) > rect.height / 2;
+      link.classList.toggle('alvo-antes', !depois);
+      link.classList.toggle('alvo-depois', depois);
+    });
+    link.addEventListener('dragleave', () => link.classList.remove('alvo-antes', 'alvo-depois'));
+    link.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const eraDepois = link.classList.contains('alvo-depois');
+      link.classList.remove('alvo-antes', 'alvo-depois');
+      if (!arrastando || arrastando[0] === link) return;
+      const ref = eraDepois ? u[u.length - 1].nextElementSibling : link;
+      arrastando.forEach((elemento) => link.parentNode.insertBefore(elemento, ref));
+      salvarOrdemAtual();
+    });
+  }
+
+  nav.addEventListener('click', (e) => {
+    if (!nav.classList.contains('modo-edicao')) return;
+    if (e.target.closest('.sidebar-link[data-menu-key]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  window.alternarEdicaoMenu = function () {
+    const btn = document.getElementById('btnEditarMenu');
+    const emEdicao = nav.classList.toggle('modo-edicao');
+    btn.textContent = emEdicao ? '✓' : '✎';
+    btn.classList.toggle('ativo', emEdicao);
+    btn.title = emEdicao ? 'Concluir edição do menu' : 'Reordenar menu';
+    coletarUnidades().forEach((u) => { u[0].draggable = emEdicao; });
+  };
+
+  aplicarOrdemSalva();
+  coletarUnidades().forEach(configurarArrasto);
+})();
+</script>
+</body>
+</html>

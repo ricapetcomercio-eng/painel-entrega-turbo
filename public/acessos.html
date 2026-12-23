@@ -15,7 +15,7 @@
 <script src="assets/auth.js"></script>
 <script src="assets/tema.js" defer></script>
 <script src="assets/menu-mobile.js" defer></script>
-<script src="assets/menu-grupos.js?v=20261223a" defer></script>
+<script src="assets/menu-grupos.js?v=20261223b" defer></script>
 <style>
   /* Tokens/componentes de sidebar, topbar, kpi, card, tabela, badge, marca
      d'água, tema-toggle etc. agora vêm de assets/tokens-admin.css (Design
@@ -121,6 +121,11 @@
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
       Estoque Adesivo
     </a>
+
+  <a class="sidebar-link" href="/fornecedores.html" data-menu-key="fornecedores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+    Fornecedores
+  </a>
 
   <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
@@ -265,6 +270,7 @@
     { chave: 'projecao-financeira', rotulo: 'Fluxo de', sub: 'Caixa', dica: 'Fluxo de Caixa.' },
     { chave: 'bipagem', rotulo: 'Performance', sub: 'Expedição (+ Portal)', dica: 'Performance Expedição no painel E Expedição (bipar pacotes) no Portal Ricapet.' },
     { chave: 'estoque', rotulo: 'Estoque', sub: 'Meu Estoque + Adesivo (+ Portal)', dica: 'Meu Estoque e Estoque Adesivo no painel E Estoque no Portal Ricapet.' },
+    { chave: 'fornecedores', rotulo: 'Fornecedores', sub: '', dica: 'Painel de Fornecedores: cadastrar e confirmar fornecedores de insumos.' },
     { chave: 'ponto', rotulo: 'Controle de', sub: 'Ponto (ver de todos)', dica: 'Ver o ponto de TODOS os colaboradores. Bater o próprio ponto não depende disso.' },
   ];
 

@@ -156,9 +156,10 @@
     transparencia: '/transparencia.html',
     'status-pedidos': '/status-pedidos.html',
     tv: '/tv.html',
+    fornecedores: '/fornecedores.html',
   };
   // Mesma ordem do menu lateral (padrão definido pelo Ricardo, dez/2026).
-  const ORDEM_FALLBACK = ['status-pedidos', 'vendas', 'lucratividade', 'indicadores', 'metas', 'projecao-financeira', 'bipagem', 'estoque', 'ponto', 'lucro', 'fechamento', 'bi', 'transparencia', 'tv'];
+  const ORDEM_FALLBACK = ['status-pedidos', 'vendas', 'lucratividade', 'indicadores', 'metas', 'projecao-financeira', 'bipagem', 'estoque', 'fornecedores', 'ponto', 'lucro', 'fechamento', 'bi', 'transparencia', 'tv'];
   // Caminho de arquivo -> chave de permissão, pra decidir se um ?redirect=
   // aponta pra algo que a pessoa realmente pode abrir (ver irParaDestino).
   // Mesmas chaves de PAGINA_POR_ARQUIVO em assets/auth.js.
@@ -177,6 +178,7 @@
     'transparencia.html': 'transparencia',
     'status-pedidos.html': 'status-pedidos',
     'tv.html': 'tv',
+    'fornecedores.html': 'fornecedores',
   };
 
   // Painéis escondidos do menu (dez/2026, ver tokens-admin.css): o login
