@@ -350,6 +350,7 @@
     const inicio = (conta) => conta.contado_em || c.desde || '';
     c.baixas.forEach(([pedido, item, kAtual, sku, qtd, aplicado, revertido, kNova, qtdNova]) => {
       const reg = (conta, q, chaveLista, chaveSai, chaveEst) => {
+        if(!q) return;
         const t = inicio(conta);
         const saiu = !!aplicado && aplicado >= t;
         const voltou = !!revertido && revertido >= t;

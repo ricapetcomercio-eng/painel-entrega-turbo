@@ -1785,7 +1785,8 @@ lib/
                    linha do catalog.json sem diferenciar maiúscula/acento
                    (`resolverLinhaCatalogo` em estoqueSaldo.js) e manda o
                    Arranhador de Braço pro Lado Direito/Esquerdo pela última
-                   letra do SKU (D/E).
+                   letra do SKU (D/E); SKU `_Par` tira 1 de cada
+                   lado (Ricardo, 22/12/2026).
 
 public/
   tv.html          tela para TV da expedição — alto contraste, contagem

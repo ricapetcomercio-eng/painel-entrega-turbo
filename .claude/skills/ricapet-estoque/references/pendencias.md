@@ -7,16 +7,8 @@ decidir, mova a regra para ✅ em `regras.md` e risque o item aqui.
 Levantado em out/2026 lendo o código.
 
 ## Afetam o número do saldo
-1. **Kit/par baixa 1 unidade.** _(Em andamento: PR #279 — o agente de
-   Estoque relata que o Ricardo confirmou a coluna UNIDADE da
-   TABELA_AUXILIAR como nº de peças e "SKU terminado em D/E = Lado
-   Direito/Esquerdo". Só mova para ✅ quando o PR for mergeado; o "_Par"
-   do Arranhador de Braço continua em aberto lá.)_
-   Situação atual: SKUs como `(G)ArranhadorBraco_Azul_Par`,
-   `(G)Carpete_Bege-Kit2`, `AreiaMandioca_KIT5` apontam para o produto
-   unitário, sem multiplicador. Vender 1 par baixa 1, não 2. Decidir: a
-   tabela de SKU deve ganhar uma coluna de multiplicador? (custo do Par na
-   tabela já é o dobro do unitário, o que sugere que é 2.)
+1. ~~Kit/par baixa 1 unidade.~~ Resolvido (PR #279 e par do Arranhador de
+   Braço): ver `regras.md`.
 2. **Nomes do catálogo × tabela de SKU divergem.** Só 27 dos 68 produtos
    da tabela têm o mesmo nome no `catalog.json` (ex.: tabela "Arranhador
    de Braço", catálogo "Arranhador de Braço Lado Direito/Esquerdo";

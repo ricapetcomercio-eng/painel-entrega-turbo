@@ -25,8 +25,10 @@ troque a marca e anote a data/decisão aqui.
   reconferências, backfills. Ou seja, segue o cron (6h-18h seg-sáb) e os
   intervalos da coleta.
 - ⚙️ **Quanto baixa**: `item.quantidade` do pedido, no item mapeado pelo
-  SKU. Sem multiplicador. ❓ **kit/par** (ex.: `..._Par`, `...-Kit2`,
-  `..._KIT5`) baixa 1 unidade do produto unitário, não 2/5.
+  SKU × peças da coluna UNIDADE (KIT20 = 20, `_Par` = 2).
+- ✅ **Par do Arranhador de Braço** (`_Par`) = 1 lado direito + 1 lado
+  esquerdo (Ricardo, 22/12/2026): duas linhas em `estoque_baixas`, a 2ª com
+  `item_index` + 1000. O modelo Simples não tem lado: 2 peças na linha dele.
 - ⚙️ **Idempotência**: se já existe qualquer linha em `estoque_baixas`
   para o `id_unico` do pedido (mesmo revertida), o pedido inteiro é
   pulado. Por item, `ON CONFLICT DO NOTHING`. Reprocessar pedidos é seguro
