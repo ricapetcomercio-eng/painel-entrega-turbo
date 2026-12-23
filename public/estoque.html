@@ -1094,15 +1094,53 @@
     const storageAvailable = jsonbinConfigured();
     if(!storageAvailable) setSaveIndicator('unavailable');
 
+    // Retrato de cada célula, para saber o que mudou desde o último salvamento.
+    function fotografar(){
+      const f = {};
+      Object.keys(STATE).forEach(p => Object.keys(STATE[p]).forEach(cor => Object.keys(STATE[p][cor]).forEach(tam => {
+        const s = STATE[p][cor][tam]; f['peca|' + p + '|' + cor + '|' + tam] = { caminho: ['peca', p, cor, tam], proprio: s.proprio, full: s.full };
+      })));
+      Object.keys(ROLL_STATE).forEach(cor => Object.keys(ROLL_STATE[cor]).forEach(tam => {
+        const s = ROLL_STATE[cor][tam]; f['rolo|' + cor + '|' + tam] = { caminho: ['rolo', cor, tam], proprio: s.proprio, full: s.full };
+      }));
+      return f;
+    }
+    let salvo = fotografar();
+
     async function flushStockSave(){
       if(!storageAvailable){
         setSaveIndicator('unavailable');
         return;
       }
       setSaveIndicator('saving');
-      const payload = { leadTimeDays, stock: STATE, rolls: ROLL_STATE, updatedAt: new Date().toISOString() };
-      const ok = await jsonbinUpdatePart('estoque', payload);
+      // Grava só o que mudou NESTA tela, por cima do que está salvo agora. Ela
+      // só conhece os produtos com adesivo: mandar o estado inteiro apagava a
+      // contagem de todos os outros e a data de cada célula.
+      const atual = await jsonbinGet();
+      if(!atual){ setSaveIndicator('error'); return; }
+      const base = atual.estoque || {};
+      const agoraIso = new Date().toISOString();
+      const payload = { ...base, leadTimeDays, updatedAt: agoraIso,
+        stock: JSON.parse(JSON.stringify(base.stock || {})), rolls: JSON.parse(JSON.stringify(base.rolls || {})) };
+      const foto = fotografar();
+      const mudou = (k, campo) => !salvo[k] || salvo[k][campo] !== foto[k][campo];
+      Object.keys(foto).forEach(k => {
+        const cel = foto[k];
+        const mProprio = salvo[k] ? mudou(k, 'proprio') : !!cel.proprio;
+        const mFull = salvo[k] ? mudou(k, 'full') : !!cel.full;
+        if(!mProprio && !mFull) return;
+        const [tipo, a, b, c] = cel.caminho;
+        const raiz = tipo === 'rolo' ? payload.rolls : ((payload.stock[a] = payload.stock[a] || {}));
+        const chaveA = tipo === 'rolo' ? a : b, chaveB = tipo === 'rolo' ? b : c;
+        raiz[chaveA] = raiz[chaveA] || {};
+        const nova = { proprio: 0, full: 0, ...(raiz[chaveA][chaveB] || {}) };
+        if(mProprio){ nova.proprio = cel.proprio; nova.atualizadoEm = agoraIso; }
+        if(mFull) nova.full = cel.full;
+        raiz[chaveA][chaveB] = nova;
+      });
+      const ok = await jsonbinPut({ ...atual, estoque: payload });
       if(ok){
+        salvo = foto;
         stockUpdatedAt = payload.updatedAt;
         renderStockUpdated(stockUpdatedAt);
         setSaveIndicator('saved');

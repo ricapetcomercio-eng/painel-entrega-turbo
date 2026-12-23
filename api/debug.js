@@ -20,7 +20,7 @@ const { resumirClaimsPeriodo } = require('../lib/mlClaims');
 const { importarContagemFisica, importarSaldoDaPlanilha, completarCatalogoFaltante, corrigirCorArranhadorAdesivoBege, enviarBalancoAgora } = require('../lib/estoqueSaldo');
 const { montarCalculoEstoque } = require('../lib/estoqueCalculo');
 const backup = require('../lib/backup');
-const { montarMeuEstoque } = require('../lib/meuEstoque');
+const { montarMeuEstoque, gravarRelatorioFull } = require('../lib/meuEstoque');
 const { dataFusoLoja, isoDeDiaHoraLoja, resolverMarcacoes } = require('../lib/registrosPonto');
 const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../lib/fechamento');
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
@@ -3410,6 +3410,17 @@ async function debugRelatoriosAnuncioSet(req, res) {
 // "o botão fica na própria mensagem para resolver").
 // Saldo de Estoque > "Ver a conta" (public/estoque-saldo.html): contagem
 // física − baixas + estornos desde a contagem. Só leitura (lib/estoqueCalculo.js).
+async function debugMeuEstoqueFullSet(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Use POST.' }); return; }
+  const funcionario = await exigirAdmin(req, res, getDb(), 'estoque');
+  if (!funcionario) return;
+  try {
+    res.status(200).json({ ok: true, ...(await gravarRelatorioFull(req.body)) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+}
+
 async function debugMeuEstoque(req, res) {
   const db = getDb();
   const funcionario = await exigirAdmin(req, res, db, 'estoque');
@@ -3683,7 +3694,7 @@ const TIPOS_SESSAO_ADMIN = new Set([
   'fluxo-caixa-config-get', 'fluxo-caixa-config-set', 'acessos-listar', 'acessos-definir',
   'bipagem-resolver-pendentes', 'ponto-renovar-sessao', 'acessos-historico', 'fechamento-dados',
   'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set', 'relatorios-anuncio-set', 'relatorios-custo-sku-set', 'relatorios-buscar-custos', 'relatorios-buscar-anuncios',
-  'estoque-calculo', 'meu-estoque',
+  'estoque-calculo', 'meu-estoque', 'meu-estoque-full-set',
 ]);
 
 module.exports = async (req, res) => {
@@ -3703,6 +3714,7 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'relatorios-config-set') return await debugRelatoriosConfigSet(req, res);
       if (req.query.tipo === 'relatorios-anuncio-set') return await debugRelatoriosAnuncioSet(req, res);
       if (req.query.tipo === 'relatorios-custo-sku-set') return await debugRelatoriosCustoSkuSet(req, res);
+      if (req.query.tipo === 'meu-estoque-full-set') return await debugMeuEstoqueFullSet(req, res);
       if (req.query.tipo === 'meu-estoque') return await debugMeuEstoque(req, res);
       if (req.query.tipo === 'estoque-calculo') return await debugEstoqueCalculo(req, res);
       if (req.query.tipo === 'relatorios-buscar-custos') return await debugRelatoriosBuscarCustos(req, res);

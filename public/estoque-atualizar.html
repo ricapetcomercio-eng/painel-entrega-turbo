@@ -395,7 +395,7 @@
     });
     const mergedLeadTime = typeof remoteEstoque.leadTimeDays === 'number' ? remoteEstoque.leadTimeDays : leadTimeDays;
 
-    const payload = { leadTimeDays: mergedLeadTime, stock: mergedStock, rolls: mergedRolls, updatedAt: new Date().toISOString() };
+    const payload = { ...remoteEstoque, leadTimeDays: mergedLeadTime, stock: mergedStock, rolls: mergedRolls, updatedAt: new Date().toISOString() };
     // Reaproveita o `record` já buscado acima (jsonbinGet no início desta função) em vez de
     // buscar de novo (era o que jsonbinUpdatePart fazia): um segundo GET nesse meio-tempo podia
     // voltar desatualizado (ex.: outro aparelho/aba salvando ao mesmo tempo) e, como o valor era

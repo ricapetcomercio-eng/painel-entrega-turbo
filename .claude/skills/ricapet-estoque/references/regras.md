@@ -66,6 +66,9 @@ troque a marca e anote a data/decisão aqui.
   contagem vira **0**. Itens fora do catálogo (criados só por baixa) não
   são tocados.
 - ⚙️ Usa só `proprio` (estoque Ricapet). Full não entra no saldo.
+- ✅ **Venda do Full também desconta, e as peças do Full entram na soma**
+  (Ricardo, 22/12/2026), na tela Meu Estoque: tem hoje = com você + no Full
+  (`aplicarFull`, `lib/meuEstoque.js`). `estoque_saldo` continua como era.
 - ⚙️ Contagem no celular (`estoque-atualizar.html`): o operador digita só
   o próprio; salva sozinho (sem confirmação), por célula alterada,
   preservando o resto do registro remoto.
