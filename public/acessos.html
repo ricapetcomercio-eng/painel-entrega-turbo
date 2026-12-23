@@ -49,6 +49,10 @@
   .status-linha.ok { color: var(--ok); }
   .status-linha.erro { color: var(--bad); }
   input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+  /* Nome fixo à esquerda: ao rolar a tabela para o lado, dá para ver de
+     quem é cada linha. */
+  th:first-child, td.c-nome { position: sticky; left: 0; z-index: 1; background: var(--bg-card); }
+  thead th:first-child { background: var(--bg-card-2); }
 
   .titulo-historico { font-family: var(--font-display); font-size: 1rem; color: var(--ink); margin: 32px 0 4px; }
   #tabela-historico td { white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
@@ -213,11 +217,14 @@
               <th title="Painel completo de estoque E acesso ao Estoque pelo Portal Ricapet.">Estoque<br><small>(+ Estoque no Portal)</small></th>
               <th title="Fluxo de caixa, só no painel admin.">Fluxo de Caixa</th>
               <th title="Lucro de cada venda do ML e da Shopee (comissão, frete, CMV, imposto e custo fixo), só no painel admin.">Lucro por<br><small>venda</small></th>
+              <th title="Relatórios > Indicadores Financeiros, só no painel admin.">Indicadores<br><small>Financeiros</small></th>
+              <th title="Relatórios > Vendas, só no painel admin.">Vendas</th>
+              <th title="Relatórios > Lucratividade por anúncio, só no painel admin.">Lucratividade</th>
+              <th title="Metas de faturamento e lucro, só no painel admin.">Metas</th>
               <th title="Painel de Fechamento Mensal (faturamento, lucro, custos e metas do mês), só no painel admin.">Fechamento<br><small>Mensal</small></th>
               <th title="Curva ABC e desempenho comercial, só no painel admin.">BI<br><small>Estratégico</small></th>
               <th title="Transparência Financeira (apresentação para a equipe), só no painel admin.">Transparência<br><small>Financeira</small></th>
               <th title="Status dos Pedidos (Chegou → Bipado → Entregue), só no painel admin.">Status dos<br><small>Pedidos</small></th>
-              <th title="Só esconde o link na barra lateral — a análise em si é outro site (iframe), sem controle de acesso próprio aqui.">Concorrência<br><small>(só esconde o link)</small></th>
               <th title="Só esconde o link na barra lateral — o Painel TV em si não tem login por design (é kiosk).">Painel TV<br><small>(só esconde o link)</small></th>
               <th>Ação</th>
             </tr>
@@ -280,7 +287,7 @@
       return `
         <tr>
           <td class="c-nome">${u.nome}</td>
-          <td colspan="15"><span class="badge badge-info">🔒 Super admin — acesso total</span></td>
+          <td colspan="${PAGINAS.length + 3}"><span class="badge badge-info">🔒 Super admin — acesso total</span></td>
         </tr>`;
     }
     const checks = PAGINAS.map((p) => `
