@@ -1608,7 +1608,16 @@ Fluxo de Caixa, Performance Expedição, Estoque Adesivo, Controle de Ponto,
 Acessos (é a ordem dos links no HTML de cada página). A ordem que cada pessoa
 arrasta com o lápis fica em
 `localStorage['ricapet_ordem_menu_sidebar_v3']` (chave trocada quando a
-ordem padrão mudou, para ninguém ficar preso na ordem antiga). Para
+ordem padrão mudou, para ninguém ficar preso na ordem antiga). **Subgrupos
+(Ricardo, 23/12/2026)**: `assets/menu-grupos.js` (incluído logo depois do
+`menu-mobile.js` em toda tela com menu) junta os links em Vendas (Status dos
+Pedidos, Vendas, Lucratividade, Indicadores, Metas), Financeiro (Fluxo de
+Caixa), Operação (Performance Expedição, Meu Estoque, Estoque Adesivo) e
+Equipe (Ponto, Acessos). Cada grupo abre e fecha; o da tela atual fica sempre
+aberto; fechados em `localStorage['ricapet_menu_grupos_fechados']`. O HTML
+continua com a lista solta: o lápis desfaz os grupos enquanto edita e os
+refaz ao concluir. Tela nova no menu: pôr a chave dela em `GRUPOS` nesse
+arquivo. Para
 reativar um painel, apagar a linha dele nas duas regras de CSS e tirar a
 chave de `PAGINAS_DESATIVADAS`.
 
