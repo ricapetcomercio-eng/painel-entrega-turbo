@@ -997,6 +997,17 @@ coluna de motivo nem filtro nenhum.
   devolução (o fluxo normal de coleta de pedidos não sabe nada sobre
   devolução/reclamação — só quem grava isso é `enriquecerDevolucoes`).
 
+## "Atraso total (7 dias)" da TV: Flex pelo prazo oficial do ML (dez/2026)
+
+Decisão do Ricardo (22/12/2026): o atraso do Flex conta pelo prazo do Mercado
+Livre (`/shipments/{id}/sla`), não por "sair no mesmo dia". O SLA só é buscado
+enquanto o pedido espera; ao resolver, o prazo guardado era trocado pelo
+calculado (21h do dia da venda), e venda da tarde coletada na manhã seguinte
+virava atraso falso. Agora pedido resolvido mantém o prazo guardado
+(`reverificarStatusPedido` e o `ON CONFLICT` de `registrarHistoricoFlex`). O
+calculado só vale quando nunca houve SLA. Pedidos resolvidos antes da correção
+perderam o prazo original: o total se acerta sozinho em ~7 dias.
+
 ## Telas que não carregam (dez/2026, causa achada)
 
 Desde 21/12/2026 algumas chamadas de `/api/analytics-todos-data` (rota de
