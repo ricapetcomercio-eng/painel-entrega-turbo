@@ -1646,7 +1646,14 @@ do repo. O projeto `analise-concorrencia` continua existindo à parte.
   `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
-  linha. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`
+  linha. Desde 23/12/2026 (Ricardo: "mantenha somente estes acessos") a
+  tela só mostra as colunas das telas do menu, na ordem do menu: Status dos
+  Pedidos, Vendas, Lucratividade, Indicadores, Metas, Fluxo de Caixa,
+  Performance Expedição (`bipagem`), Estoque (`estoque`, vale para Meu
+  Estoque e Estoque Adesivo) e Controle de Ponto. As colunas saem de
+  `PAGINAS` no script da tela. Salvar uma linha apaga a liberação antiga dos
+  painéis escondidos (Dashboard, Lucro, Fechamento, BI, Transparência, TV);
+  `PAGINAS_PAINEL` no servidor não mudou. Backend `acessos-listar`/`acessos-definir` em `api/debug.js`
   (`TIPOS_SESSAO_ADMIN` — sessão pura, sem CRON_SECRET, mesmo padrão do
   `fluxo-caixa-config-get/-set`).
 - `obterAdminSessao(token, db, pagina)` (`lib/pontoAuth.js`) ganhou um 3º

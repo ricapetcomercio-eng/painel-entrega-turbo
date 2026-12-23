@@ -199,7 +199,7 @@
           e só é definido manualmente, nunca por esta tela.
         </p>
         <p>
-          <b>Bipagem</b> e <b>Estoque</b> não são só o painel administrativo — são a MESMA
+          <b>Performance Expedição</b> e <b>Estoque</b> não são só o painel administrativo — são a MESMA
           permissão que libera Expedição e Estoque no <b>Portal Ricapet</b> (o app do celular).
           Desmarcar aqui bloqueia os dois lugares.
         </p>
@@ -212,21 +212,7 @@
               <th>Funcionário</th>
               <th>Cargo</th>
               <th title="Consegue fazer login no painel administrativo. Sem isso, nem as outras páginas abaixo funcionam.">Admin</th>
-              <th title="Ver o ponto de TODOS os colaboradores (visão de admin). Bater o próprio ponto não depende disso.">Ponto<br><small>(ver de todos)</small></th>
-              <th title="Painel administrativo — visão geral de vendas/entregas.">Dashboard</th>
-              <th title="Análise de desempenho da Expedição no painel admin E acesso à Expedição (bipar pacotes) pelo Portal Ricapet.">Bipagem<br><small>(+ Expedição no Portal)</small></th>
-              <th title="Painel completo de estoque E acesso ao Estoque pelo Portal Ricapet.">Estoque<br><small>(+ Estoque no Portal)</small></th>
-              <th title="Fluxo de caixa, só no painel admin.">Fluxo de Caixa</th>
-              <th title="Lucro de cada venda do ML e da Shopee (comissão, frete, CMV, imposto e custo fixo), só no painel admin.">Lucro por<br><small>venda</small></th>
-              <th title="Relatórios > Indicadores Financeiros, só no painel admin.">Indicadores<br><small>Financeiros</small></th>
-              <th title="Relatórios > Vendas, só no painel admin.">Vendas</th>
-              <th title="Relatórios > Lucratividade por anúncio, só no painel admin.">Lucratividade</th>
-              <th title="Metas de faturamento e lucro, só no painel admin.">Metas</th>
-              <th title="Painel de Fechamento Mensal (faturamento, lucro, custos e metas do mês), só no painel admin.">Fechamento<br><small>Mensal</small></th>
-              <th title="Curva ABC e desempenho comercial, só no painel admin.">BI<br><small>Estratégico</small></th>
-              <th title="Transparência Financeira (apresentação para a equipe), só no painel admin.">Transparência<br><small>Financeira</small></th>
-              <th title="Status dos Pedidos (Chegou → Bipado → Entregue), só no painel admin.">Status dos<br><small>Pedidos</small></th>
-              <th title="Só esconde o link na barra lateral — o Painel TV em si não tem login por design (é kiosk).">Painel TV<br><small>(só esconde o link)</small></th>
+              <!-- colunas das páginas: montadas pelo script a partir de PAGINAS -->
               <th>Ação</th>
             </tr>
           </thead>
@@ -265,23 +251,33 @@
   $('btn-sair').addEventListener('click', () => window.RicapetAuth.sair());
   window.RicapetAuth.aplicarVisibilidadeMenu();
 
+  // Só as telas do menu (Ricardo, 23/12/2026: "mantenha somente estes
+  // acessos"), na ordem do menu. Meu Estoque e Estoque Adesivo usam a mesma
+  // permissão (`estoque`); Acessos é só do super admin e não tem coluna.
+  // Painéis escondidos (Dashboard, Lucro, Fechamento, BI, Transparência, TV)
+  // saem da tela: ao salvar uma linha, a liberação antiga deles é apagada.
   const PAGINAS = [
-    { chave: 'ponto', rotulo: 'Ponto' },
-    { chave: 'dashboard', rotulo: 'Dashboard' },
-    { chave: 'bipagem', rotulo: 'Bipagem' },
-    { chave: 'estoque', rotulo: 'Estoque' },
-    { chave: 'projecao-financeira', rotulo: 'Fluxo de Caixa' },
-    { chave: 'lucro', rotulo: 'Lucro por venda' },
-    { chave: 'indicadores', rotulo: 'Indicadores Financeiros' },
-    { chave: 'vendas', rotulo: 'Vendas' },
-    { chave: 'lucratividade', rotulo: 'Lucratividade' },
-    { chave: 'metas', rotulo: 'Metas' },
-    { chave: 'fechamento', rotulo: 'Fechamento Mensal' },
-    { chave: 'bi', rotulo: 'BI Estratégico' },
-    { chave: 'transparencia', rotulo: 'Transparência Financeira' },
-    { chave: 'status-pedidos', rotulo: 'Status dos Pedidos' },
-    { chave: 'tv', rotulo: 'Painel TV' },
+    { chave: 'status-pedidos', rotulo: 'Status dos', sub: 'Pedidos', dica: 'Status dos Pedidos (Chegou → Bipado → Entregue).' },
+    { chave: 'vendas', rotulo: 'Vendas', dica: 'Relatório de vendas.' },
+    { chave: 'lucratividade', rotulo: 'Lucratividade', dica: 'Lucratividade por anúncio.' },
+    { chave: 'indicadores', rotulo: 'Indicadores', sub: 'Financeiros', dica: 'Indicadores Financeiros.' },
+    { chave: 'metas', rotulo: 'Metas', dica: 'Metas de faturamento e lucro.' },
+    { chave: 'projecao-financeira', rotulo: 'Fluxo de', sub: 'Caixa', dica: 'Fluxo de Caixa.' },
+    { chave: 'bipagem', rotulo: 'Performance', sub: 'Expedição (+ Portal)', dica: 'Performance Expedição no painel E Expedição (bipar pacotes) no Portal Ricapet.' },
+    { chave: 'estoque', rotulo: 'Estoque', sub: 'Meu Estoque + Adesivo (+ Portal)', dica: 'Meu Estoque e Estoque Adesivo no painel E Estoque no Portal Ricapet.' },
+    { chave: 'ponto', rotulo: 'Controle de', sub: 'Ponto (ver de todos)', dica: 'Ver o ponto de TODOS os colaboradores. Bater o próprio ponto não depende disso.' },
   ];
+
+  (function montarCabecalho() {
+    const acao = [...document.querySelectorAll('.quadro thead th')].find((th) => th.textContent.trim() === 'Ação');
+    PAGINAS.forEach((p) => {
+      const th = document.createElement('th');
+      th.title = p.dica;
+      th.textContent = p.rotulo;
+      if (p.sub) { th.appendChild(document.createElement('br')); const s = document.createElement('small'); s.textContent = p.sub; th.appendChild(s); }
+      acao.before(th);
+    });
+  })();
 
   function linhaUsuario(u) {
     if (u.super_admin) {
