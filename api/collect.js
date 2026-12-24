@@ -1093,12 +1093,21 @@ module.exports = async (req, res) => {
         // fora da TV até o dia (ver etiquetaAindaNaoLiberada).
         const todosMlAguardando = await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS);
         const pedidosMlAguardando = todosMlAguardando.filter((p) => !etiquetaAindaNaoLiberada(p));
+        // Quantos ficaram para os próximos dias, por dia de envio do ML, para
+        // a TV avisar (Ricardo, 24/12/2026: "sumiram todos do painel").
+        const futuraPorDia = {};
+        for (const p of todosMlAguardando) {
+          if (!etiquetaAindaNaoLiberada(p)) continue;
+          const dia = diaSp(p.prazo_despacho) || 'sem_data';
+          futuraPorDia[dia] = (futuraPorDia[dia] || 0) + 1;
+        }
         const mlColetadosHoje = await listarColetadosHojeTodos('mercado_livre');
         await kvSet('entrega_turbo:ultima_coleta_ml_todos', {
           atualizado_em: new Date().toISOString(),
           pedidos: pedidosMlAguardando,
           total: pedidosMlAguardando.length,
           etiqueta_futura: todosMlAguardando.length - pedidosMlAguardando.length,
+          etiqueta_futura_por_dia: futuraPorDia,
           coletados_hoje: mlColetadosHoje,
         });
       } catch (err) {
