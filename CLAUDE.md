@@ -1145,6 +1145,12 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   "📅 Enviar <dia>". Sem data e `status_substatus = 'buffered'`: card sem
   relógio "🏷️ Etiqueta não liberada", no fim da fila (igual à NF-e abaixo).
   `etiquetaAindaNaoLiberada` (`lib/historicoTodos.js`) ficou sem uso.
+- Conferência (Ricardo, 24/12/2026: ML geral caiu de 119 para 109 num dia sem
+  despacho): log `[ml-geral-saiu]` em cada reconferência lista quem saiu da
+  lista e por quê (cancelado ou status/substatus do ML); log
+  `[ml-geral-conferencia]` 1x por dia lista pedidos ML dos últimos 15 dias que
+  saíram sem bipagem nem cancelamento (`listarMlSaidosSemBipagem`). Só leitura,
+  sem chamada nova ao ML.
 - Na reconferência de 10 min, pedido ainda no galpão (`ready_to_ship`/
   `handling`) busca também o prazo oficial do ML (`/shipments/{id}/sla`,
   `buscarSlaShipment`, o mesmo do Flex) e ele passa a valer como
