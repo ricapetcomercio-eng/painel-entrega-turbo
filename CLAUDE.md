@@ -962,7 +962,11 @@ no mês em que foi feita; Ricapet + Thapets somadas, com filtro.
   o nome dos fornecedores novos (mesmo cache do Fluxo de Caixa,
   `entrega_turbo:omie_fornecedores_nomes:<conta>`).
 - Tabela `compra_omie` (criada sozinha, índice por `dia`, na cópia de
-  segurança). A tela lê o total por mês × conta × categoria
+  segurança). **Procurar fornecedor** (Ricardo, 24/12/2026: "Inylbra não
+  aparece"): campo na tela, `?tipo=compras-fornecedor&q=` (`comprasDoFornecedor`),
+  acha pelo nome no cache de nomes (sem acento/maiúscula) ou código e mostra
+  as categorias em que ele foi lançado, marcadas ou não, com "Passar a contar".
+  Só leitura, índice `(conta, fornecedor_codigo)`. A tela lê o total por mês × conta × categoria
   (`compras-dados`) e, no clique de um mês, os lançamentos dele (`compras-mes`).
 - Campos `data_emissao`/`data_entrada`/`categorias[]` seguem a documentação do
   Omie e **ainda não foram conferidos com resposta real**: o estado da busca

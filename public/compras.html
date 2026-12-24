@@ -53,6 +53,11 @@
   .cat-lista input { width: 18px; height: 18px; accent-color: var(--brand-primary); }
   .cat-lista .nome { flex: 1; }
   .cat-lista .soma { color: var(--text-secondary); font-size: 11.5px; }
+  .busca-forn { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 16px; }
+  .busca-forn label { font-size: 12.5px; font-weight: 700; }
+  .busca-forn input { flex: 1; min-width: 200px; max-width: 360px; font: inherit; font-size: 12.5px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-card); color: var(--text-primary); }
+  .busca-forn input:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+  .busca-forn .dica-forn { font-size: 11.5px; color: var(--text-secondary); flex-basis: 100%; }
   .progresso { font-size: 12px; color: var(--text-secondary); }
   .modal-erro { margin-top: 10px; }
   @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
@@ -202,6 +207,12 @@
 <div class="shell">
   <div class="alertas" id="alertas" aria-live="polite"></div>
   <div class="kpi-row compras" id="kpis"><div class="loading-note">Carregando…</div></div>
+  <form class="card busca-forn" id="form-forn" role="search">
+    <label for="in-forn">Procurar fornecedor</label>
+    <input id="in-forn" type="search" placeholder="Nome ou código, ex.: Inylbra" autocomplete="off">
+    <button type="submit" class="btn">Procurar</button>
+    <span class="dica-forn">Mostra em quais categorias do Omie o fornecedor foi lançado, inclusive as que não contam. Fornecedor que não aparece na tabela costuma estar numa categoria não marcada.</span>
+  </form>
   <div class="table-card">
     <div class="table-card-head">
       <h3>Compras por mês</h3>
@@ -218,6 +229,13 @@
   <h3 id="modal-mes-titulo">Compras do mês</h3>
   <p class="dica" id="modal-mes-dica"></p>
   <div class="corpo" id="modal-mes-corpo"></div>
+  <div class="modal-acoes"><button type="button" class="btn" data-fechar>Fechar</button></div>
+</div>
+
+<div class="modal largo" id="modal-forn" role="dialog" aria-modal="true" aria-labelledby="modal-forn-titulo">
+  <h3 id="modal-forn-titulo">Fornecedor</h3>
+  <p class="dica" id="modal-forn-dica"></p>
+  <div class="corpo" id="modal-forn-corpo" aria-live="polite"></div>
   <div class="modal-acoes"><button type="button" class="btn" data-fechar>Fechar</button></div>
 </div>
 
@@ -388,7 +406,7 @@
     if (primeiro) setTimeout(() => primeiro.focus(), 30);
   }
   function fecharModais() {
-    ['modal-mes', 'modal-cat'].forEach((id) => el(id).classList.remove('aberto'));
+    ['modal-mes', 'modal-cat', 'modal-forn'].forEach((id) => el(id).classList.remove('aberto'));
     el('fundo-modal').classList.remove('aberto');
     if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
   }
@@ -447,6 +465,59 @@
       el('modal-mes-corpo').innerHTML = '<div class="alert danger" role="alert"><div><b>Não carregou</b><p>' + esc(err.message) + '</p></div></div>';
     }
   }
+
+  // Procurar fornecedor (Ricardo, 24/12/2026: "Inylbra não aparece"): mostra as
+  // categorias em que ele foi lançado, marcadas ou não, com botão para passar a contar.
+  let ultimaBuscaForn = '';
+  async function procurarFornecedor(texto) {
+    ultimaBuscaForn = texto;
+    el('modal-forn-titulo').textContent = 'Fornecedor: ' + texto;
+    el('modal-forn-dica').textContent = '';
+    el('modal-forn-corpo').innerHTML = '<div class="loading-note">Procurando…</div>';
+    if (!document.getElementById('modal-forn').classList.contains('aberto')) abrirModal('modal-forn');
+    try {
+      const r = await chamar('compras-fornecedor', null, '&q=' + encodeURIComponent(texto));
+      const sel = escolhidas();
+      if (!r.grupos.length) {
+        el('modal-forn-corpo').innerHTML = '<div class="empty-state"><b>Nenhum lançamento encontrado</b><p>Nenhum fornecedor com esse nome nas contas a pagar buscadas do Omie. Confira a grafia, ou clique em "Buscar do Omie" para trazer lançamentos novos e os nomes que ainda faltam.</p></div>';
+        return;
+      }
+      const fora = r.grupos.filter((g) => !sel.has(nomeCategoria(g.conta, g.categoria)));
+      const total = r.grupos.reduce((s, g) => s + g.valor, 0);
+      const totalFora = fora.reduce((s, g) => s + g.valor, 0);
+      el('modal-forn-dica').textContent = r.fornecedores + (r.fornecedores === 1 ? ' fornecedor' : ' fornecedores') + ' · ' + BRL.format(total) + ' em todos os anos' + (fora.length ? ' · ' + BRL.format(totalFora) + ' em categorias que não contam' : ' · tudo já conta na tabela');
+      el('modal-forn-corpo').innerHTML = '<table><thead><tr><th>Fornecedor</th><th>Empresa</th><th>Categoria</th><th style="text-align:right">Valor</th><th>Na tabela?</th><th style="text-align:right">Lançamentos</th><th>Período</th></tr></thead><tbody>' +
+        r.grupos.map((g) => {
+          const nome = nomeCategoria(g.conta, g.categoria); const conta = sel.has(nome);
+          return '<tr><td class="quebra">' + esc(g.fornecedor) + '</td><td>' + NOME_CONTA[g.conta] + '</td><td class="quebra">' + esc(nome) + '</td><td style="text-align:right">' + BRL.format(g.valor) + '</td><td>' +
+            (conta ? '<span class="badge success">✓ Conta</span>' : '<button type="button" class="btn" style="padding:4px 10px;font-size:12px" data-contar="' + esc(nome) + '">Passar a contar</button>') +
+            '</td><td style="text-align:right">' + g.qtd + '</td><td>' + diaBR(g.primeiro) + ' a ' + diaBR(g.ultimo) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    } catch (err) {
+      el('modal-forn-corpo').innerHTML = '<div class="alert danger" role="alert"><div><b>Não carregou</b><p>' + esc(err.message) + '</p></div></div>';
+    }
+  }
+  el('form-forn').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const t = el('in-forn').value.trim();
+    if (t.length < 2) { el('in-forn').focus(); return; }
+    if (!estado.dados) return;
+    procurarFornecedor(t);
+  });
+  el('modal-forn-corpo').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-contar]'); if (!b) return;
+    b.disabled = true; b.textContent = 'Salvando…';
+    try {
+      const categorias = [...new Set([...(estado.dados.config.categorias || []), b.dataset.contar])];
+      const r = await chamar('compras-config-set', { categorias });
+      estado.dados.config = r.config;
+      renderTudo();
+      procurarFornecedor(ultimaBuscaForn);
+    } catch (err) {
+      b.disabled = false; b.textContent = 'Passar a contar';
+      alert('Não salvou: ' + err.message);
+    }
+  });
 
   el('btn-buscar').addEventListener('click', buscarOmie);
   el('btn-categorias').addEventListener('click', () => { if (estado.dados) abrirCategorias(); });

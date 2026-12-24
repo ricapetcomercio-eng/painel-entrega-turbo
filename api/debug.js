@@ -3405,6 +3405,10 @@ async function debugCompras(req, res) {
       res.status(200).json({ ok: true, mes: req.query.mes, lancamentos: await comprasOmie.comprasDoMes(req.query.mes) });
       return;
     }
+    if (tipo === 'compras-fornecedor') {
+      res.status(200).json({ ok: true, ...(await comprasOmie.comprasDoFornecedor(req.query.q)) });
+      return;
+    }
     if (tipo !== 'compras-dados' && req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Use POST.' }); return; }
     if (tipo === 'compras-buscar') {
       const r = await comprasOmie.sincronizarCompras(String(corpo.conta || ''), { tempoMaxMs: 8000, recomecar: !!corpo.recomecar });
@@ -3780,7 +3784,7 @@ const TIPOS_SESSAO_ADMIN = new Set([
   'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set', 'relatorios-anuncio-set', 'relatorios-custo-sku-set', 'relatorios-buscar-custos', 'relatorios-buscar-anuncios',
   'estoque-calculo', 'meu-estoque', 'meu-estoque-full-set', 'meu-estoque-ajuste',
   'fornecedores-dados', 'fornecedores-salvar', 'fornecedores-importar', 'fornecedores-termos-set',
-  'compras-dados', 'compras-mes', 'compras-buscar', 'compras-config-set',
+  'compras-dados', 'compras-mes', 'compras-fornecedor', 'compras-buscar', 'compras-config-set',
 ]);
 
 module.exports = async (req, res) => {
