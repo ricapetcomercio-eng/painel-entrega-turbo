@@ -255,6 +255,7 @@
   .zona-laranja .card-contador { color: var(--laranja); }
   .zona-vermelho .card-contador { color: var(--vermelho); }
   .zona-preto .card-contador { color: var(--preto); }
+  .card-contador.falta-nf { font-size: 26px; letter-spacing: 0; white-space: normal; color: var(--muted); padding: 18px 0; }
 
   .card-status { text-align: center; font-size: 17px; font-weight: 700; color: var(--muted); }
   .status-coletado-txt { color: var(--verde); }
@@ -751,6 +752,10 @@
       const createdMs = new Date(p.date_created).getTime();
       const despachoMs = prazoDespachoMl16h(p);
       const temPrazoReal = despachoMs != null || !!p.prazo_entrega;
+      // Sem data do ML porque a NF-e ainda não foi informada ("Informe a
+      // NF-e já emitida"): o ML só dá o dia de envio depois da nota. Fica
+      // na TV, sem relógio, no fim da fila (Ricardo, 24/12/2026).
+      const faltaNf = !temPrazoReal && p.status_substatus === 'invoice_pending';
       const deadlineMs = despachoMs != null
         ? despachoMs
         : (p.prazo_entrega ? new Date(p.prazo_entrega).getTime() : calcularProximoDespachoMl16h());
@@ -765,6 +770,7 @@
         deadlineMs,
         status: 'aguardando',
         semPrazo: !temPrazoReal,
+        faltaNf,
         // Sem isso, a cor/barra usaria (deadline - createdMs) como "janela
         // total" — como todo pedido sem prazo real agora compartilha o MESMO
         // deadline (próximo 16h), um pedido criado há dias teria uma janela
@@ -813,6 +819,12 @@
       c.fracao = total > 0 ? Math.max(0, 1 - restante / total) : 1;
       c.zona = (c.status === 'coletado' || c.status === 'entregue' || c.status === 'nao_entregue' || c.status === 'cancelado') ? 'concluido' : zonaPorPrazo(c.deadlineMs, restante);
       c.msRestante = restante;
+      if (c.faltaNf) {
+        // Sem prazo: não conta como crítico/atrasado e vai para o fim da fila.
+        c.zona = 'verde';
+        c.msRestante = Number.MAX_SAFE_INTEGER;
+        c.fracao = 0;
+      }
       // O "dia seguinte" apaga visualmente quem tem prazo real só amanhã —
       // não se aplica ao Shopee geral, que não tem prazo real nenhum (o
       // deadline de 30 dias é só um truque de ordenação, não uma data que
@@ -917,6 +929,7 @@
     else if (c.status === 'coletado') statusHtml = '<span class="status-coletado-txt">✅ Coletado</span>';
     else if (naoEntregue) statusHtml = '<span class="status-nao-entregue-txt">⚠️ Não entregue</span>';
     else if (cancelado) statusHtml = '<span class="status-nao-entregue-txt">🚫 Cancelado</span>';
+    else if (c.faltaNf) statusHtml = 'Aguardando a data do ML';
     else statusHtml = '⏳ Aguardando coleta';
 
     // Zona "preto" = prazo já vencido (ver zonaPorPrazo) — faixa "ATRASADO"
@@ -926,7 +939,9 @@
     const atrasado = !concluido && c.zona === 'preto';
     const faixaAtrasadoHtml = atrasado ? '<div class="faixa-atrasado">⚠ ATRASADO</div>' : '';
 
-    const contadorHtml = concluido
+    const contadorHtml = c.faltaNf
+      ? '<div class="card-contador falta-nf">📄 Falta enviar NF-e</div>'
+      : concluido
       ? `<div class="card-contador" style="color:${(naoEntregue || cancelado) ? 'var(--vermelho)' : 'var(--verde)'};">${cancelado ? '🚫' : naoEntregue ? '!' : '✓'}</div>`
       : (() => {
           const txt = formatarContador(c.msRestante);
@@ -950,7 +965,7 @@
         ${contadorHtml}
         <div class="card-status">${statusHtml}</div>
         ${seloColetaHtml}
-        ${concluido ? '' : `<div class="barra-prazo"><div class="barra-prazo-fill" style="width:${pctBarra}%;"></div></div>`}
+        ${(concluido || c.faltaNf) ? '' : `<div class="barra-prazo"><div class="barra-prazo-fill" style="width:${pctBarra}%;"></div></div>`}
       </div>`;
   }
 
