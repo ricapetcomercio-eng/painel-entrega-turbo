@@ -27,6 +27,7 @@ const { normalizarFechamento, gravarFechamento, lerFechamentos } = require('../l
 const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTransparencia, gravarPremissas: gravarPremissasTransparencia } = require('../lib/transparencia');
 const { gravarMetasLucro } = require('../lib/lucroMetas');
 const fornecedores = require('../lib/fornecedores');
+const comprasOmie = require('../lib/comprasOmie');
 const { gravarConfigRelatorios, gravarAjusteAnuncio, gravarCustosSku } = require('../lib/relatoriosConfig');
 const { preencherCustosDe, MAX_SOB_DEMANDA } = require('../lib/lucroVenda');
 const { sincronizarAnuncios } = require('../lib/anuncios');
@@ -3389,6 +3390,38 @@ async function debugFornecedores(req, res) {
   }
 }
 
+// Compras do Omie (public/compras.html, lib/comprasOmie.js): sessão + página
+// `compras` (default-deny; o Ricardo libera em Acessos). compras-dados e compras-mes só leem a tabela compra_omie;
+// compras-buscar busca no Omie uma parte (até 8s) de uma conta por chamada,
+// só quando ele clica (nunca na coleta automática).
+async function debugCompras(req, res) {
+  const db = getDb();
+  const admin = await exigirAdmin(req, res, db, 'compras');
+  if (!admin) return;
+  const tipo = req.query.tipo;
+  const corpo = req.body || {};
+  try {
+    if (tipo === 'compras-mes') {
+      res.status(200).json({ ok: true, mes: req.query.mes, lancamentos: await comprasOmie.comprasDoMes(req.query.mes) });
+      return;
+    }
+    if (tipo !== 'compras-dados' && req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Use POST.' }); return; }
+    if (tipo === 'compras-buscar') {
+      const r = await comprasOmie.sincronizarCompras(String(corpo.conta || ''), { tempoMaxMs: 8000, recomecar: !!corpo.recomecar });
+      res.status(200).json({ ok: true, ...r });
+      return;
+    }
+    if (tipo === 'compras-config-set') {
+      const config = await comprasOmie.gravarConfigCompras(corpo);
+      res.status(200).json({ ok: true, config });
+      return;
+    }
+    res.status(200).json({ ok: true, ...(await comprasOmie.resumoCompras()) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+}
+
 // Metas da tela Metas (public/metas.html) e da aba do Lucro por venda
 // (public/lucro.html): basta ter uma das duas páginas liberadas. Grava só o
 // objeto de metas (lista de permissão em lib/lucroMetas.js).
@@ -3747,6 +3780,7 @@ const TIPOS_SESSAO_ADMIN = new Set([
   'transparencia-dados', 'transparencia-premissas-set', 'lucro-metas-set', 'relatorios-config-set', 'relatorios-anuncio-set', 'relatorios-custo-sku-set', 'relatorios-buscar-custos', 'relatorios-buscar-anuncios',
   'estoque-calculo', 'meu-estoque', 'meu-estoque-full-set', 'meu-estoque-ajuste',
   'fornecedores-dados', 'fornecedores-salvar', 'fornecedores-importar', 'fornecedores-termos-set',
+  'compras-dados', 'compras-mes', 'compras-buscar', 'compras-config-set',
 ]);
 
 module.exports = async (req, res) => {
@@ -3773,6 +3807,7 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'relatorios-buscar-custos') return await debugRelatoriosBuscarCustos(req, res);
       if (req.query.tipo === 'relatorios-buscar-anuncios') return await debugRelatoriosBuscarAnuncios(req, res);
       if (req.query.tipo.startsWith('fornecedores-')) return await debugFornecedores(req, res);
+      if (req.query.tipo.startsWith('compras-')) return await debugCompras(req, res);
     } catch (err) {
       res.status(500).json({ error: err.message });
       return;

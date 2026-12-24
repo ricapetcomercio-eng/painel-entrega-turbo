@@ -941,6 +941,34 @@ arquivo).
   `api/debug.js` (sessão + página `fornecedores`, default-deny: liberar em
   Acessos).
 
+## Compras de fornecedores (`public/compras.html`, dez/2026)
+
+Pedido do Ricardo (24/12/2026): todas as compras de fornecedor de cada mês, de
+todos os anos, vindas do Omie. Acesso: página `compras` em `PAGINAS_PAINEL`
+(default-deny); o Ricardo pediu para ele, o Nivaldo e a Michelle (liberar os
+dois em `/acessos.html`, coluna "Compras"). Decisões
+dele: conta só **mercadoria e insumo** (as categorias de Contas a Pagar que ele
+marca na própria tela, kv `entrega_turbo:compras_config`, por nome "Grupo ›
+Categoria"); o mês é o da **data da compra** (`data_emissao`; sem ela
+`data_entrada`; sem as duas, vencimento), então compra parcelada entra inteira
+no mês em que foi feita; Ricapet + Thapets somadas, com filtro.
+
+- **Busca só no clique** ("Buscar do Omie"), nunca na coleta automática:
+  `?tipo=compras-buscar` (`lib/comprasOmie.js`) lê `ListarContasPagar` inteiro
+  (sem filtro de data, que no Omie é pela data de alteração), 500 por página,
+  em partes de 8s por conta; a tela repete até terminar. Título `CANCELADO`
+  fica fora; rateio em várias categorias vira uma linha por categoria. Ao fim
+  de uma passada completa, apaga o lançamento que sumiu do Omie. Depois busca
+  o nome dos fornecedores novos (mesmo cache do Fluxo de Caixa,
+  `entrega_turbo:omie_fornecedores_nomes:<conta>`).
+- Tabela `compra_omie` (criada sozinha, índice por `dia`, na cópia de
+  segurança). A tela lê o total por mês × conta × categoria
+  (`compras-dados`) e, no clique de um mês, os lançamentos dele (`compras-mes`).
+- Campos `data_emissao`/`data_entrada`/`categorias[]` seguem a documentação do
+  Omie e **ainda não foram conferidos com resposta real**: o estado da busca
+  (kv `entrega_turbo:compras_sync`) guarda `diagnostico` com quantos títulos
+  usaram cada data e quantos vieram com rateio.
+
 ## Cópia de segurança do banco (`scripts/backup/`, dez/2026)
 
 `backup_painel.py` roda no computador do Ricardo e baixa, página por página,
@@ -1651,7 +1679,7 @@ ordem padrão mudou, para ninguém ficar preso na ordem antiga). **Subgrupos
 (Ricardo, 23/12/2026)**: `assets/menu-grupos.js` (incluído logo depois do
 `menu-mobile.js` em toda tela com menu) junta os links em Vendas (Status dos
 Pedidos, Vendas, Lucratividade, Indicadores, Metas), Financeiro (Fluxo de
-Caixa), Operação (Performance Expedição, Meu Estoque, Estoque Adesivo, Fornecedores) e
+Caixa, Compras), Operação (Performance Expedição, Meu Estoque, Estoque Adesivo, Fornecedores) e
 Equipe (Ponto, Acessos). Cada grupo abre e fecha; o da tela atual fica sempre
 aberto; fechados em `localStorage['ricapet_menu_grupos_fechados']`. O HTML
 continua com a lista solta: o lápis desfaz os grupos enquanto edita e os
@@ -1682,12 +1710,12 @@ do repo. O projeto `analise-concorrencia` continua existindo à parte.
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`, `compras`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Desde 23/12/2026 (Ricardo: "mantenha somente estes acessos") a
   tela só mostra as colunas das telas do menu, na ordem do menu: Status dos
-  Pedidos, Vendas, Lucratividade, Indicadores, Metas, Fluxo de Caixa,
+  Pedidos, Vendas, Lucratividade, Indicadores, Metas, Fluxo de Caixa, Compras,
   Performance Expedição (`bipagem`), Estoque (`estoque`, vale para Meu
   Estoque e Estoque Adesivo), Fornecedores e Controle de Ponto. As colunas saem de
   `PAGINAS` no script da tela. Salvar uma linha apaga a liberação antiga dos
