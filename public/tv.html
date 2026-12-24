@@ -628,9 +628,15 @@
   // Sem a data (pedido ainda não reconferido), null: segue a regra antiga.
   const fmtDiaBrasilDespacho = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
   const FMT_DIA_ENVIO_ML = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+  // Desde 24/12/2026 (Ricardo: "não até as 16h, quero o prazo daquele
+  // pedido, conferir no pedido"): vale a data E a hora que o ML informa
+  // (prazo oficial /sla, igual ao Flex). Só quando o ML manda o dia sem hora
+  // (meia-noite em Brasília) continua valendo as 16h daquele dia.
+  const FMT_HORA_BRASIL_DESPACHO = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   function prazoDespachoMl16h(p) {
     const t = p && p.prazo_despacho ? Date.parse(p.prazo_despacho) : NaN;
     if (Number.isNaN(t)) return null;
+    if (FMT_HORA_BRASIL_DESPACHO.format(new Date(t)) !== '00:00:00') return t;
     return new Date(`${fmtDiaBrasilDespacho.format(new Date(t))}T16:00:00-03:00`).getTime();
   }
 
