@@ -1139,6 +1139,12 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   `etiquetaAindaNaoLiberada` em `lib/historicoTodos.js`) sai da lista da TV,
   mas continua na reconferência de 10 min: quando o ML liberar a etiqueta,
   volta sozinho. O snapshot guarda quantos ficaram de fora (`etiqueta_futura`).
+- Reconferência do ML geral (`reverificarPendentesMlTodos`): o teto de 4s
+  cobre ~30 pedidos por rodada e antes eram sempre os mesmos (os mais
+  antigos). Agora vai primeiro quem não tem `prazo_despacho` e depois o resto
+  em rodízio (kv `entrega_turbo:ml_todos_recheck_rodizio`). Log
+  `[ml-geral-recheck] pendentes=… sem_data=… reconferidos=… com_data_agora=…`
+  mostra se a data do ML está chegando.
 
 ## Telas que não carregam (dez/2026, causa achada)
 

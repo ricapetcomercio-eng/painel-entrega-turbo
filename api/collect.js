@@ -309,9 +309,20 @@ const TEMPO_MAXIMO_ML_TODOS_RECHECK_MS = 4000;
 
 async function reverificarPendentesMlTodos(erros) {
   try {
-    const pendentes = (await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS)).filter((p) => p.shipment_id);
+    const todosPendentes = (await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS)).filter((p) => p.shipment_id);
+    // O orçamento de 4s só cobre ~30 pedidos por rodada. Antes a lista ia
+    // sempre do mais antigo, então os mesmos ~30 eram reconferidos e os mais
+    // novos nunca (ficavam sem a data de envio do ML, 24/12/2026). Agora:
+    // primeiro quem ainda não tem prazo_despacho, depois o resto em rodízio
+    // (posição guardada em kv). Mesmo orçamento, nenhuma chamada a mais.
+    const semData = todosPendentes.filter((p) => !p.prazo_despacho);
+    const comData = todosPendentes.filter((p) => p.prazo_despacho);
+    const chaveRodizio = 'entrega_turbo:ml_todos_recheck_rodizio';
+    let inicioRodizio = Number(await kvGet(chaveRodizio)) || 0;
+    if (inicioRodizio >= comData.length) inicioRodizio = 0;
+    const pendentes = semData.concat(comData.slice(inicioRodizio), comData.slice(0, inicioRodizio));
 
-    const { resultados } = await processarEmLotes(pendentes, TEMPO_MAXIMO_ML_TODOS_RECHECK_MS, async (pedido) => {
+    const { resultados, processados } = await processarEmLotes(pendentes, TEMPO_MAXIMO_ML_TODOS_RECHECK_MS, async (pedido) => {
       try {
         // Reconfere o PEDIDO em si primeiro (não só o shipment) — um pedido
         // pode ser cancelado DEPOIS de já coletado (ex.: mediação de disputa
@@ -374,6 +385,11 @@ async function reverificarPendentesMlTodos(erros) {
     if (resultados.length > 0) {
       await registrarHistoricoTodos(resultados);
     }
+    if (comData.length > 0) {
+      const andouNoRodizio = Math.max(0, processados - semData.length);
+      await kvSet(chaveRodizio, (inicioRodizio + andouNoRodizio) % comData.length);
+    }
+    console.log(`[ml-geral-recheck] pendentes=${todosPendentes.length} sem_data=${semData.length} reconferidos=${processados} com_data_agora=${resultados.filter((r) => r.prazo_despacho).length}`);
   } catch (err) {
     erros.push({ fonte: 'ml_todos_recheck_geral', mensagem: err.message });
   }
