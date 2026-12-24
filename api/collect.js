@@ -37,7 +37,7 @@ const { registrarHistoricoTurboLive, listarRecentesTurbo } = require('../lib/his
 const { buscarDetalhesShipment, buscarPedidoPorId, montarPedidoGenerico } = require('../lib/mlAllOrders');
 const { buscarClaimsClassificadosPeriodo } = require('../lib/mlClaims');
 const { buscarDevolucoesPorPedido: buscarDevolucoesShopeePorPedido } = require('../lib/shopeeReturns');
-const { listarBipadosSemEntrega, registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos, etiquetaAindaNaoLiberada } = require('../lib/historicoTodos');
+const { listarBipadosSemEntrega, registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos } = require('../lib/historicoTodos');
 const { enviarBalancoMensalSeNecessario } = require('../lib/estoqueSaldo');
 const { coletarProjecaoFinanceira } = require('../lib/mpProjecao');
 const { coletarProjecaoFinanceiraShopee } = require('../lib/shopeeProjecao');
@@ -1089,25 +1089,15 @@ module.exports = async (req, res) => {
       // Reaproveita o histórico que o loop acima acabou de atualizar, sem
       // nenhuma chamada de API nova.
       try {
-        // Etiqueta ainda não liberada pelo ML ("Para enviar no dia X") fica
-        // fora da TV até o dia (ver etiquetaAindaNaoLiberada).
-        const todosMlAguardando = await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS);
-        const pedidosMlAguardando = todosMlAguardando.filter((p) => !etiquetaAindaNaoLiberada(p));
-        // Quantos ficaram para os próximos dias, por dia de envio do ML, para
-        // a TV avisar (Ricardo, 24/12/2026: "sumiram todos do painel").
-        const futuraPorDia = {};
-        for (const p of todosMlAguardando) {
-          if (!etiquetaAindaNaoLiberada(p)) continue;
-          const dia = diaSp(p.prazo_despacho) || 'sem_data';
-          futuraPorDia[dia] = (futuraPorDia[dia] || 0) + 1;
-        }
+        // Todos os pedidos ML aguardando aparecem na TV; o prazo vem do ML
+        // (prazo_despacho) e quem ainda não tem data mostra o motivo no card
+        // (Ricardo, 24/12/2026: "quero que os pedidos apareçam normalmente").
+        const pedidosMlAguardando = await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS);
         const mlColetadosHoje = await listarColetadosHojeTodos('mercado_livre');
         await kvSet('entrega_turbo:ultima_coleta_ml_todos', {
           atualizado_em: new Date().toISOString(),
           pedidos: pedidosMlAguardando,
           total: pedidosMlAguardando.length,
-          etiqueta_futura: todosMlAguardando.length - pedidosMlAguardando.length,
-          etiqueta_futura_por_dia: futuraPorDia,
           coletados_hoje: mlColetadosHoje,
         });
       } catch (err) {
