@@ -1136,7 +1136,9 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   `historico_todos.prazo_despacho`, criada sozinha na 1ª gravação; gravação
   sem a data não apaga a que existe. Campos da documentação do ML, **ainda não
   conferidos com resposta real**.
-- TV e Status dos Pedidos: ML geral vence às 16h do dia informado pelo ML
+- TV e Status dos Pedidos: ML geral vence na data **e hora** informadas pelo
+  ML (Ricardo, 24/12/2026: "não até as 16h, o prazo daquele pedido"); só
+  quando o ML manda o dia sem hora (meia-noite) vale 16h daquele dia
   (`prazoDespachoMl16h`); dia futuro fica apagado como "dia seguinte", dia
   passado é atraso. Sem a data, segue a regra antiga (próximo 16h).
 - Todo pedido ML geral aguardando aparece na TV (Ricardo, 24/12/2026, voltou
@@ -1162,6 +1164,10 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   Ricardo, 24/12/2026). 1 chamada a mais por pedido, mesmo teto de 4s. O log
   `[ml-geral-recheck]` mostra `sla_consultados`/`sla_com_data`/`sla_mudou_dia`
   e até 3 exemplos (pedido:substatus:limite=dia:sla=dia).
+- Desde 24/12/2026 (Ricardo: "padronize, cada pedido faz a conferência de
+  quando é para entregar") o prazo oficial também é buscado **na entrada** do
+  pedido (`coletarNovosParaHistoricoTodos`), não só na reconferência: pedido
+  ML no galpão, fora de Flex/Full, já chega com o mesmo prazo que o Flex usa.
 - Sem data do ML e `status_substatus = 'invoice_pending'` ("Informe a NF-e
   já emitida"): o ML só dá o dia de envio depois da nota. A TV mostra o card
   sem relógio, "📄 Falta enviar NF-e", no fim da fila, fora de críticos e

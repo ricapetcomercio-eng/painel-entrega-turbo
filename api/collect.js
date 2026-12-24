@@ -245,6 +245,18 @@ async function coletarNovosParaHistoricoTodos(conta, erros) {
       const { resultados, processados, falhas } = await processarEmLotes(pagina.results, tempoRestante, async (pedido) => {
         const shipmentId = pedido.shipping && pedido.shipping.id;
         const detalhes = await buscarDetalhesShipment(conta, shipmentId);
+        // Prazo oficial do ML (/shipments/{id}/sla) já na entrada, igual ao
+        // Flex (Ricardo, 24/12/2026: "cada pedido faz a conferência de quando
+        // é para entregar"). Antes o ML geral só ganhava esse prazo quando a
+        // reconferência de 10 min passava por ele. Só para pedido ainda no
+        // galpão e fora de Flex/Full (que têm prazo próprio ou não aparecem).
+        // 1 chamada a mais por pedido novo, dentro do mesmo teto de 4s.
+        if (pedido.status !== 'cancelled' && shipmentId
+          && (detalhes.status === 'ready_to_ship' || detalhes.status === 'handling')
+          && detalhes.logisticType !== 'self_service' && detalhes.logisticType !== 'fulfillment') {
+          const sla = await buscarSlaShipment(conta, shipmentId);
+          if (sla && sla.deadline) detalhes.prazo_despacho = sla.deadline;
+        }
         const pedidoMontado = montarPedidoGenerico(conta, pedido, shipmentId, detalhes);
         // ⚠️ TODO: validar contra um pedido cancelado real do ML se o valor
         // exato é "cancelled" (documentado assim na API de Orders) — a API

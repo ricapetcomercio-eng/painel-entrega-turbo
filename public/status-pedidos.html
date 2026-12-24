@@ -382,10 +382,13 @@
     const hoje16h = new Date(`${fmtDiaSP.format(new Date(agora))}T16:00:00-03:00`).getTime();
     return agora < hoje16h ? hoje16h : hoje16h + 24 * 3600000;
   }
-  // Igual a prazoDespachoMl16h do tv.html: dia de envio informado pelo ML, até 16h.
+  // Igual a prazoDespachoMl16h do tv.html: data e hora informadas pelo ML;
+  // só o dia sem hora (meia-noite) vira 16h daquele dia.
+  const FMT_HORA_SP = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   function prazoDespachoMl16h(p) {
     const t = p && p.prazo_despacho ? Date.parse(p.prazo_despacho) : NaN;
     if (Number.isNaN(t)) return null;
+    if (FMT_HORA_SP.format(new Date(t)) !== '00:00:00') return t;
     return new Date(`${fmtDiaSP.format(new Date(t))}T16:00:00-03:00`).getTime();
   }
   function formatarContador(ms) {
