@@ -312,7 +312,9 @@ const diaSp = (iso) => { const t = iso ? Date.parse(iso) : NaN; return Number.is
 // Conferência 1x por dia (só leitura do Turso, nenhuma chamada ao ML):
 // pedidos ML geral que saíram da lista sem bipagem nem cancelamento.
 async function conferirMlSaidosSemBipagem() {
-  const chave = 'entrega_turbo:ml_geral_conferencia_dia';
+  // Chave _v2: roda de novo no mesmo dia em que ganhou o cruzamento com a
+  // bipagem (24/12/2026).
+  const chave = 'entrega_turbo:ml_geral_conferencia_dia_v2';
   const hoje = FMT_DIA_SP_RECHECK.format(new Date());
   if ((await kvGet(chave)) === hoje) return;
   await kvSet(chave, hoje);
@@ -322,6 +324,30 @@ async function conferirMlSaidosSemBipagem() {
     const m = `${l.status_envio || '-'}/${l.status_substatus || '-'}`;
     porMotivo[m] = (porMotivo[m] || 0) + 1;
   }
+  // Cruza com o relatório de bipagem do galpão (bipagem_diaria, mesmo
+  // período, filtro por data com índice): esses pedidos foram bipados e a
+  // marcação não chegou ao painel, ou nem foram bipados? Ricardo, 24/12/2026.
+  let cruzamento = 'bipagem=indisponivel';
+  try {
+    const desde = FMT_DIA_SP_RECHECK.format(new Date(Date.now() - 16 * 24 * 60 * 60 * 1000));
+    const rsBip = await getDb().execute({
+      sql: `SELECT order_id_resolvido, tipo_envio FROM bipagem_diaria WHERE data >= ?`,
+      args: [desde],
+    });
+    const bipados = new Map();
+    let naoResolvidas = 0;
+    for (const r of rsBip.rows) {
+      if (r.order_id_resolvido) bipados.set(String(r.order_id_resolvido), r.tipo_envio || '-');
+      else naoResolvidas += 1;
+    }
+    const achados = linhas.filter((l) => bipados.has(String(l.order_id)));
+    const porTipo = {};
+    for (const l of achados) { const t = bipados.get(String(l.order_id)); porTipo[t] = (porTipo[t] || 0) + 1; }
+    cruzamento = `no_relatorio_bipagem=${achados.length} bipagens_periodo=${rsBip.rows.length} bipagens_sem_resolver=${naoResolvidas} tipo_envio_dos_achados=${JSON.stringify(porTipo)} achados=${achados.slice(0, 15).map((l) => l.order_id).join(',')}`;
+  } catch (err) {
+    cruzamento = `bipagem=erro:${err.message}`;
+  }
+  console.log(`[ml-geral-bipagem] saidos_sem_bipagem=${linhas.length} ${cruzamento}`);
   console.log(`[ml-geral-conferencia] saidos_sem_bipagem=${linhas.length} por_motivo=${JSON.stringify(porMotivo)} pedidos=` +
     linhas.slice(0, 60).map((l) => `${l.order_id}:${l.conta}:${l.status_envio || '-'}/${l.status_substatus || '-'}:criado=${String(l.date_created || '').slice(0, 10)}`).join(','));
 }
