@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compras de fornecedores — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<script src="assets/menu-grupos.js?v=20261224a" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  /* Compras de fornecedores (24/12/2026, pedido do Ricardo, só ele acessa):
+     Contas a Pagar do Omie das categorias de mercadoria/insumo que ele marca,
+     por mês da data da compra, de todos os anos. Dados: lib/comprasOmie.js,
+     rotas ?tipo=compras-* em api/debug.js (super_admin). */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg-page); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 8px 24px; min-height: 64px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hrow h1 { font-size: 1.05rem; font-weight: 700; margin: 0 auto 0 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); }
+  .updated-note { font-size: 11.5px; color: var(--text-secondary); }
+  .alertas { display: flex; flex-direction: column; gap: 10px; }
+  .kpi-row.compras { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .kpi-row.compras { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  #area-tabela { max-height: none; }
+  #f-conta { font: inherit; font-size: 12.5px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  #f-conta:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+  table.anos th, table.anos td { text-align: right; }
+  table.anos th:first-child, table.anos td:first-child { text-align: left; }
+  table.anos tfoot td { font-weight: 800; background: var(--bg-card-2); padding: 12px; font-size: 12.5px; border-top: 1px solid var(--border); }
+  table.anos td.vazio { color: var(--text-secondary); }
+  .cel-btn { font: inherit; color: var(--brand-primary-dark); background: none; border: 0; padding: 2px 4px; border-radius: 6px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .cel-btn:hover { background: var(--brand-primary-light); }
+  .cel-btn:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+  .var { display: block; font-size: 10.5px; font-weight: 600; }
+  .var { color: var(--text-secondary); }
+  .modal.largo { max-width: min(860px, 94vw); width: 860px; max-height: 88vh; display: flex; flex-direction: column; }
+  .modal h3 { margin: 0 0 4px; font-size: 15px; }
+  .modal .dica { margin: 0 0 12px; font-size: 12px; color: var(--text-secondary); }
+  .modal .corpo { overflow: auto; min-height: 0; }
+  .modal table td, .modal table th { white-space: nowrap; }
+  .modal table td.quebra { white-space: normal; min-width: 180px; }
+  .cat-lista { display: flex; flex-direction: column; gap: 2px; }
+  .cat-lista label { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; font-size: 12.5px; cursor: pointer; }
+  .cat-lista label:hover { background: var(--bg-card-2); }
+  .cat-lista input { width: 18px; height: 18px; accent-color: var(--brand-primary); }
+  .cat-lista .nome { flex: 1; }
+  .cat-lista .soma { color: var(--text-secondary); font-size: 11.5px; }
+  .progresso { font-size: 12px; color: var(--text-secondary); }
+  .modal-erro { margin-top: 10px; }
+  @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/status-pedidos.html" data-menu-key="status-pedidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M8 13l2.5 2.5L16 10"/></svg>
+    Status dos Pedidos
+  </a>
+
+  <a class="sidebar-link" href="/vendas.html" data-menu-key="vendas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+    Vendas
+  </a>
+
+  <a class="sidebar-link" href="/lucratividade.html" data-menu-key="lucratividade">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    Lucratividade
+  </a>
+
+  <a class="sidebar-link" href="/indicadores.html" data-menu-key="indicadores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Indicadores Financeiros
+  </a>
+
+  <a class="sidebar-link" href="/metas.html" data-menu-key="metas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+    Metas
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link ativo" href="/compras.html" data-menu-key="compras" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 002 1.6h8.6a2 2 0 002-1.6L22 7H6"/></svg>
+    Compras
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Performance Expedição
+  </a>
+
+  <a class="sidebar-link" href="/meu-estoque.html" data-menu-key="meu-estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+    Meu Estoque
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link" href="/fornecedores.html" data-menu-key="fornecedores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+    Fornecedores
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <a class="sidebar-link" href="/lucro.html" data-menu-key="lucro">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6"/><path d="M12 6.5V8M12 16v1.5"/></svg>
+    Lucro por venda
+  </a>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link" href="/transparencia.html" data-menu-key="transparencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 006 0L5 7z"/><path d="M19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>
+    Transparência Financeira
+  </a>
+
+  <a class="sidebar-link" href="/tv.html" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>Compras de fornecedores<span class="h-sub">Omie · mercadoria e insumo · mês pela data da compra</span></h1>
+    <span class="updated-note" id="atualizado"></span>
+    <select id="f-conta" aria-label="Empresa">
+      <option value="">Ricapet + Thapets</option>
+      <option value="ricapet">Só Ricapet</option>
+      <option value="thapets">Só Thapets</option>
+    </select>
+    <button type="button" class="btn" id="btn-categorias">Categorias que contam</button>
+    <button type="button" class="btn primary" id="btn-buscar">Buscar do Omie</button>
+  </div>
+</header>
+<div class="shell">
+  <div class="alertas" id="alertas" aria-live="polite"></div>
+  <div class="kpi-row compras" id="kpis"><div class="loading-note">Carregando…</div></div>
+  <div class="table-card">
+    <div class="table-card-head">
+      <h3>Compras por mês</h3>
+      <p>Cada coluna é um ano. Clique no valor para ver as compras do mês, por fornecedor. Abaixo do valor, a diferença para o mesmo mês do ano anterior.</p>
+    </div>
+    <div class="table-scroll" id="area-tabela"><div class="loading-note" style="padding: 10px 18px;">Carregando…</div></div>
+  </div>
+</div>
+</div>
+</div>
+
+<div class="modal-backdrop" id="fundo-modal"></div>
+<div class="modal largo" id="modal-mes" role="dialog" aria-modal="true" aria-labelledby="modal-mes-titulo">
+  <h3 id="modal-mes-titulo">Compras do mês</h3>
+  <p class="dica" id="modal-mes-dica"></p>
+  <div class="corpo" id="modal-mes-corpo"></div>
+  <div class="modal-acoes"><button type="button" class="btn" data-fechar>Fechar</button></div>
+</div>
+
+<div class="modal largo" id="modal-cat" role="dialog" aria-modal="true" aria-labelledby="modal-cat-titulo">
+  <h3 id="modal-cat-titulo">Categorias que contam como compra</h3>
+  <p class="dica">Marque as categorias do Omie que são mercadoria e insumo (carpete, madeira, embalagem, produto para revenda…). O que não estiver marcado (aluguel, imposto, salário…) fica fora. Ao lado, quanto cada uma soma em todos os anos.</p>
+  <div class="corpo"><div class="cat-lista" id="cat-lista"></div></div>
+  <div class="alert danger modal-erro" id="modal-cat-erro" role="alert" hidden><div><b>Não salvou</b><p id="modal-cat-erro-txt"></p></div></div>
+  <div class="modal-acoes">
+    <button type="button" class="btn" data-fechar>Cancelar</button>
+    <button type="button" class="btn primary" id="btn-salvar-cat">Salvar</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const sessaoAtual = window.RicapetAuth.sessao;
+  const elNomeUsuario = document.getElementById('sidebarNomeUsuario');
+  const elAvatarUsuario = document.getElementById('sidebarAvatarInicial');
+  if (sessaoAtual && elNomeUsuario && elAvatarUsuario) {
+    elNomeUsuario.textContent = sessaoAtual.nome;
+    elAvatarUsuario.textContent = sessaoAtual.nome.charAt(0).toUpperCase();
+  }
+  const elLinkSair = document.getElementById('linkSair');
+  if (elLinkSair) elLinkSair.addEventListener('click', (ev) => { ev.preventDefault(); window.RicapetAuth.sair(); });
+  window.RicapetAuth.aplicarVisibilidadeMenu();
+
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const BRL0 = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const FMT_HOJE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const NOME_CONTA = { ricapet: 'Ricapet', thapets: 'Thapets' };
+  const fmtDataHora = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const diaBR = (d) => d ? d.split('-').reverse().join('/') : '';
+
+  const estado = { dados: null, buscando: false, progresso: '', erroBusca: '' };
+
+  async function chamar(tipo, corpo, extra) {
+    const tk = (sessaoAtual && sessaoAtual.token) || '';
+    const opcoes = corpo
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tk, sessao: tk, ...corpo }) }
+      : {};
+    const url = '/api/debug?tipo=' + tipo + (corpo ? '' : '&sessao=' + encodeURIComponent(tk)) + (extra || '');
+    const resp = await fetch(url, opcoes);
+    const json = await resp.json().catch(() => ({}));
+    if (resp.status === 403) { window.RicapetAuth.mostrarAcessoNegado(json.error); throw new Error(json.error || 'Sem acesso.'); }
+    if (resp.status === 401) { window.RicapetAuth.sair(); throw new Error('Sessão vencida.'); }
+    if (!resp.ok || json.ok === false) throw new Error(json.error || ('Erro ' + resp.status));
+    return json;
+  }
+
+  const nomeCategoria = (conta, cod) => (estado.dados.categorias[conta] || {})[cod] || ('Categoria ' + cod);
+  const escolhidas = () => new Set(estado.dados.config.categorias || []);
+
+  // { 'AAAA-MM': valor } só das categorias marcadas e da empresa escolhida.
+  function totaisPorMes() {
+    const conta = el('f-conta').value;
+    const sel = escolhidas();
+    const mapa = {};
+    for (const [mes, c, cat, valor] of estado.dados.linhas) {
+      if (conta && c !== conta) continue;
+      if (!sel.has(nomeCategoria(c, cat))) continue;
+      mapa[mes] = (mapa[mes] || 0) + valor;
+    }
+    return mapa;
+  }
+
+  function renderAlertas() {
+    const a = [];
+    const d = estado.dados;
+    if (estado.erroBusca) a.push('<div class="alert danger" role="alert"><div><b>A busca no Omie parou</b><p>' + esc(estado.erroBusca) + '</p></div><button type="button" class="btn" data-acao="buscar">Tentar de novo</button></div>');
+    if (estado.buscando) a.push('<div class="alert info"><div><b>Buscando no Omie…</b><p class="progresso">' + esc(estado.progresso) + ' Pode demorar alguns minutos na primeira vez (todos os anos). Não feche a tela.</p></div></div>');
+    else if (!d.linhas.length) a.push('<div class="alert warning"><div><b>Nenhuma compra carregada ainda</b><p>Clique em <b>Buscar do Omie</b> para trazer as contas a pagar de todos os anos da Ricapet e da Thapets.</p></div><button type="button" class="btn primary" data-acao="buscar">Buscar do Omie</button></div>');
+    else if (!(d.config.categorias || []).length) a.push('<div class="alert warning"><div><b>Escolha as categorias que contam como compra</b><p>O Omie trouxe todas as contas a pagar. Marque só as de mercadoria e insumo para a tela somar.</p></div><button type="button" class="btn primary" data-acao="categorias">Escolher categorias</button></div>');
+    const trunc = Object.entries(d.sync || {}).filter(([, s]) => s && s.truncado).map(([c]) => NOME_CONTA[c]);
+    if (trunc.length) a.push('<div class="alert warning"><div><b>Busca incompleta: ' + esc(trunc.join(' e ')) + '</b><p>O Omie tem mais de 50 mil lançamentos e a busca parou no limite. Os meses mais recentes podem faltar.</p></div></div>');
+    el('alertas').innerHTML = a.join('');
+  }
+
+  function renderAtualizado() {
+    const s = estado.dados.sync || {};
+    const fins = Object.values(s).filter((x) => x && x.fim).map((x) => x.fim).sort();
+    el('atualizado').textContent = fins.length ? 'Buscado do Omie em ' + fmtDataHora(fins[0]) : '';
+  }
+
+  function renderKpis() {
+    const tot = totaisPorMes();
+    const hoje = FMT_HOJE.format(new Date());
+    const ano = Number(hoje.slice(0, 4)); const mes = hoje.slice(0, 7);
+    const mesAnt = (ano - 1) + mes.slice(4);
+    const ateMes = Number(hoje.slice(5, 7));
+    const somaAno = (a, ate) => { let s = 0; for (let m = 1; m <= ate; m++) s += tot[a + '-' + String(m).padStart(2, '0')] || 0; return s; };
+    const kpi = (rotulo, valor, sub) => '<div class="kpi"><div class="kpi-label">' + esc(rotulo) + '</div><div class="kpi-value">' + BRL0.format(valor) + '</div><div class="kpi-sub">' + sub + '</div></div>';
+    const variacao = (atual, antes) => antes ? ((atual >= antes ? '+' : '−') + Math.abs((atual / antes - 1) * 100).toFixed(0).replace('.', ',') + '% vs. ano anterior') : 'sem compras no ano anterior';
+    el('kpis').innerHTML =
+      kpi('Compras em ' + MESES[ateMes - 1].toLowerCase(), tot[mes] || 0, esc(variacao(tot[mes] || 0, tot[mesAnt] || 0))) +
+      kpi(MESES[ateMes - 1] + ' de ' + (ano - 1), tot[mesAnt] || 0, 'mesmo mês do ano passado') +
+      kpi('Ano de ' + ano + ' até agora', somaAno(ano, ateMes), esc(variacao(somaAno(ano, ateMes), somaAno(ano - 1, ateMes)))) +
+      kpi('Ano de ' + (ano - 1) + ' inteiro', somaAno(ano - 1, 12), 'janeiro a dezembro');
+  }
+
+  function renderTabela() {
+    const tot = totaisPorMes();
+    const anos = [...new Set(Object.keys(tot).map((m) => Number(m.slice(0, 4))))].sort();
+    if (!anos.length) {
+      el('area-tabela').innerHTML = '<div class="empty-state"><b>Nada para mostrar</b><p>' + (estado.dados.linhas.length ? 'Nenhuma compra nas categorias marcadas para esta empresa.' : 'Busque os dados do Omie primeiro.') + '</p></div>';
+      return;
+    }
+    let h = '<table class="anos"><thead><tr><th>Mês</th>' + anos.map((a) => '<th>' + a + '</th>').join('') + '</tr></thead><tbody>';
+    for (let m = 1; m <= 12; m++) {
+      const mm = String(m).padStart(2, '0');
+      h += '<tr><td>' + MESES[m - 1] + '</td>' + anos.map((a) => {
+        const v = tot[a + '-' + mm];
+        if (!v) return '<td class="vazio">—</td>';
+        const antes = tot[(a - 1) + '-' + mm];
+        const dif = antes ? (v / antes - 1) * 100 : null;
+        const varTxt = dif == null ? '' : '<span class="var ' + (dif >= 0 ? 'sobe' : 'desce') + '">' + (dif >= 0 ? '+' : '−') + Math.abs(dif).toFixed(0) + '%</span>';
+        return '<td><button type="button" class="cel-btn" data-mes="' + a + '-' + mm + '">' + BRL0.format(v) + '</button>' + varTxt + '</td>';
+      }).join('') + '</tr>';
+    }
+    h += '</tbody><tfoot><tr><td>Total do ano</td>' + anos.map((a) => { let s = 0; for (let m = 1; m <= 12; m++) s += tot[a + '-' + String(m).padStart(2, '0')] || 0; return '<td>' + BRL0.format(s) + '</td>'; }).join('') + '</tr></tfoot></table>';
+    el('area-tabela').innerHTML = h;
+  }
+
+  function renderTudo() { renderAlertas(); renderAtualizado(); renderKpis(); renderTabela(); }
+
+  async function carregar() {
+    try {
+      estado.dados = await chamar('compras-dados');
+      renderTudo();
+    } catch (err) {
+      el('alertas').innerHTML = '<div class="alert danger" role="alert"><div><b>Não foi possível carregar</b><p>' + esc(err.message) + '</p></div><button type="button" class="btn" data-acao="recarregar">Tentar de novo</button></div>';
+      el('kpis').innerHTML = ''; el('area-tabela').innerHTML = '';
+    }
+  }
+
+  async function buscarOmie() {
+    if (estado.buscando) return;
+    estado.buscando = true; estado.erroBusca = ''; el('btn-buscar').disabled = true;
+    try {
+      for (const conta of ['ricapet', 'thapets']) {
+        let r = null;
+        for (let i = 0; i < 300; i++) {
+          r = await chamar('compras-buscar', { conta, recomecar: i === 0 });
+          estado.progresso = NOME_CONTA[conta] + ': ' + (r.etapa === 'paginas' ? 'página ' + r.pagina + ' de ' + (r.total_paginas || '?') : r.etapa === 'nomes' ? 'buscando nomes dos fornecedores (faltam ' + r.nomes_faltando + ')' : 'concluído') + ' · ' + r.titulos + ' lançamentos lidos.';
+          renderAlertas();
+          if (r.pronto) break;
+        }
+        if (!r || !r.pronto) throw new Error('A busca da ' + NOME_CONTA[conta] + ' não terminou. Clique em Buscar do Omie de novo.');
+      }
+    } catch (err) {
+      estado.erroBusca = err.message;
+    } finally {
+      estado.buscando = false; el('btn-buscar').disabled = false;
+      await carregar();
+      if (!estado.erroBusca && estado.dados && !(estado.dados.config.categorias || []).length && estado.dados.linhas.length) abrirCategorias();
+    }
+  }
+
+  let ultimoFoco = null;
+  function abrirModal(id) {
+    ultimoFoco = document.activeElement;
+    el('fundo-modal').classList.add('aberto');
+    el(id).classList.add('aberto');
+    const primeiro = el(id).querySelector('input, button');
+    if (primeiro) setTimeout(() => primeiro.focus(), 30);
+  }
+  function fecharModais() {
+    ['modal-mes', 'modal-cat'].forEach((id) => el(id).classList.remove('aberto'));
+    el('fundo-modal').classList.remove('aberto');
+    if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
+  }
+  el('fundo-modal').addEventListener('click', fecharModais);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharModais(); });
+  document.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', fecharModais));
+
+  function abrirCategorias() {
+    const somas = new Map();
+    for (const [, c, cat, valor] of estado.dados.linhas) {
+      const nome = nomeCategoria(c, cat);
+      somas.set(nome, (somas.get(nome) || 0) + valor);
+    }
+    const sel = escolhidas();
+    const lista = [...somas.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+    el('cat-lista').innerHTML = lista.length
+      ? lista.map(([nome, v]) => '<label><input type="checkbox" value="' + esc(nome) + '"' + (sel.has(nome) ? ' checked' : '') + '><span class="nome">' + esc(nome) + '</span><span class="soma">' + BRL0.format(v) + '</span></label>').join('')
+      : '<div class="empty-state"><p>Busque os dados do Omie primeiro.</p></div>';
+    el('modal-cat-erro').hidden = true;
+    abrirModal('modal-cat');
+  }
+
+  el('btn-salvar-cat').addEventListener('click', async () => {
+    const categorias = [...el('cat-lista').querySelectorAll('input:checked')].map((i) => i.value);
+    el('btn-salvar-cat').disabled = true;
+    try {
+      const r = await chamar('compras-config-set', { categorias });
+      estado.dados.config = r.config;
+      fecharModais(); renderTudo();
+    } catch (err) {
+      el('modal-cat-erro-txt').textContent = err.message; el('modal-cat-erro').hidden = false;
+    } finally { el('btn-salvar-cat').disabled = false; }
+  });
+
+  async function abrirMes(mes) {
+    const [a, m] = mes.split('-');
+    el('modal-mes-titulo').textContent = 'Compras de ' + MESES[Number(m) - 1].toLowerCase() + ' de ' + a;
+    el('modal-mes-dica').textContent = '';
+    el('modal-mes-corpo').innerHTML = '<div class="loading-note">Carregando…</div>';
+    abrirModal('modal-mes');
+    try {
+      const r = await chamar('compras-mes', null, '&mes=' + mes);
+      const conta = el('f-conta').value; const sel = escolhidas();
+      const itens = r.lancamentos.filter((l) => (!conta || l.conta === conta) && sel.has(nomeCategoria(l.conta, l.categoria)));
+      const porForn = new Map();
+      for (const l of itens) { const f = porForn.get(l.fornecedor) || { v: 0, n: 0 }; f.v += l.valor; f.n++; porForn.set(l.fornecedor, f); }
+      const total = itens.reduce((s, l) => s + l.valor, 0);
+      el('modal-mes-dica').textContent = itens.length + ' lançamentos · ' + BRL.format(total) + (conta ? ' · só ' + NOME_CONTA[conta] : ' · Ricapet + Thapets');
+      const forn = [...porForn.entries()].sort((x, y) => y[1].v - x[1].v);
+      let h = '<h4 style="margin:4px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)">Por fornecedor</h4><table><thead><tr><th>Fornecedor</th><th style="text-align:right">Lançamentos</th><th style="text-align:right">Valor</th><th style="text-align:right">% do mês</th></tr></thead><tbody>' +
+        forn.map(([n, f]) => '<tr><td class="quebra">' + esc(n) + '</td><td style="text-align:right">' + f.n + '</td><td style="text-align:right">' + BRL.format(f.v) + '</td><td style="text-align:right">' + (total ? (f.v / total * 100).toFixed(1).replace('.', ',') : '0') + '%</td></tr>').join('') + '</tbody></table>';
+      h += '<h4 style="margin:16px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)">Lançamentos</h4><table><thead><tr><th>Data</th><th>Fornecedor</th><th>Categoria</th><th>Documento</th><th>Parcela</th><th>Empresa</th><th style="text-align:right">Valor</th></tr></thead><tbody>' +
+        itens.map((l) => '<tr><td>' + diaBR(l.dia) + '</td><td class="quebra">' + esc(l.fornecedor) + '</td><td class="quebra">' + esc(nomeCategoria(l.conta, l.categoria)) + '</td><td>' + esc(l.documento || '—') + '</td><td>' + esc(l.parcela || '—') + '</td><td>' + NOME_CONTA[l.conta] + '</td><td style="text-align:right">' + BRL.format(l.valor) + '</td></tr>').join('') + '</tbody></table>';
+      el('modal-mes-corpo').innerHTML = itens.length ? h : '<div class="empty-state"><p>Nenhuma compra neste mês.</p></div>';
+    } catch (err) {
+      el('modal-mes-corpo').innerHTML = '<div class="alert danger" role="alert"><div><b>Não carregou</b><p>' + esc(err.message) + '</p></div></div>';
+    }
+  }
+
+  el('btn-buscar').addEventListener('click', buscarOmie);
+  el('btn-categorias').addEventListener('click', () => { if (estado.dados) abrirCategorias(); });
+  el('f-conta').addEventListener('change', () => { if (estado.dados) { renderKpis(); renderTabela(); } });
+  el('area-tabela').addEventListener('click', (ev) => { const b = ev.target.closest('[data-mes]'); if (b) abrirMes(b.dataset.mes); });
+  el('alertas').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-acao]'); if (!b) return;
+    if (b.dataset.acao === 'buscar') buscarOmie();
+    if (b.dataset.acao === 'categorias') abrirCategorias();
+    if (b.dataset.acao === 'recarregar') carregar();
+  });
+  window.addEventListener('beforeunload', (ev) => { if (estado.buscando) { ev.preventDefault(); ev.returnValue = ''; } });
+  carregar();
+})();
+</script>
+<script>
+// Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma
+// chave de localStorage usada nas outras páginas (ricapet_ordem_menu_sidebar).
+(function () {
+  const CHAVE_ORDEM = 'ricapet_ordem_menu_sidebar_v3';
+  const nav = document.querySelector('.sidebar');
+  const titulo = document.getElementById('tituloPaineis');
+  if (!nav || !titulo) return;
+
+  function coletarUnidades() {
+    const unidades = [];
+    let el = titulo.nextElementSibling;
+    while (el && !el.classList.contains('sidebar-separador') && !el.classList.contains('sidebar-footer')) {
+      if (el.dataset && el.dataset.menuKey) {
+        const unidade = [el];
+        if (el.nextElementSibling && el.nextElementSibling.classList.contains('sidebar-submenu')) {
+          unidade.push(el.nextElementSibling);
+        }
+        unidades.push(unidade);
+        el = unidade[unidade.length - 1].nextElementSibling;
+      } else {
+        el = el.nextElementSibling;
+      }
+    }
+    return unidades;
+  }
+
+  function salvarOrdemAtual() {
+    const chaves = coletarUnidades().map((u) => u[0].dataset.menuKey);
+    localStorage.setItem(CHAVE_ORDEM, JSON.stringify(chaves));
+  }
+
+  function aplicarOrdemSalva() {
+    let ordem;
+    try { ordem = JSON.parse(localStorage.getItem(CHAVE_ORDEM) || '[]'); } catch (e) { ordem = []; }
+    if (!ordem.length) return;
+    const unidades = coletarUnidades();
+    const mapa = new Map(unidades.map((u) => [u[0].dataset.menuKey, u]));
+    const usadas = new Set();
+    let ancora = titulo;
+    ordem.forEach((chave) => {
+      const u = mapa.get(chave);
+      if (!u) return;
+      usadas.add(chave);
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+    unidades.forEach((u) => {
+      if (usadas.has(u[0].dataset.menuKey)) return;
+      u.forEach((elemento) => { ancora.after(elemento); ancora = elemento; });
+    });
+  }
+
+  let arrastando = null;
+
+  function configurarArrasto(u) {
+    const link = u[0];
+    link.addEventListener('dragstart', (e) => {
+      arrastando = u;
+      link.classList.add('arrastando');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    link.addEventListener('dragend', () => {
+      link.classList.remove('arrastando');
+      document.querySelectorAll('.alvo-antes, .alvo-depois').forEach((el) => el.classList.remove('alvo-antes', 'alvo-depois'));
+      arrastando = null;
+    });
+    link.addEventListener('dragover', (e) => {
+      if (!arrastando || arrastando[0] === link) return;
+      e.preventDefault();
+      const rect = link.getBoundingClientRect();
+      const depois = (e.clientY - rect.top) > rect.height / 2;
+      link.classList.toggle('alvo-antes', !depois);
+      link.classList.toggle('alvo-depois', depois);
+    });
+    link.addEventListener('dragleave', () => link.classList.remove('alvo-antes', 'alvo-depois'));
+    link.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const eraDepois = link.classList.contains('alvo-depois');
+      link.classList.remove('alvo-antes', 'alvo-depois');
+      if (!arrastando || arrastando[0] === link) return;
+      const ref = eraDepois ? u[u.length - 1].nextElementSibling : link;
+      arrastando.forEach((elemento) => link.parentNode.insertBefore(elemento, ref));
+      salvarOrdemAtual();
+    });
+  }
+
+  nav.addEventListener('click', (e) => {
+    if (!nav.classList.contains('modo-edicao')) return;
+    if (e.target.closest('.sidebar-link[data-menu-key]')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+
+  window.alternarEdicaoMenu = function () {
+    const btn = document.getElementById('btnEditarMenu');
+    const emEdicao = nav.classList.toggle('modo-edicao');
+    btn.textContent = emEdicao ? '✓' : '✎';
+    btn.classList.toggle('ativo', emEdicao);
+    btn.title = emEdicao ? 'Concluir edição do menu' : 'Reordenar menu';
+    coletarUnidades().forEach((u) => { u[0].draggable = emEdicao; });
+  };
+
+  aplicarOrdemSalva();
+  coletarUnidades().forEach(configurarArrasto);
+})();
+</script>
+</body>
+</html>

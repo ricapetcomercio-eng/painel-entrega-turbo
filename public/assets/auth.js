@@ -191,7 +191,7 @@
   function aplicarVisibilidadeMenu() {
     document.querySelectorAll('[data-menu-key]').forEach((el) => {
       const pagina = PERMISSAO_DO_LINK[el.dataset.menuKey] || el.dataset.menuKey;
-      if (pagina === 'acessos') { el.style.display = sessao && sessao.super_admin ? '' : 'none'; return; }
+      if (pagina === 'acessos' || pagina === 'compras') { el.style.display = sessao && sessao.super_admin ? '' : 'none'; return; }
       if (!possuiAcesso(pagina)) el.style.display = 'none';
     });
   }
