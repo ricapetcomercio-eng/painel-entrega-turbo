@@ -624,7 +624,8 @@ function etapaDoPedido(p) {
 // bipagem_diaria — o relatório que o checkout_bipagem.py (RobotOmie) envia,
 // ligado ao pedido do marketplace por order_id_resolvido (preenchido pelo
 // botão "Resolver pendentes" da Expedição). Pedido sem relatório ainda ou não
-// resolvido fica sem nome. Filtra pela coluna `data` (AAAA-MM-DD, com índice),
+// resolvido fica sem nome. Filtra por bipado_em_ts (com índice; a coluna `data`
+// vem do robô como DD/MM/AAAA e não serve para intervalo, 24/12/2026),
 // do 1º dia do período até alguns dias depois (bipagem costuma vir depois da
 // venda), nunca além de hoje — sem varrer a tabela (Restrição de design nº 2).
 const DIAS_DEPOIS_BIPAGEM_STATUS = 5;
@@ -634,8 +635,11 @@ async function buscarQuemBipou(db, de, ate, hoje) {
   try {
     const rs = await db.execute({
       sql: `SELECT order_id_resolvido, bipado_por, bipado_em_ts FROM bipagem_diaria
-            WHERE data >= ? AND data <= ? AND order_id_resolvido IS NOT NULL AND bipado_por IS NOT NULL`,
-      args: [de, fim < de ? de : fim],
+            WHERE bipado_em_ts BETWEEN ? AND ? AND order_id_resolvido IS NOT NULL AND bipado_por IS NOT NULL`,
+      args: [
+        Math.floor(Date.parse(`${de}T00:00:00${OFFSET_LOJA}`) / 1000),
+        Math.floor(Date.parse(`${somarDias(fim < de ? de : fim, 1)}T00:00:00${OFFSET_LOJA}`) / 1000) - 1,
+      ],
     });
     rs.rows.forEach((r) => {
       const id = String(r.order_id_resolvido);

@@ -1031,6 +1031,17 @@ n_id_pedido (codigo_pedido da Omie)
   no dashboard continua contando essas linhas normalmente (ainda não
   entraram no cruzamento) — só param de ser retentadas automaticamente.
 
+- **Correções de 24/12/2026** (log `[bipagem-resolver]`, 1x/hora, mostra o
+  resultado da rodada e a situação das bipagens dos últimos 16 dias):
+  - `bipagem_diaria.data` vem do robô como **DD/MM/AAAA**, então filtro de
+    intervalo por ela pegava dias errados (só 21-31 de cada mês). Filtro por
+    período usa `bipado_em_ts` (segundos), com índice `idx_bipagem_diaria_ts`
+    (`garantirIndiceBipagemTs`). Afetava "Quem bipou" do Status dos Pedidos e
+    a conferência `[ml-geral-bipagem]`.
+  - Em pedido ML recente o Omie traz o número do **pedido** (2000…) no lugar
+    do envio, e `/shipments` dá 404: o resolvedor confere em `/orders/{id}` e
+    usa esse número (1 chamada a mais só no 404).
+
 ### Devoluções e reclamações na tela de Bipagem (set/2026)
 
 `bipagem.html` tem uma tabela unificada no rodapé ("Devoluções e
