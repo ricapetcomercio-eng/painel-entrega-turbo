@@ -31,7 +31,7 @@ const { SELLER_IDS } = require('../lib/mlOrders');
 const { coletarPedidosTurbo, reverificarPedidoTurbo } = require('../lib/shopeeOrders');
 const { buscarPedidosPeriodo: buscarPedidosPeriodoShopee, buscarDetalhesCompletos: buscarDetalhesCompletosShopee, montarPedidoGenericoShopee } = require('../lib/shopeeOrders');
 const { LOJAS: LOJAS_SHOPEE } = require('../lib/shopeeAuth');
-const { buscarPedidosPeriodo, verificarFlex, montarPedidoFlex, reverificarStatusPedido } = require('../lib/mlFlexOrders');
+const { buscarPedidosPeriodo, verificarFlex, montarPedidoFlex, reverificarStatusPedido, buscarSlaShipment } = require('../lib/mlFlexOrders');
 const { registrarHistoricoFlex, listarRecentes, listarColetadosSemEntrega } = require('../lib/historicoFlex');
 const { registrarHistoricoTurboLive, listarRecentesTurbo } = require('../lib/historicoTurboLive');
 const { buscarDetalhesShipment, buscarPedidoPorId, montarPedidoGenerico } = require('../lib/mlAllOrders');
@@ -306,6 +306,8 @@ async function coletarNovosParaHistoricoTodos(conta, erros) {
 // + shipment, quando ainda não cancelado) — mesmo orçamento de tempo (4s),
 // só processa menos pedidos por ciclo se a fila for grande.
 const TEMPO_MAXIMO_ML_TODOS_RECHECK_MS = 4000;
+const FMT_DIA_SP_RECHECK = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+const diaSp = (iso) => { const t = iso ? Date.parse(iso) : NaN; return Number.isNaN(t) ? null : FMT_DIA_SP_RECHECK.format(new Date(t)); };
 
 async function reverificarPendentesMlTodos(erros) {
   try {
@@ -322,6 +324,12 @@ async function reverificarPendentesMlTodos(erros) {
     if (inicioRodizio >= comData.length) inicioRodizio = 0;
     const pendentes = semData.concat(comData.slice(inicioRodizio), comData.slice(0, inicioRodizio));
 
+    // Prazo oficial do ML (/shipments/{id}/sla), o mesmo do Flex: é a data
+    // que a tela do vendedor mostra ("Leve o pacote à agência segunda-feira").
+    // estimated_handling_limit sozinho dava hoje para pedido que o ML manda
+    // levar depois do feriado (Ricardo, 24/12/2026). 1 chamada a mais por
+    // pedido ainda no galpão, dentro do mesmo teto de 4s.
+    const slaStats = { consultados: 0, com_sla: 0, mudou_dia: 0, exemplos: [] };
     const { resultados, processados } = await processarEmLotes(pendentes, TEMPO_MAXIMO_ML_TODOS_RECHECK_MS, async (pedido) => {
       try {
         // Reconfere o PEDIDO em si primeiro (não só o shipment) — um pedido
@@ -340,6 +348,21 @@ async function reverificarPendentesMlTodos(erros) {
         const horasAteEntrega = detalhes.entregue_em
           ? (new Date(detalhes.entregue_em).getTime() - dataVenda) / (60 * 60 * 1000)
           : null;
+        let prazoDespacho = detalhes.prazo_despacho || pedido.prazo_despacho || null;
+        const statusAgora = detalhes.status || pedido.status_envio;
+        if (statusAgora === 'ready_to_ship' || statusAgora === 'handling') {
+          slaStats.consultados += 1;
+          const sla = await buscarSlaShipment(pedido.conta, pedido.shipment_id);
+          if (sla && sla.deadline) {
+            slaStats.com_sla += 1;
+            const diaAntes = diaSp(prazoDespacho);
+            if (diaAntes !== diaSp(sla.deadline)) slaStats.mudou_dia += 1;
+            if (slaStats.exemplos.length < 3) {
+              slaStats.exemplos.push(`${pedido.order_id}:${detalhes.substatus || '-'}:limite=${diaAntes || '-'}:sla=${diaSp(sla.deadline)}`);
+            }
+            prazoDespacho = sla.deadline;
+          }
+        }
         let atrasado = null;
         const prazoAtual = detalhes.prazo_entrega || pedido.prazo_entrega;
         if (prazoAtual) {
@@ -373,7 +396,7 @@ async function reverificarPendentesMlTodos(erros) {
           entregue_em: detalhes.entregue_em || pedido.entregue_em || null,
           horas_ate_entrega: horasAteEntrega,
           prazo_entrega: prazoAtual || null,
-          prazo_despacho: detalhes.prazo_despacho || pedido.prazo_despacho || null,
+          prazo_despacho: prazoDespacho,
           atrasado,
         };
       } catch (err) {
@@ -389,7 +412,7 @@ async function reverificarPendentesMlTodos(erros) {
       const andouNoRodizio = Math.max(0, processados - semData.length);
       await kvSet(chaveRodizio, (inicioRodizio + andouNoRodizio) % comData.length);
     }
-    console.log(`[ml-geral-recheck] pendentes=${todosPendentes.length} sem_data=${semData.length} reconferidos=${processados} com_data_agora=${resultados.filter((r) => r.prazo_despacho).length}`);
+    console.log(`[ml-geral-recheck] pendentes=${todosPendentes.length} sem_data=${semData.length} reconferidos=${processados} com_data_agora=${resultados.filter((r) => r.prazo_despacho).length} sla_consultados=${slaStats.consultados} sla_com_data=${slaStats.com_sla} sla_mudou_dia=${slaStats.mudou_dia} exemplos=${slaStats.exemplos.join(',')}`);
   } catch (err) {
     erros.push({ fonte: 'ml_todos_recheck_geral', mensagem: err.message });
   }
