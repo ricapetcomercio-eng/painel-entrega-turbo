@@ -37,7 +37,7 @@ const { registrarHistoricoTurboLive, listarRecentesTurbo } = require('../lib/his
 const { buscarDetalhesShipment, buscarPedidoPorId, montarPedidoGenerico } = require('../lib/mlAllOrders');
 const { buscarClaimsClassificadosPeriodo } = require('../lib/mlClaims');
 const { buscarDevolucoesPorPedido: buscarDevolucoesShopeePorPedido } = require('../lib/shopeeReturns');
-const { listarBipadosSemEntrega, registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos } = require('../lib/historicoTodos');
+const { listarBipadosSemEntrega, registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos, listarMlSaidosSemBipagem, STATUS_SUBSTATUS_JA_DESPACHADO } = require('../lib/historicoTodos');
 const { enviarBalancoMensalSeNecessario } = require('../lib/estoqueSaldo');
 const { coletarProjecaoFinanceira } = require('../lib/mpProjecao');
 const { coletarProjecaoFinanceiraShopee } = require('../lib/shopeeProjecao');
@@ -309,6 +309,23 @@ const TEMPO_MAXIMO_ML_TODOS_RECHECK_MS = 4000;
 const FMT_DIA_SP_RECHECK = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
 const diaSp = (iso) => { const t = iso ? Date.parse(iso) : NaN; return Number.isNaN(t) ? null : FMT_DIA_SP_RECHECK.format(new Date(t)); };
 
+// Conferência 1x por dia (só leitura do Turso, nenhuma chamada ao ML):
+// pedidos ML geral que saíram da lista sem bipagem nem cancelamento.
+async function conferirMlSaidosSemBipagem() {
+  const chave = 'entrega_turbo:ml_geral_conferencia_dia';
+  const hoje = FMT_DIA_SP_RECHECK.format(new Date());
+  if ((await kvGet(chave)) === hoje) return;
+  await kvSet(chave, hoje);
+  const linhas = await listarMlSaidosSemBipagem();
+  const porMotivo = {};
+  for (const l of linhas) {
+    const m = `${l.status_envio || '-'}/${l.status_substatus || '-'}`;
+    porMotivo[m] = (porMotivo[m] || 0) + 1;
+  }
+  console.log(`[ml-geral-conferencia] saidos_sem_bipagem=${linhas.length} por_motivo=${JSON.stringify(porMotivo)} pedidos=` +
+    linhas.slice(0, 60).map((l) => `${l.order_id}:${l.conta}:${l.status_envio || '-'}/${l.status_substatus || '-'}:criado=${String(l.date_created || '').slice(0, 10)}`).join(','));
+}
+
 async function reverificarPendentesMlTodos(erros) {
   try {
     const todosPendentes = (await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS)).filter((p) => p.shipment_id);
@@ -407,6 +424,15 @@ async function reverificarPendentesMlTodos(erros) {
 
     if (resultados.length > 0) {
       await registrarHistoricoTodos(resultados);
+    }
+    // Quem saiu da lista nesta rodada e por quê (Ricardo, 24/12/2026: o ML
+    // geral caiu sem nenhum despacho no dia). Só log, sem chamada nova.
+    const saidas = resultados.filter((r) => r.cancelado
+      || !['pending', 'handling', 'ready_to_ship'].includes(r.status_envio)
+      || STATUS_SUBSTATUS_JA_DESPACHADO.includes(r.status_substatus));
+    if (saidas.length > 0) {
+      console.log(`[ml-geral-saiu] qtd=${saidas.length} ` + saidas.slice(0, 40)
+        .map((r) => `${r.order_id}:${r.conta}:${r.cancelado ? 'cancelado' : `${r.status_envio || '-'}/${r.status_substatus || '-'}`}`).join(','));
     }
     if (comData.length > 0) {
       const andouNoRodizio = Math.max(0, processados - semData.length);
@@ -1081,6 +1107,7 @@ module.exports = async (req, res) => {
         await coletarNovosParaHistoricoTodos(conta, erros);
       }
       await reverificarPendentesMlTodos(erros);
+      try { await conferirMlSaidosSemBipagem(); } catch (err) { erros.push({ fonte: 'ml_geral_conferencia', mensagem: err.message }); }
 
       // Snapshot de TODOS os pedidos ML ainda aguardando despacho (qualquer
       // forma de entrega, não só Flex) — equivalente ao
