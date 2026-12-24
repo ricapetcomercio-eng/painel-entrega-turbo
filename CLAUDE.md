@@ -1140,6 +1140,14 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   `etiquetaAindaNaoLiberada` em `lib/historicoTodos.js`) sai da lista da TV,
   mas continua na reconferência de 10 min: quando o ML liberar a etiqueta,
   volta sozinho. O snapshot guarda quantos ficaram de fora (`etiqueta_futura`).
+- Na reconferência de 10 min, pedido ainda no galpão (`ready_to_ship`/
+  `handling`) busca também o prazo oficial do ML (`/shipments/{id}/sla`,
+  `buscarSlaShipment`, o mesmo do Flex) e ele passa a valer como
+  `prazo_despacho`. Motivo: `estimated_handling_limit` dava "hoje" para
+  pedido que a tela do ML mandava levar "segunda-feira" (feriado de Natal;
+  Ricardo, 24/12/2026). 1 chamada a mais por pedido, mesmo teto de 4s. O log
+  `[ml-geral-recheck]` mostra `sla_consultados`/`sla_com_data`/`sla_mudou_dia`
+  e até 3 exemplos (pedido:substatus:limite=dia:sla=dia).
 - Sem data do ML e `status_substatus = 'invoice_pending'` ("Informe a NF-e
   já emitida"): o ML só dá o dia de envio depois da nota. A TV mostra o card
   sem relógio, "📄 Falta enviar NF-e", no fim da fila, fora de críticos e
