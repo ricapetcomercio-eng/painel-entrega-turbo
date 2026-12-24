@@ -1664,8 +1664,9 @@ há cálculo de adicional noturno implementado.
 **Sessão do painel vale o dia inteiro (dez/2026, pedido do Ricardo)**: o
 login não expira mais por 4h de inatividade; vale até virar o dia no fuso de
 São Paulo (`sessaoDoDiaDeHoje` em `lib/pontoAuth.js`, repetido em
-`assets/auth.js` e `login.html`). Continua em `sessionStorage`: fechar a aba
-ainda pede o PIN de novo.
+`assets/auth.js` e `login.html`). Desde 24/12/2026 (Ricardo) fica em
+`localStorage`: vale em todas as abas do navegador até virar o dia; fechar a
+aba não pede mais o PIN. "Sair" desloga todas as abas.
 
 Além da flag `admin` (que sozinha sempre controlou 100% do acesso ao login
 do painel — quem não tem `admin = 1` nem consegue entrar, só bate ponto),
