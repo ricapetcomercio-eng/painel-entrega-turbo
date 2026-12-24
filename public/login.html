@@ -109,10 +109,9 @@
 <script>
   const CHAVE_SESSAO = 'ricapet_sessao';
 
-  // sessionStorage (não localStorage): a sessão só vale enquanto a aba
-  // ficar aberta. Fechou o navegador/aba, a próxima visita ao link cai
-  // aqui de novo, com o formulário em branco (nome e PIN sempre pedidos
-  // de novo, sem mostrar quem logou da última vez).
+  // localStorage desde 24/12/2026 (Ricardo): o login vale em todas as abas
+  // do navegador até virar o dia em SP; depois disso cai aqui de novo, com
+  // o formulário em branco.
   //
   // Mesma duração/checagem de assets/auth.js e lib/pontoAuth.js
   // (DURACAO_INATIVIDADE_MS, 4h) -- duplicada aqui porque este arquivo
@@ -124,7 +123,7 @@
   // existe pra fechar.
   function sessaoValidaEAtiva() {
     try {
-      const sessao = JSON.parse(sessionStorage.getItem(CHAVE_SESSAO) || 'null');
+      const sessao = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null');
       if (!sessao || !sessao.token) return false;
       const payload = String(sessao.token).split('.')[0];
       const emissao = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).emissao;
@@ -210,7 +209,7 @@
   }
 
   function irParaDestino() {
-    const sessao = JSON.parse(sessionStorage.getItem(CHAVE_SESSAO) || 'null') || {};
+    const sessao = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null') || {};
     const redirect = new URLSearchParams(location.search).get('redirect');
     if (redirect) {
       const destino = decodeURIComponent(redirect);
@@ -238,7 +237,7 @@
   // Chamado só depois de PAGINA_PARA_URL/ORDEM_FALLBACK/PAGINAS_DESATIVADAS
   // existirem (const antes da declaração dá erro e a página travava no login).
   if (sessaoValidaEAtiva()) irParaDestino();
-  else sessionStorage.removeItem(CHAVE_SESSAO);
+  else localStorage.removeItem(CHAVE_SESSAO);
 
   const form = document.getElementById('formLogin');
   const btnEntrar = document.getElementById('btnEntrar');
@@ -263,7 +262,7 @@
       const dados = await resp.json().catch(() => ({}));
       if (!resp.ok || dados.ok === false) throw new Error(dados.error || 'Falha ao entrar.');
       if (!dados.admin) throw new Error('Seu usuário não tem acesso a este painel.');
-      sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify({
+      localStorage.setItem(CHAVE_SESSAO, JSON.stringify({
         token: dados.token, nome: dados.nome, super_admin: !!dados.super_admin, paginas: dados.paginas || [],
       }));
       irParaDestino();

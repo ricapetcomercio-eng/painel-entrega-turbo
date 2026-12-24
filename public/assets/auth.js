@@ -10,12 +10,12 @@
 (function () {
   const CHAVE_SESSAO = 'ricapet_sessao';
 
-  // sessionStorage (não localStorage) de propósito: a sessão dura só
-  // enquanto a aba/janela do navegador estiver aberta -- fechou, precisa
-  // logar de novo. Evita ficar logado indefinidamente num computador
-  // compartilhado (ex.: o link fixo na barra de tarefas do galpão).
+  // localStorage desde 24/12/2026 (Ricardo: "já estou logado em outra aba,
+  // não precisa pedir senha de novo"): o login vale em todas as abas do
+  // navegador até virar o dia em SP (tokenExpirado / lib/pontoAuth.js).
+  // Antes era sessionStorage, que pedia o PIN em cada aba nova.
   function lerSessao() {
-    try { return JSON.parse(sessionStorage.getItem(CHAVE_SESSAO) || 'null'); } catch { return null; }
+    try { return JSON.parse(localStorage.getItem(CHAVE_SESSAO) || 'null'); } catch { return null; }
   }
 
   // Mesma duração de lib/pontoAuth.js (DURACAO_INATIVIDADE_MS) -- duplicada
@@ -81,7 +81,7 @@
 
   let sessao = lerSessao();
   if (sessao && sessao.token && tokenExpirado(sessao.token)) {
-    sessionStorage.removeItem(CHAVE_SESSAO);
+    localStorage.removeItem(CHAVE_SESSAO);
     sessao = null;
   }
 
@@ -132,7 +132,7 @@
       xhr.send(JSON.stringify({ token: tokenPortal, pagina: PAGINA_POR_ARQUIVO[arquivo] }));
       const dados = JSON.parse(xhr.responseText || '{}');
       if (xhr.status < 200 || xhr.status >= 300 || dados.ok === false) throw new Error(dados.error || 'Sem acesso.');
-      sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify({
+      localStorage.setItem(CHAVE_SESSAO, JSON.stringify({
         token: dados.token, nome: dados.nome, super_admin: !!dados.super_admin, paginas: dados.paginas || [],
       }));
       location.replace(location.pathname); // recarrega já sem o ?pt= na barra, com a sessão pronta
@@ -167,7 +167,7 @@
 
   function sair() {
     if (sessao && sessao.token) registrarEventoSessao('logout', sessao.token);
-    sessionStorage.removeItem(CHAVE_SESSAO);
+    localStorage.removeItem(CHAVE_SESSAO);
     location.href = '/login.html';
   }
 
@@ -257,7 +257,7 @@
         // estoque.html) continuam enxergando o token renovado nas
         // próximas chamadas, sem precisar reler window.RicapetAuth.sessao.
         sessao.token = dados.token;
-        sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessao));
+        localStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessao));
         ultimaRenovacao = Date.now();
       }
     } catch (e) { /* rede falhou -- tenta de novo no próximo ciclo, não desloga por causa disso */ }
@@ -344,7 +344,7 @@
         sessao.nome = dados.nome;
         sessao.super_admin = !!dados.super_admin;
         sessao.paginas = dados.paginas || [];
-        sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessao));
+        localStorage.setItem(CHAVE_SESSAO, JSON.stringify(sessao));
         ultimaAtividade = Date.now();
         ultimaAtividadeConsiderada = ultimaAtividade;
         ultimaRenovacao = Date.now();
