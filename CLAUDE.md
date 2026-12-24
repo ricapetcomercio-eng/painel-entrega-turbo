@@ -1135,7 +1135,8 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
 - TV e Status dos Pedidos: ML geral vence às 16h do dia informado pelo ML
   (`prazoDespachoMl16h`); dia futuro fica apagado como "dia seguinte", dia
   passado é atraso. Sem a data, segue a regra antiga (próximo 16h).
-- Etiqueta ainda não liberada (`status_substatus = 'buffered'`,
+- Etiqueta ainda não liberada (`status_substatus = 'buffered'` **ou**
+  `prazo_despacho` num dia depois de hoje, fuso de SP;
   `etiquetaAindaNaoLiberada` em `lib/historicoTodos.js`) sai da lista da TV,
   mas continua na reconferência de 10 min: quando o ML liberar a etiqueta,
   volta sozinho. O snapshot guarda quantos ficaram de fora (`etiqueta_futura`).
