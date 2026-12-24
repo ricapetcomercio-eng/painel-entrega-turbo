@@ -1144,6 +1144,10 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   `etiquetaAindaNaoLiberada` em `lib/historicoTodos.js`) sai da lista da TV,
   mas continua na reconferência de 10 min: quando o ML liberar a etiqueta,
   volta sozinho. O snapshot guarda quantos ficaram de fora (`etiqueta_futura`).
+  A TV mostra esse número num aviso abaixo de "Pedidos em aberto" ("📅 N
+  pedidos ML para os próximos dias", com os 4 primeiros dias;
+  `etiqueta_futura_por_dia`), só com ML geral visível (Ricardo, 24/12/2026:
+  "sumiram todos do painel").
 - Na reconferência de 10 min, pedido ainda no galpão (`ready_to_ship`/
   `handling`) busca também o prazo oficial do ML (`/shipments/{id}/sla`,
   `buscarSlaShipment`, o mesmo do Flex) e ele passa a valer como

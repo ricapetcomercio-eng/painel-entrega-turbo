@@ -281,6 +281,15 @@
   }
   .secao-titulo .dica { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 17px; }
 
+  /* Pedidos ML com data de envio futura (escondidos até o dia): só o aviso. */
+  .aviso-futuros {
+    position: relative; z-index: 1; margin: 8px 24px 0; padding: 8px 14px; border-radius: 10px;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+    color: var(--text); font-size: 19px; font-weight: 600;
+  }
+  .aviso-futuros .n { color: var(--ml-geral); font-weight: 800; }
+  .aviso-futuros .dias { color: var(--muted); font-weight: 500; }
+
   /* TV menor (1366x768): topo mais compacto pra sobrar altura pros cards. */
   @media (max-width: 1500px) {
     .header { padding: 6px 18px; }
@@ -358,6 +367,7 @@
   </div>
 
   <div class="secao-titulo">Pedidos em aberto <span class="dica">· atrasados, depois Turbo, depois o mais urgente</span></div>
+  <div class="aviso-futuros" id="mlFuturos" hidden></div>
   <div class="area-cards" id="areaCards"></div>
 
   <div class="secao-titulo">Coletados hoje</div>
@@ -537,6 +547,7 @@
     mostrarMlTodos = !mostrarMlTodos;
     try { localStorage.setItem('tv_mostrar_ml_todos', mostrarMlTodos ? '1' : '0'); } catch (e) {}
     aplicarVisibilidadeMlTodos();
+    renderizarFuturos();
   }
 
   // ================= FORMATAÇÃO =================
@@ -639,6 +650,27 @@
   // Pedido do dono do projeto (out/2026): "total de atraso que tivemos na
   // semana" - soma pré-calculada no servidor (ver lib/atrasoSemanal.js),
   // lida direto do payload de /api/dashboard-data, sem cálculo aqui.
+  // Pedidos ML com data de envio do ML num dia futuro (fora da lista até o dia,
+  // ver etiquetaAindaNaoLiberada). Ricardo, 24/12/2026: mostrar quantos são.
+  let mlFuturos = { total: 0, porDia: {} };
+  const FMT_DIA_SEMANA_FUT = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+  function renderizarFuturos() {
+    const el = document.getElementById('mlFuturos');
+    if (!el) return;
+    if (!mostrarMlTodos || !mlFuturos.total) { el.hidden = true; return; }
+    const dias = Object.entries(mlFuturos.porDia || {}).filter(([d]) => d !== 'sem_data').sort((a, b) => a[0].localeCompare(b[0]));
+    const semData = (mlFuturos.porDia || {}).sem_data || 0;
+    const partes = dias.slice(0, 4).map(([d, n]) => {
+      const [a, m, dd] = d.split('-').map(Number);
+      return FMT_DIA_SEMANA_FUT.format(new Date(Date.UTC(a, m - 1, dd, 12))).replace('.', '') + ': ' + n;
+    });
+    if (dias.length > 4) partes.push('+' + (dias.length - 4) + ' dias');
+    if (semData) partes.push('sem data do ML: ' + semData);
+    el.innerHTML = '📅 <span class="n">' + mlFuturos.total + '</span> ' + (mlFuturos.total === 1 ? 'pedido ML' : 'pedidos ML') +
+      ' para os próximos dias, fora da lista até o dia de envio' + (partes.length ? ' <span class="dias">· ' + partes.join(' · ') + '</span>' : '');
+    el.hidden = false;
+  }
+
   let atrasoSemanaAtual = null;
   let estadoAnterior = {}; // id -> { zona, status } — para detectar mudanças e disparar sons
   // Só a 1ª leitura depois de abrir a TV fica sem som (senão todo pedido
@@ -1102,8 +1134,10 @@
       detectarEventosSonoros(novosCards);
       cardsAtuais = novosCards;
       atrasoSemanaAtual = dados.atrasoSemana || null;
+      mlFuturos = { total: Number(dados.mlTodosFuturos) || 0, porDia: dados.mlTodosFuturosPorDia || {} };
       coletaFlexEm = dados.atualizado_em_flex || coletaFlexEm;
       renderizarCards();
+      renderizarFuturos();
       atualizarAvisoColeta();
 
       document.getElementById('pontoConexao').style.background = 'var(--verde)';
