@@ -1151,6 +1151,9 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   `[ml-geral-conferencia]` 1x por dia lista pedidos ML dos últimos 15 dias que
   saíram sem bipagem nem cancelamento (`listarMlSaidosSemBipagem`). Só leitura,
   sem chamada nova ao ML.
+  Junto, `[ml-geral-bipagem]` cruza esses pedidos com o relatório de bipagem
+  (`bipagem_diaria.order_id_resolvido`, últimos 16 dias): mostra se foram
+  bipados no galpão e a marcação não chegou ao painel, ou se não há bipagem.
 - Na reconferência de 10 min, pedido ainda no galpão (`ready_to_ship`/
   `handling`) busca também o prazo oficial do ML (`/shipments/{id}/sla`,
   `buscarSlaShipment`, o mesmo do Flex) e ele passa a valer como
