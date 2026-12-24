@@ -37,7 +37,7 @@ const { registrarHistoricoTurboLive, listarRecentesTurbo } = require('../lib/his
 const { buscarDetalhesShipment, buscarPedidoPorId, montarPedidoGenerico } = require('../lib/mlAllOrders');
 const { buscarClaimsClassificadosPeriodo } = require('../lib/mlClaims');
 const { buscarDevolucoesPorPedido: buscarDevolucoesShopeePorPedido } = require('../lib/shopeeReturns');
-const { listarBipadosSemEntrega, registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos } = require('../lib/historicoTodos');
+const { listarBipadosSemEntrega, registrarHistoricoTodos, marcarDevolucao, marcarReclamacao, listarShopeeAguardando, listarShopeePendentesParaReverificar, listarMlAguardando, listarColetadosHojeTodos, etiquetaAindaNaoLiberada } = require('../lib/historicoTodos');
 const { enviarBalancoMensalSeNecessario } = require('../lib/estoqueSaldo');
 const { coletarProjecaoFinanceira } = require('../lib/mpProjecao');
 const { coletarProjecaoFinanceiraShopee } = require('../lib/shopeeProjecao');
@@ -362,6 +362,7 @@ async function reverificarPendentesMlTodos(erros) {
           entregue_em: detalhes.entregue_em || pedido.entregue_em || null,
           horas_ate_entrega: horasAteEntrega,
           prazo_entrega: prazoAtual || null,
+          prazo_despacho: detalhes.prazo_despacho || pedido.prazo_despacho || null,
           atrasado,
         };
       } catch (err) {
@@ -1049,12 +1050,16 @@ module.exports = async (req, res) => {
       // Reaproveita o histórico que o loop acima acabou de atualizar, sem
       // nenhuma chamada de API nova.
       try {
-        const pedidosMlAguardando = await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS);
+        // Etiqueta ainda não liberada pelo ML ("Para enviar no dia X") fica
+        // fora da TV até o dia (ver etiquetaAindaNaoLiberada).
+        const todosMlAguardando = await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS);
+        const pedidosMlAguardando = todosMlAguardando.filter((p) => !etiquetaAindaNaoLiberada(p));
         const mlColetadosHoje = await listarColetadosHojeTodos('mercado_livre');
         await kvSet('entrega_turbo:ultima_coleta_ml_todos', {
           atualizado_em: new Date().toISOString(),
           pedidos: pedidosMlAguardando,
           total: pedidosMlAguardando.length,
+          etiqueta_futura: todosMlAguardando.length - pedidosMlAguardando.length,
           coletados_hoje: mlColetadosHoje,
         });
       } catch (err) {

@@ -1118,6 +1118,28 @@ Faixa no topo da `tv.html` quando a última coleta do Flex tem 15 min ou mais
 (amarela) ou 30 min ou mais (vermelha), só seg-sáb das 6h às 18h de Brasília,
 contando a partir das 6h. Não avisa ninguém fora da TV (issue #230).
 
+## "ML geral" da TV segue a data de envio do ML (24/12/2026)
+
+Ricardo, 24/12/2026: a TV mostrava 119 pedidos ML geral "vencendo hoje às
+16h" enquanto o app do ML tinha 5 para enviar. Eram pedidos com "Para enviar
+no dia 30 de dezembro / 4 de janeiro" (envio padrão, etiqueta adiada pelo ML).
+Decisões dele: **esconder até o dia** esses pedidos e **todo pedido seguir a
+data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
+
+- `buscarDetalhesShipment` (`lib/mlAllOrders.js`) guarda `prazo_despacho`
+  (`estimated_handling_limit` / `buffering` de `shipping_option` ou
+  `lead_time`, vale a mais tarde), sem chamada nova. Coluna
+  `historico_todos.prazo_despacho`, criada sozinha na 1ª gravação; gravação
+  sem a data não apaga a que existe. Campos da documentação do ML, **ainda não
+  conferidos com resposta real**.
+- TV e Status dos Pedidos: ML geral vence às 16h do dia informado pelo ML
+  (`prazoDespachoMl16h`); dia futuro fica apagado como "dia seguinte", dia
+  passado é atraso. Sem a data, segue a regra antiga (próximo 16h).
+- Etiqueta ainda não liberada (`status_substatus = 'buffered'`,
+  `etiquetaAindaNaoLiberada` em `lib/historicoTodos.js`) sai da lista da TV,
+  mas continua na reconferência de 10 min: quando o ML liberar a etiqueta,
+  volta sozinho. O snapshot guarda quantos ficaram de fora (`etiqueta_futura`).
+
 ## Telas que não carregam (dez/2026, causa achada)
 
 Desde 21/12/2026 algumas chamadas de `/api/analytics-todos-data` (rota de
