@@ -1140,6 +1140,10 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   `etiquetaAindaNaoLiberada` em `lib/historicoTodos.js`) sai da lista da TV,
   mas continua na reconferência de 10 min: quando o ML liberar a etiqueta,
   volta sozinho. O snapshot guarda quantos ficaram de fora (`etiqueta_futura`).
+- Sem data do ML e `status_substatus = 'invoice_pending'` ("Informe a NF-e
+  já emitida"): o ML só dá o dia de envio depois da nota. A TV mostra o card
+  sem relógio, "📄 Falta enviar NF-e", no fim da fila, fora de críticos e
+  atrasados (Ricardo, 24/12/2026). Quando a data chega, o relógio volta.
 - Reconferência do ML geral (`reverificarPendentesMlTodos`): o teto de 4s
   cobre ~30 pedidos por rodada e antes eram sempre os mesmos (os mais
   antigos). Agora vai primeiro quem não tem `prazo_despacho` e depois o resto
