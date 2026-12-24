@@ -382,6 +382,12 @@
     const hoje16h = new Date(`${fmtDiaSP.format(new Date(agora))}T16:00:00-03:00`).getTime();
     return agora < hoje16h ? hoje16h : hoje16h + 24 * 3600000;
   }
+  // Igual a prazoDespachoMl16h do tv.html: dia de envio informado pelo ML, até 16h.
+  function prazoDespachoMl16h(p) {
+    const t = p && p.prazo_despacho ? Date.parse(p.prazo_despacho) : NaN;
+    if (Number.isNaN(t)) return null;
+    return new Date(`${fmtDiaSP.format(new Date(t))}T16:00:00-03:00`).getTime();
+  }
   function formatarContador(ms) {
     const neg = ms < 0, t = Math.floor(Math.abs(ms) / 1000);
     const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60), sg = t % 60;
@@ -412,7 +418,7 @@
     });
     (dados.pedidosMlTodos || []).forEach((p) => {
       cards.push({ tipo: 'ML', marketplace: 'mercado_livre', conta: p.conta, order_id: p.order_id, itens: p.itens || [],
-        createdMs: ms(p.date_created), deadlineMs: p.prazo_entrega ? ms(p.prazo_entrega) : calcularProximoDespachoMl16h(), status: 'aguardando' });
+        createdMs: ms(p.date_created), deadlineMs: prazoDespachoMl16h(p) ?? (p.prazo_entrega ? ms(p.prazo_entrega) : calcularProximoDespachoMl16h()), status: 'aguardando' });
     });
     const jaTem = new Set(cards.map((c) => String(c.order_id)));
     [['SHOPEE', 'shopee', dados.pedidosShopeeTodosColetadosHoje], ['ML', 'mercado_livre', dados.pedidosMlTodosColetadosHoje]].forEach(([tipo, mk, lista]) => {

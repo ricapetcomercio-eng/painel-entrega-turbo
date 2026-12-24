@@ -619,6 +619,19 @@
     return agora < hoje16h ? hoje16h : hoje16h + 24 * 60 * 60 * 1000;
   }
 
+  // Data de envio informada pelo próprio ML (prazo_despacho, gravado pela
+  // coleta desde 24/12/2026, pedido do Ricardo: "todos os pedidos têm que
+  // verificar a data e fixar conforme a plataforma"). Vale o dia que o ML
+  // informa, até as 16h de Brasília (mesmo horário da Agência acima). Dia
+  // futuro fica apagado como "dia seguinte"; dia passado vira atraso.
+  // Sem a data (pedido ainda não reconferido), null: segue a regra antiga.
+  const fmtDiaBrasilDespacho = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+  function prazoDespachoMl16h(p) {
+    const t = p && p.prazo_despacho ? Date.parse(p.prazo_despacho) : NaN;
+    if (Number.isNaN(t)) return null;
+    return new Date(`${fmtDiaBrasilDespacho.format(new Date(t))}T16:00:00-03:00`).getTime();
+  }
+
   // ================= ESTADO =================
   let cardsAtuais = [];
   let filtroAtivo = 'todos';
@@ -736,10 +749,11 @@
     // Brasília (regra real da Agência, não um prazo sintético genérico).
     (dados.pedidosMlTodos || []).forEach((p) => {
       const createdMs = new Date(p.date_created).getTime();
-      const temPrazoReal = !!p.prazo_entrega;
-      const deadlineMs = temPrazoReal
-        ? new Date(p.prazo_entrega).getTime()
-        : calcularProximoDespachoMl16h();
+      const despachoMs = prazoDespachoMl16h(p);
+      const temPrazoReal = despachoMs != null || !!p.prazo_entrega;
+      const deadlineMs = despachoMs != null
+        ? despachoMs
+        : (p.prazo_entrega ? new Date(p.prazo_entrega).getTime() : calcularProximoDespachoMl16h());
       cards.push({
         id: 'ml-geral:' + p.order_id,
         tipo: 'ML',
@@ -760,7 +774,7 @@
         // dono do projeto, out/2026). Com uma janela fixa de 24h (o próprio
         // ciclo do prazo: de um 16h ao próximo), a cor passa a refletir só o
         // tempo até o prazo, igual pra todo mundo que compartilha ele.
-        totalMs: temPrazoReal ? null : 24 * 60 * 60 * 1000,
+        totalMs: (despachoMs != null || !temPrazoReal) ? 24 * 60 * 60 * 1000 : null,
       });
     });
 
