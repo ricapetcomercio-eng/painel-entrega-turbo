@@ -944,8 +944,9 @@ arquivo).
 ## Compras de fornecedores (`public/compras.html`, dez/2026)
 
 Pedido do Ricardo (24/12/2026): todas as compras de fornecedor de cada mês, de
-todos os anos, vindas do Omie. **Só o Ricardo acessa** (super_admin; o link
-"Compras" do menu fica escondido para os outros, como o de Acessos). Decisões
+todos os anos, vindas do Omie. Acesso: página `compras` em `PAGINAS_PAINEL`
+(default-deny); o Ricardo pediu para ele, o Nivaldo e a Michelle (liberar os
+dois em `/acessos.html`, coluna "Compras"). Decisões
 dele: conta só **mercadoria e insumo** (as categorias de Contas a Pagar que ele
 marca na própria tela, kv `entrega_turbo:compras_config`, por nome "Grupo ›
 Categoria"); o mês é o da **data da compra** (`data_emissao`; sem ela
@@ -1709,12 +1710,12 @@ do repo. O projeto `analise-concorrencia` continua existindo à parte.
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`, `compras`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Desde 23/12/2026 (Ricardo: "mantenha somente estes acessos") a
   tela só mostra as colunas das telas do menu, na ordem do menu: Status dos
-  Pedidos, Vendas, Lucratividade, Indicadores, Metas, Fluxo de Caixa,
+  Pedidos, Vendas, Lucratividade, Indicadores, Metas, Fluxo de Caixa, Compras,
   Performance Expedição (`bipagem`), Estoque (`estoque`, vale para Meu
   Estoque e Estoque Adesivo), Fornecedores e Controle de Ponto. As colunas saem de
   `PAGINAS` no script da tela. Salvar uma linha apaga a liberação antiga dos

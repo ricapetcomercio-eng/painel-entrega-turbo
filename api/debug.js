@@ -3390,13 +3390,13 @@ async function debugFornecedores(req, res) {
   }
 }
 
-// Compras do Omie (public/compras.html, lib/comprasOmie.js): só o Ricardo
-// (super_admin). compras-dados e compras-mes só leem a tabela compra_omie;
+// Compras do Omie (public/compras.html, lib/comprasOmie.js): sessão + página
+// `compras` (default-deny; o Ricardo libera em Acessos). compras-dados e compras-mes só leem a tabela compra_omie;
 // compras-buscar busca no Omie uma parte (até 8s) de uma conta por chamada,
 // só quando ele clica (nunca na coleta automática).
 async function debugCompras(req, res) {
   const db = getDb();
-  const admin = await exigirSuperAdmin(req, res, db);
+  const admin = await exigirAdmin(req, res, db, 'compras');
   if (!admin) return;
   const tipo = req.query.tipo;
   const corpo = req.body || {};
