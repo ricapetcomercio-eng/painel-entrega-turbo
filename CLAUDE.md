@@ -1122,6 +1122,11 @@ virava atraso falso. Agora pedido resolvido mantém o prazo guardado
 calculado só vale quando nunca houve SLA. Pedido Flex sem prazo oficial fica
 fora do total e é contado em `atrasoSemana.flex_sem_prazo_oficial`;
 `atrasoSemana.por_dia` traz os atrasados por dia da coleta e origem.
+Feriado (Ricardo, 25/12/2026): se o limite de manuseio do shipment
+(`extrairPrazoDespacho`, o mesmo do ML geral, sem chamada nova) cai num dia
+depois do SLA, vale o limite (`verificarFlex`, data sem hora = 21h daquele
+dia); log `[flex-prazo]`. Motivo: Flex vendido no Natal vencia 21h na TV e o
+app do ML mandava entregar segunda.
 Pedidos resolvidos antes da correção: `lib/prazoFlexHistorico.js` busca o SLA
 de novo dentro da coleta (4s por rodada, 1 chamada por pedido dos últimos 8
 dias, no máximo 2 passadas) e se desliga sozinho (kv
