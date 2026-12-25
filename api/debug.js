@@ -244,6 +244,7 @@ const TABELAS_SQL = [
     resolver_erro TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS idx_bipagem_diaria_data ON bipagem_diaria(data)`,
+  `CREATE INDEX IF NOT EXISTS idx_bipagem_diaria_ts ON bipagem_diaria(bipado_em_ts)`,
   // Controle de acesso por página (tela Acessos, só super_admin) — presença
   // de linha = acesso liberado. Sem linha nenhuma = sem acesso a nada (o
   // próprio flag admin continua controlando só o login em si).
