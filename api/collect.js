@@ -31,7 +31,7 @@ const { SELLER_IDS } = require('../lib/mlOrders');
 const { coletarPedidosTurbo, reverificarPedidoTurbo } = require('../lib/shopeeOrders');
 const { buscarPedidosPeriodo: buscarPedidosPeriodoShopee, buscarDetalhesCompletos: buscarDetalhesCompletosShopee, montarPedidoGenericoShopee } = require('../lib/shopeeOrders');
 const { LOJAS: LOJAS_SHOPEE } = require('../lib/shopeeAuth');
-const { buscarPedidosPeriodo, verificarFlex, montarPedidoFlex, reverificarStatusPedido, buscarSlaShipment } = require('../lib/mlFlexOrders');
+const { buscarPedidosPeriodo, verificarFlex, montarPedidoFlex, reverificarStatusPedido, buscarSlaShipment, tirarDiagnosticoFlex } = require('../lib/mlFlexOrders');
 const { registrarHistoricoFlex, listarRecentes, listarColetadosSemEntrega } = require('../lib/historicoFlex');
 const { registrarHistoricoTurboLive, listarRecentesTurbo } = require('../lib/historicoTurboLive');
 const { buscarDetalhesShipment, buscarPedidoPorId, montarPedidoGenerico } = require('../lib/mlAllOrders');
@@ -637,6 +637,7 @@ async function reverificarPendentesFlex(erros) {
     if (resultados.length > 0) {
       await registrarHistoricoFlex(resultados);
     }
+    console.log(`[flex-prazo-diag] pendentes=${pendentes.length} reconferidos=${resultados.length} exemplos=${tirarDiagnosticoFlex().join(' | ')}`);
   } catch (err) {
     erros.push({ fonte: 'flex_recheck_geral', mensagem: err.message });
   }
