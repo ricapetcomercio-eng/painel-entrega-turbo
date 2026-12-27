@@ -1187,6 +1187,12 @@ data da plataforma** (Shopee já usava `ship_by_date` e Flex o SLA do ML).
   Ricardo, 24/12/2026). 1 chamada a mais por pedido, mesmo teto de 4s. O log
   `[ml-geral-recheck]` mostra `sla_consultados`/`sla_com_data`/`sla_mudou_dia`
   e até 3 exemplos (pedido:substatus:limite=dia:sla=dia).
+- Pedido com etiqueta adiada pelo ML ("Para enviar amanhã", envio padrão)
+  fica com status `pending` e não buscava o prazo oficial: a TV mostrava
+  "hoje 16h" (Ricardo, 27/12/2026: "todos os pedidos puxem a data correta do
+  ML"). Agora `pending` também busca o SLA, na entrada e na reconferência;
+  para ele vale a data mais tarde entre o SLA e a do envio (`maisTarde`).
+  Log `[ml-geral-pendente]` mostra até 5 exemplos com as datas cruas do ML.
 - Desde 24/12/2026 (Ricardo: "padronize, cada pedido faz a conferência de
   quando é para entregar") o prazo oficial também é buscado **na entrada** do
   pedido (`coletarNovosParaHistoricoTodos`), não só na reconferência: pedido

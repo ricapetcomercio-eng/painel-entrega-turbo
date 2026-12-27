@@ -252,10 +252,12 @@ async function coletarNovosParaHistoricoTodos(conta, erros) {
         // galpão e fora de Flex/Full (que têm prazo próprio ou não aparecem).
         // 1 chamada a mais por pedido novo, dentro do mesmo teto de 4s.
         if (pedido.status !== 'cancelled' && shipmentId
-          && (detalhes.status === 'ready_to_ship' || detalhes.status === 'handling')
+          && (detalhes.status === 'ready_to_ship' || detalhes.status === 'handling' || detalhes.status === 'pending')
           && detalhes.logisticType !== 'self_service' && detalhes.logisticType !== 'fulfillment') {
           const sla = await buscarSlaShipment(conta, shipmentId);
-          if (sla && sla.deadline) detalhes.prazo_despacho = sla.deadline;
+          if (sla && sla.deadline) {
+            detalhes.prazo_despacho = detalhes.status === 'pending' ? maisTarde(sla.deadline, detalhes.prazo_despacho) : sla.deadline;
+          }
         }
         const pedidoMontado = montarPedidoGenerico(conta, pedido, shipmentId, detalhes);
         // ⚠️ TODO: validar contra um pedido cancelado real do ML se o valor
@@ -365,6 +367,15 @@ async function conferirMlSaidosSemBipagem() {
     linhas.slice(0, 60).map((l) => `${l.order_id}:${l.conta}:${l.status_envio || '-'}/${l.status_substatus || '-'}:criado=${String(l.date_created || '').slice(0, 10)}`).join(','));
 }
 
+// A mais tarde de duas datas ISO (qualquer uma pode faltar).
+function maisTarde(a, b) {
+  const ta = a ? Date.parse(a) : NaN;
+  const tb = b ? Date.parse(b) : NaN;
+  if (Number.isNaN(ta)) return Number.isNaN(tb) ? (a || b || null) : b;
+  if (Number.isNaN(tb)) return a;
+  return tb > ta ? b : a;
+}
+
 async function reverificarPendentesMlTodos(erros) {
   try {
     const todosPendentes = (await listarMlAguardando(HORAS_JANELA_SHOPEE_TODOS)).filter((p) => p.shipment_id);
@@ -385,7 +396,7 @@ async function reverificarPendentesMlTodos(erros) {
     // estimated_handling_limit sozinho dava hoje para pedido que o ML manda
     // levar depois do feriado (Ricardo, 24/12/2026). 1 chamada a mais por
     // pedido ainda no galpão, dentro do mesmo teto de 4s.
-    const slaStats = { consultados: 0, com_sla: 0, mudou_dia: 0, exemplos: [] };
+    const slaStats = { consultados: 0, com_sla: 0, mudou_dia: 0, exemplos: [], pendentes: [] };
     const { resultados, processados } = await processarEmLotes(pendentes, TEMPO_MAXIMO_ML_TODOS_RECHECK_MS, async (pedido) => {
       try {
         // Reconfere o PEDIDO em si primeiro (não só o shipment) — um pedido
@@ -406,17 +417,24 @@ async function reverificarPendentesMlTodos(erros) {
           : null;
         let prazoDespacho = detalhes.prazo_despacho || pedido.prazo_despacho || null;
         const statusAgora = detalhes.status || pedido.status_envio;
-        if (statusAgora === 'ready_to_ship' || statusAgora === 'handling') {
+        // 'pending' entrou em 27/12/2026: pedido com etiqueta adiada pelo ML
+        // ("Para enviar amanhã") fica pendente e nunca buscava o prazo
+        // oficial; a TV mostrava "hoje 16h" (print do Ricardo). Para ele vale
+        // a data mais tarde entre o prazo oficial e a que veio no envio.
+        if (statusAgora === 'ready_to_ship' || statusAgora === 'handling' || statusAgora === 'pending') {
           slaStats.consultados += 1;
           const sla = await buscarSlaShipment(pedido.conta, pedido.shipment_id);
+          const diaAntes = diaSp(prazoDespacho);
           if (sla && sla.deadline) {
             slaStats.com_sla += 1;
-            const diaAntes = diaSp(prazoDespacho);
             if (diaAntes !== diaSp(sla.deadline)) slaStats.mudou_dia += 1;
             if (slaStats.exemplos.length < 3) {
               slaStats.exemplos.push(`${pedido.order_id}:${detalhes.substatus || '-'}:limite=${diaAntes || '-'}:sla=${diaSp(sla.deadline)}`);
             }
-            prazoDespacho = sla.deadline;
+            prazoDespacho = statusAgora === 'pending' ? maisTarde(sla.deadline, detalhes.prazo_despacho) : sla.deadline;
+          }
+          if (statusAgora === 'pending' && slaStats.pendentes.length < 5) {
+            slaStats.pendentes.push(`${pedido.order_id}:${detalhes.substatus || '-'}:antes=${diaAntes || '-'}:sla=${sla && sla.deadline ? sla.deadline : '-'}:${detalhes.prazo_diag || '-'}:fica=${prazoDespacho || '-'}`);
           }
         }
         let atrasado = null;
@@ -477,6 +495,7 @@ async function reverificarPendentesMlTodos(erros) {
       const andouNoRodizio = Math.max(0, processados - semData.length);
       await kvSet(chaveRodizio, (inicioRodizio + andouNoRodizio) % comData.length);
     }
+    if (slaStats.pendentes.length) console.log(`[ml-geral-pendente] ${slaStats.pendentes.join(' | ')}`);
     console.log(`[ml-geral-recheck] pendentes=${todosPendentes.length} sem_data=${semData.length} reconferidos=${processados} com_data_agora=${resultados.filter((r) => r.prazo_despacho).length} sla_consultados=${slaStats.consultados} sla_com_data=${slaStats.com_sla} sla_mudou_dia=${slaStats.mudou_dia} exemplos=${slaStats.exemplos.join(',')}`);
   } catch (err) {
     erros.push({ fonte: 'ml_todos_recheck_geral', mensagem: err.message });
