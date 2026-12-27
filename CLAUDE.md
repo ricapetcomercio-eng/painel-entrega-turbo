@@ -1127,7 +1127,10 @@ Feriado (Ricardo, 25/12/2026): se o limite de manuseio do shipment
 depois do SLA, vale o limite (`verificarFlex`, data sem hora = 21h daquele
 dia); log `[flex-prazo]`. Motivo: Flex vendido no Natal vencia 21h na TV e o
 app do ML mandava entregar segunda.
-Vale também para Turbo e Agora do ML (mesma `verificarFlex`). Turbo da Shopee
+Log `[flex-prazo-diag]` (25/12/2026): no Flex o shipment não traz
+`estimated_handling_limit`; o dia vem em `shipping_option.estimated_delivery_limit`
+(igual ao dia do SLA nos pedidos conferidos), que entrou junto no limite para
+pedido sem SLA. O log mostra `sem_sla=` e exemplos. Vale também para Turbo e Agora do ML (mesma `verificarFlex`). Turbo da Shopee
 (`prazoTurboShopee`, `lib/shopeeOrders.js`): se o `ship_by_date` da Shopee cai
 num dia depois das 4h, vale o da Shopee (Ricardo, 25/12/2026: "corrigir as
 outras entregas também").
