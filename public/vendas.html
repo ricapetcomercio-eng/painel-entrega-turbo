@@ -9,7 +9,7 @@
 <script src="assets/auth.js"></script>
 <script src="assets/tema.js" defer></script>
 <script src="assets/menu-mobile.js" defer></script>
-<script src="assets/menu-grupos.js?v=20261224a" defer></script>
+<script src="assets/menu-grupos.js?v=20261228a" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="assets/tokens-admin.css">
@@ -128,6 +128,10 @@
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
     Metas
   </a>
+  <a class="sidebar-link" href="/produtos-vendidos.html" data-menu-key="produtos-vendidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>
+    Produtos vendidos
+  </a>
 
   <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
@@ -243,6 +247,13 @@
     <label class="filtro">Ordenação<select id="f-ordem"><option value="novos">Mais novos</option><option value="faturamento">Maior faturamento</option><option value="menor_lucro">Menor lucratividade</option><option value="maior_lucro">Maior lucratividade</option><option value="maior_venda">Maior venda</option></select></label>
     <label class="filtro">UF<select id="f-uf"><option value="">Todas</option></select></label>
     <button type="button" class="btn" id="btn-exportar" style="align-self:flex-end">Exportar planilha</button>
+    <button type="button" class="btn" id="btn-ano" style="align-self:flex-end" aria-expanded="false" aria-controls="painel-ano">Relatório do ano (Excel)</button>
+  </div>
+  <div class="filter-bar" id="painel-ano" hidden>
+    <label class="filtro" style="flex:1">Produto (parte do nome ou SKU)<input type="search" id="ano-termo" placeholder="ex.: comedouro"></label>
+    <label class="filtro">Ano<input type="number" id="ano-ano" min="2020" max="2100" step="1" style="width:90px"></label>
+    <button type="button" class="btn primary" id="ano-gerar" style="align-self:flex-end">Gerar Excel</button>
+    <span id="ano-status" role="status" aria-live="polite" style="align-self:center;font-size:12px;color:var(--text-secondary)"></span>
   </div>
   <div class="filter-chips" id="f-contas"></div>
   <details class="avancado">
@@ -516,6 +527,73 @@
     }
   });
 
+
+  // Relatório do ano (Ricardo, 28/12/2026: "todos os comedouros vendidos em
+  // 2026, em Excel"). Busca mês a mês na mesma rota da tela (no máximo 31
+  // dias por chamada, a mesma leitura de quem pesquisa mês a mês) e junta
+  // num .xlsx: uma linha por item vendido que tem o termo no título, SKU
+  // ou produto; resumo por produto e por mês sem canceladas/devolvidas.
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  el('btn-ano').addEventListener('click', () => {
+    const p = el('painel-ano'); p.hidden = !p.hidden;
+    el('btn-ano').setAttribute('aria-expanded', String(!p.hidden));
+    if (!p.hidden) { if (!el('ano-ano').value) el('ano-ano').value = U.hojeSP().slice(0, 4); el('ano-termo').focus(); }
+  });
+  el('ano-termo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') el('ano-gerar').click(); });
+  el('ano-gerar').addEventListener('click', async () => {
+    const termo = semAcento(el('ano-termo').value.trim());
+    const ano = Number(el('ano-ano').value);
+    const st = el('ano-status'); const btn = el('ano-gerar');
+    if (!termo) { st.textContent = 'Digite o produto (ex.: comedouro).'; return; }
+    if (!(ano >= 2020 && ano <= 2100)) { st.textContent = 'Ano inválido.'; return; }
+    const hoje = U.hojeSP();
+    if (`${ano}-01-01` > hoje) { st.textContent = 'Esse ano ainda não começou.'; return; }
+    btn.disabled = true;
+    const linhas = []; let cfg = null;
+    try {
+      for (let m = 1; m <= 12; m++) {
+        const mm = String(m).padStart(2, '0');
+        const de = `${ano}-${mm}-01`;
+        if (de > hoje) break;
+        const fim = new Date(Date.UTC(ano, m, 0)).toISOString().slice(0, 10);
+        const ate = fim > hoje ? hoje : fim;
+        st.textContent = `Buscando ${U.rotuloMes ? U.rotuloMes(`${ano}-${mm}`) : mm + '/' + ano}…`;
+        const d = await U.buscar({ pagina: 'vendas', de, ate });
+        cfg = d.config;
+        for (const v0 of d.vendas) {
+          const v = C.calcularVenda(v0, cfg);
+          for (const i of v.itens) {
+            if (![i.titulo, i.sku, i.produto].some((x) => semAcento(x).includes(termo))) continue;
+            const total = typeof i.preco === 'number' ? i.preco * i.qtd : null;
+            linhas.push({ mes: `${mm}/${ano}`, data: U.fmtDataHora(v.data), conta: U.rotuloConta(v.chave_conta), pedido: String(v.order_id), sku: i.sku || '', produto: i.produto || '', titulo: i.titulo || '', qtd: i.qtd, preco: i.preco, total, situacao: v.situacao === 'cancelado' ? 'Cancelada' : v.situacao === 'devolvido' ? 'Devolvida' : 'Vendida' });
+          }
+        }
+      }
+      if (!linhas.length) { st.textContent = `Nenhuma venda com "${el('ano-termo').value.trim()}" em ${ano}.`; return; }
+      st.textContent = 'Montando a planilha…';
+      const X = await U.carregarXlsx();
+      const r2 = (n) => (typeof n === 'number' ? Math.round(n * 100) / 100 : '');
+      const validas = linhas.filter((l) => l.situacao === 'Vendida');
+      const porProduto = new Map(); const porMes = new Map();
+      for (const l of validas) {
+        const k = l.sku || l.produto;
+        const a = porProduto.get(k) || { sku: l.sku, produto: l.produto, unidades: 0, total: 0 }; a.unidades += l.qtd; a.total += l.total || 0; porProduto.set(k, a);
+        const b = porMes.get(l.mes) || { unidades: 0, total: 0, pedidos: new Set() }; b.unidades += l.qtd; b.total += l.total || 0; b.pedidos.add(l.conta + l.pedido); porMes.set(l.mes, b);
+      }
+      const wb = X.utils.book_new();
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Mês', 'Data', 'Conta', 'Pedido', 'SKU', 'Produto', 'Título', 'Unidades', 'Preço unitário', 'Total', 'Situação'],
+        ...linhas.map((l) => [l.mes, l.data, l.conta, l.pedido, l.sku, l.produto, l.titulo, l.qtd, r2(l.preco), r2(l.total), l.situacao])]), 'Vendas');
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['SKU', 'Produto', 'Unidades', 'Faturamento'],
+        ...[...porProduto.values()].sort((a, b) => b.unidades - a.unidades).map((a) => [a.sku, a.produto, a.unidades, r2(a.total)])]), 'Resumo por produto');
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Mês', 'Pedidos', 'Unidades', 'Faturamento'],
+        ...[...porMes.entries()].map(([m, b]) => [m, b.pedidos.size, b.unidades, r2(b.total)])]), 'Por mês');
+      X.writeFile(wb, `${semAcento(el('ano-termo').value.trim()).replace(/[^a-z0-9]+/g, '_')}_${ano}.xlsx`);
+      const un = validas.reduce((s, l) => s + l.qtd, 0);
+      st.textContent = `Pronto: ${U.num(un)} unidades vendidas (${U.num(linhas.length - validas.length)} linhas canceladas/devolvidas ficam na planilha, fora do resumo).`;
+    } catch (e) {
+      st.textContent = 'Não foi possível gerar: ' + e.message;
+    } finally { btn.disabled = false; }
+  });
   document.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => { estado.aba = b.dataset.aba; document.querySelectorAll('[data-aba]').forEach((x) => x.setAttribute('aria-selected', String(x === b))); refiltrar(); }));
   el('f-busca').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { estado.busca = el('f-busca').value; refiltrar(); } });
   el('f-busca').addEventListener('search', () => { estado.busca = el('f-busca').value; refiltrar(); });
