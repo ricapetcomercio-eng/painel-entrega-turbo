@@ -72,6 +72,9 @@ module.exports = async (req, res) => {
         args: [agora, limiteMaximo, identificador, identificador],
       });
       rs = { rowsAffected: (rsFlex.rowsAffected || 0) + (rsTodos.rowsAffected || 0) };
+      // 28/12/2026: pedido ML geral bipado continuava na TV; sem log não dava
+      // para saber se a bipagem chegou aqui e se achou o pedido.
+      console.log(`[marcar-coletado] ml id=${identificador} flex=${rsFlex.rowsAffected || 0} geral=${rsTodos.rowsAffected || 0}`);
     } else {
       const rsTurbo = await db.execute({
         sql: `UPDATE historico_turbo_live SET categoria = 'coletado', resolvido_em = ?
@@ -92,6 +95,7 @@ module.exports = async (req, res) => {
         args: [agora, identificador],
       });
       rs = { rowsAffected: (rsTurbo.rowsAffected || 0) + (rsTodos.rowsAffected || 0) };
+      console.log(`[marcar-coletado] shopee id=${identificador} turbo=${rsTurbo.rowsAffected || 0} geral=${rsTodos.rowsAffected || 0}`);
     }
 
     const atualizou = (rs.rowsAffected || 0) > 0;
