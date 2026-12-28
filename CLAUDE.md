@@ -946,32 +946,32 @@ arquivo).
 Pedido do Ricardo (24/12/2026): todas as compras de fornecedor de cada mês, de
 todos os anos, vindas do Omie. Acesso: página `compras` em `PAGINAS_PAINEL`
 (default-deny); o Ricardo pediu para ele, o Nivaldo e a Michelle (liberar os
-dois em `/acessos.html`, coluna "Compras"). Decisões
-dele: conta só **mercadoria e insumo** (as categorias de Contas a Pagar que ele
-marca na própria tela, kv `entrega_turbo:compras_config`, por nome "Grupo ›
-Categoria"); o mês é o da **data da compra** (`data_emissao`; sem ela
-`data_entrada`; sem as duas, vencimento), então compra parcelada entra inteira
-no mês em que foi feita; Ricapet + Thapets somadas, com filtro.
+dois em `/acessos.html`, coluna "Compras"). Ricapet + Thapets somadas, com filtro.
 
+- **Fonte (Ricardo, 28/12/2026, "não estão batendo" com a planilha dele):
+  Recebimento de NF-e do Omie** (`produtos/recebimentonfe/`,
+  `ListarRecebimentos`), o mesmo relatório que ele usa. Mês = **data do
+  recebimento** da nota; valor = total da NF; nota cancelada e nota ainda sem
+  data de recebimento ficam fora. Até essa data a fonte era Contas a Pagar por
+  categoria marcada (data de emissão do título): o botão "Categorias que
+  contam" saiu e a 1ª busca nova apaga as linhas antigas. O kv
+  `entrega_turbo:compras_config` ficou sem uso.
 - **Busca só no clique** ("Buscar do Omie"), nunca na coleta automática:
-  `?tipo=compras-buscar` (`lib/comprasOmie.js`) lê `ListarContasPagar` inteiro
-  (sem filtro de data, que no Omie é pela data de alteração), 500 por página,
-  em partes de 8s por conta; a tela repete até terminar. Título `CANCELADO`
-  fica fora; rateio em várias categorias vira uma linha por categoria. Ao fim
-  de uma passada completa, apaga o lançamento que sumiu do Omie. Depois busca
-  o nome dos fornecedores novos (mesmo cache do Fluxo de Caixa,
-  `entrega_turbo:omie_fornecedores_nomes:<conta>`).
-- Tabela `compra_omie` (criada sozinha, índice por `dia`, na cópia de
-  segurança). **Procurar fornecedor** (Ricardo, 24/12/2026: "Inylbra não
-  aparece"): campo na tela, `?tipo=compras-fornecedor&q=` (`comprasDoFornecedor`),
-  acha pelo nome no cache de nomes (sem acento/maiúscula) ou código e mostra
-  as categorias em que ele foi lançado, marcadas ou não, com "Passar a contar".
-  Só leitura, índice `(conta, fornecedor_codigo)`. A tela lê o total por mês × conta × categoria
-  (`compras-dados`) e, no clique de um mês, os lançamentos dele (`compras-mes`).
-- Campos `data_emissao`/`data_entrada`/`categorias[]` seguem a documentação do
-  Omie e **ainda não foram conferidos com resposta real**: o estado da busca
-  (kv `entrega_turbo:compras_sync`) guarda `diagnostico` com quantos títulos
-  usaram cada data e quantos vieram com rateio.
+  `?tipo=compras-buscar` (`lib/comprasOmie.js`), 100 notas por página, em
+  partes de 8s por conta; a tela repete até terminar. Ao fim de uma passada
+  completa, apaga a nota que sumiu do Omie. Nome do fornecedor vem da própria
+  nota (`cRazaoSocial`); sem ele, do cache do Fluxo de Caixa
+  (`entrega_turbo:omie_fornecedores_nomes:<conta>`).
+- Tabela `compra_omie` (criada sozinha, `categoria = 'NFE'`, coluna
+  `fornecedor_nome`, índice por `dia`, na cópia de segurança). "Procurar
+  fornecedor" (`?tipo=compras-fornecedor&q=`) mostra o total das notas dele.
+  A tela lê o total por mês × conta (`compras-dados`) e, no clique de um mês,
+  as notas dele (`compras-mes`).
+- Campos do `ListarRecebimentos` (`nIdReceb`, `dRec`, `nValorNFe`,
+  `cCancelada`…) seguem a documentação do Omie e **ainda não foram conferidos
+  com resposta real**: a leitura aceita variações e o estado da busca (kv
+  `entrega_turbo:compras_sync`) guarda `diagnostico` com as chaves que vieram,
+  notas canceladas e sem data de recebimento.
 
 ## Pagamentos (`public/pagamentos.html`, dez/2026)
 
