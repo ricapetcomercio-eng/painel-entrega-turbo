@@ -518,6 +518,58 @@ async function responderVisaoBi(req, res) {
     return;
   }
 
+  // Tela "Produtos vendidos" (public/produtos-vendidos.html, Ricardo,
+  // 28/12/2026): unidades e valor por dia ou por mês, por produto. Só lê
+  // bi_vendas_dia (pré-agregado, filtro por dia, que é chave da tabela).
+  // Valor = faturamento válido (bruto − cancelado − devolvido com reembolso),
+  // mesma regra do BI; unidades idem.
+  if (req.query.acao === 'serie') {
+    const hojeS = hojeSaoPaulo();
+    const ateS = ehDia(req.query.ate) ? req.query.ate : hojeS;
+    const deS = ehDia(req.query.de) ? req.query.de : ateS.slice(0, 8) + '01';
+    if (deS > ateS || somarDias(deS, 731) < ateS) { res.status(400).json({ error: 'Escolha um período de até 2 anos.' }); return; }
+    const porMes = req.query.agrupar === 'mes';
+    const fs = []; const fa = [];
+    if (req.query.marketplace && req.query.marketplace !== 'todos') { fs.push('marketplace = ?'); fa.push(req.query.marketplace); }
+    if (req.query.conta && req.query.conta !== 'todos') { fs.push('conta = ?'); fa.push(req.query.conta); }
+    const rs = await db.execute({
+      sql: `SELECT ${porMes ? 'substr(dia, 1, 7)' : 'dia'} AS k, sku, MAX(titulo) AS titulo,
+                   SUM(unidades - unid_cancel - unid_devol) AS un, SUM(fat_bruto - fat_cancel - fat_devol) AS fat
+            FROM bi_vendas_dia WHERE dia >= ? AND dia <= ?${fs.length ? ' AND ' + fs.join(' AND ') : ''}
+            GROUP BY k, sku`,
+      args: [deS, ateS, ...fa],
+    });
+    // Junta por produto (SKU → produto pela tabela atual) e por produto ×
+    // cor × tamanho, para o detalhe.
+    const serie = new Map(); const itens = new Map();
+    for (const r of rs.rows) {
+      const un = Number(r.un) || 0; const fat = Number(r.fat) || 0;
+      if (!un && !fat) continue;
+      const info = buscarProdutoPorSku(r.sku);
+      const mapeado = info.produto && info.produto !== 'Não mapeado';
+      const produto = mapeado ? info.produto : (r.titulo || r.sku || 'Sem SKU');
+      const chS = `${r.k}|${produto}`;
+      const a = serie.get(chS) || { k: r.k, produto, un: 0, fat: 0 }; a.un += un; a.fat += fat; serie.set(chS, a);
+      const variacao = mapeado ? [info.cor, info.tamanho].filter((x) => x && x !== '-').join(' · ') : '';
+      const chI = `${produto}|${variacao}`;
+      const b = itens.get(chI) || { produto, variacao, skus: [], un: 0, fat: 0 };
+      if (r.sku && !b.skus.includes(r.sku)) b.skus.push(r.sku);
+      b.un += un; b.fat += fat; itens.set(chI, b);
+    }
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const cob = await db.execute('SELECT MIN(dia) AS primeiro_dia, MAX(dia) AS ultimo_dia FROM bi_pedidos_dia');
+    const agreg = await kvGet('entrega_turbo:bi_ultima_agregacao');
+    res.status(200).json({
+      ok: true, periodo: { de: deS, ate: ateS }, agrupar: porMes ? 'mes' : 'dia',
+      serie: [...serie.values()].map((x) => ({ ...x, fat: r2(x.fat) })),
+      itens: [...itens.values()].map((x) => ({ ...x, fat: r2(x.fat) })),
+      cobertura: { primeiro_dia: cob.rows[0] ? cob.rows[0].primeiro_dia : null, ultimo_dia: cob.rows[0] ? cob.rows[0].ultimo_dia : null },
+      agregacao_bi: (agreg && agreg.em) || null,
+      pode_reprocessar: !!sessao.superAdmin,
+    });
+    return;
+  }
+
   const hoje = hojeSaoPaulo();
   const ate = ehDia(req.query.ate) ? req.query.ate : hoje;
   const de = ehDia(req.query.de) ? req.query.de : somarDias(ate, -364);

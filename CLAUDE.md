@@ -1606,6 +1606,20 @@ Lucro estimado = lucro de 1 unidade × unidades vendidas nos últimos 30 dias
   um). Pedidos novos também guardam `seller_custom_field` do ML quando
   `seller_sku` vem vazio. Sem certeza, continua "sem SKU".
 
+## Produtos vendidos (`public/produtos-vendidos.html`, dez/2026)
+
+Pedido do Ricardo (28/12/2026): quantidade e valor de produtos vendidos por
+dia, por mês ou por período. Só lê `bi_vendas_dia` (`?visao=bi&acao=serie`,
+até 2 anos, agrupado por dia ou mês e por produto via TABELA_AUXILIAR) —
+nenhuma chamada de marketplace. Mesma regra do BI: quantidade e valor sem
+cancelado e sem devolução reembolsada. Mesma permissão do BI (página `bi`;
+link no menu, grupo Vendas, `data-menu-key="produtos-vendidos"`). O BI só
+recalcula sozinho os últimos 35 dias: a tela avisa quando o período começa
+antes do histórico guardado e o super_admin tem "Recalcular o período" (o
+mesmo `acao=reprocessar` do BI). Gráfico em CSS puro (sem Chart.js).
+Na tela Vendas, "Relatório do ano (Excel)" junta os 12 meses de um produto
+num `.xlsx` (busca mês a mês na rota da própria tela).
+
 ## Status dos Pedidos (`public/status-pedidos.html`, dez/2026)
 
 Substitui o envio de etiquetas no grupo do WhatsApp (pedido do Ricardo): uma

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Produtos vendidos — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<script src="assets/menu-grupos.js?v=20261228a" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  /* Produtos vendidos (Ricardo, 28/12/2026): unidades e valor por dia, por
+     mês ou por período, por produto. Só lê /api/analytics-todos-data?
+     visao=bi&acao=serie (tabela pré-agregada do BI). Valor = faturamento
+     válido (sem cancelado e sem devolução reembolsada), mesma regra do BI. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg-page); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 8px 24px; min-height: 64px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hrow h1 { font-size: 1.05rem; font-weight: 700; margin: 0 auto 0 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); }
+  .updated-note { font-size: 11.5px; color: var(--text-secondary); }
+  .periodo { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-soft); }
+  .periodo input, .filter-bar select, .filter-bar input { font: inherit; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .filter-bar input[type=search] { flex: 1; min-width: 200px; }
+  .atalhos { display: flex; gap: 6px; flex-wrap: wrap; }
+  .atalhos .btn[aria-pressed="true"] { background: var(--brand-primary-light); color: var(--brand-primary-dark); border-color: var(--brand-primary); }
+  .kpi-row.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .kpi-row.k4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .alertas { display: flex; flex-direction: column; gap: 10px; }
+  .grafico { display: flex; align-items: flex-end; gap: 3px; height: 220px; padding: 12px 4px 0; overflow-x: auto; }
+  .col-g { flex: 1 0 14px; max-width: 46px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+  .col-g > span.v { width: 100%; background: var(--brand-primary); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .col-g:hover > span.v, .col-g:focus-visible > span.v { background: var(--brand-primary-dark); }
+  .col-g:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+  .col-g small { font-size: 10px; color: var(--text-secondary); white-space: nowrap; }
+  .grafico-legenda { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .dica-barra { font-size: 12px; color: var(--text-soft); min-height: 18px; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tr.total td { font-weight: 800; border-top: 2px solid var(--border); }
+  tr.prod { cursor: pointer; }
+  tr.prod td:first-child::before { content: '▸ '; color: var(--text-secondary); }
+  tr.prod.aberto td:first-child::before { content: '▾ '; }
+  tr.var td { font-size: 12px; color: var(--text-soft); background: var(--bg-card-2); }
+  tr.var td:first-child { padding-left: 30px; }
+  .sku { font-size: 10.5px; color: var(--text-secondary); }
+  .duas { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; align-items: start; }
+  @media (max-width: 1000px) { .duas { grid-template-columns: minmax(0, 1fr); } }
+  .table-card .table-scroll { max-height: 62vh; }
+  @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/status-pedidos.html" data-menu-key="status-pedidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M8 13l2.5 2.5L16 10"/></svg>
+    Status dos Pedidos
+  </a>
+
+  <a class="sidebar-link" href="/vendas.html" data-menu-key="vendas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+    Vendas
+  </a>
+
+  <a class="sidebar-link" href="/lucratividade.html" data-menu-key="lucratividade">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    Lucratividade
+  </a>
+
+  <a class="sidebar-link" href="/indicadores.html" data-menu-key="indicadores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Indicadores Financeiros
+  </a>
+
+  <a class="sidebar-link" href="/metas.html" data-menu-key="metas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+    Metas
+  </a>
+
+  <a class="sidebar-link ativo" href="/produtos-vendidos.html" data-menu-key="produtos-vendidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>
+    Produtos vendidos
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link" href="/compras.html" data-menu-key="compras">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 002 1.6h8.6a2 2 0 002-1.6L22 7H6"/></svg>
+    Compras
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Performance Expedição
+  </a>
+
+  <a class="sidebar-link" href="/meu-estoque.html" data-menu-key="meu-estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+    Meu Estoque
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link" href="/fornecedores.html" data-menu-key="fornecedores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+    Fornecedores
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <a class="sidebar-link" href="/lucro.html" data-menu-key="lucro">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6"/><path d="M12 6.5V8M12 16v1.5"/></svg>
+    Lucro por venda
+  </a>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link" href="/transparencia.html" data-menu-key="transparencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 006 0L5 7z"/><path d="M19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>
+    Transparência Financeira
+  </a>
+
+  <a class="sidebar-link" href="/tv.html" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>Produtos vendidos<span class="h-sub">Mercado Livre + Shopee · unidades e valor, sem canceladas nem devolvidas</span></h1>
+    <span class="updated-note" id="atualizado"></span>
+    <div class="periodo">
+      <label for="f-de">De</label><input type="date" id="f-de">
+      <label for="f-ate">até</label><input type="date" id="f-ate">
+    </div>
+    <button type="button" class="btn primary" id="btn-atualizar">Pesquisar</button>
+  </div>
+</header>
+<div class="shell">
+  <div class="filter-bar">
+    <div class="atalhos" role="group" aria-label="Período rápido">
+      <button type="button" class="btn" data-atalho="hoje">Hoje</button>
+      <button type="button" class="btn" data-atalho="7d">7 dias</button>
+      <button type="button" class="btn" data-atalho="mes">Este mês</button>
+      <button type="button" class="btn" data-atalho="mes-ant">Mês passado</button>
+      <button type="button" class="btn" data-atalho="ano">Este ano</button>
+    </div>
+    <select id="f-agrupar" aria-label="Agrupar por"><option value="auto">Por dia ou mês (automático)</option><option value="dia">Por dia</option><option value="mes">Por mês</option></select>
+    <select id="f-canal" aria-label="Canal"><option value="todos">Todos os canais</option><option value="mercado_livre">Mercado Livre</option><option value="shopee">Shopee</option></select>
+    <select id="f-conta" aria-label="Conta"><option value="todos">Ricapet + Thapets</option><option value="ricapet">Ricapet</option><option value="thapets">Thapets</option></select>
+    <input type="search" id="f-busca" placeholder="Filtrar produto (ex.: comedouro)" aria-label="Filtrar produto">
+    <button type="button" class="btn" id="btn-exportar">Exportar planilha</button>
+  </div>
+  <div class="alertas" id="alertas" aria-live="polite"></div>
+  <div class="kpi-row k4" id="kpis"><div class="loading-note">Carregando…</div></div>
+  <section class="card">
+    <div class="grafico-legenda">
+      <h3 id="titulo-grafico">Vendas</h3>
+      <div class="atalhos" role="group" aria-label="Mostrar no gráfico">
+        <button type="button" class="btn" data-medida="un" aria-pressed="true">Quantidade</button>
+        <button type="button" class="btn" data-medida="fat" aria-pressed="false">Valor</button>
+      </div>
+    </div>
+    <div class="grafico" id="grafico" role="list"></div>
+    <div class="dica-barra" id="dica-barra" aria-live="polite">Passe o mouse (ou toque) numa barra para ver o número.</div>
+  </section>
+  <div class="duas">
+    <section class="table-card">
+      <div class="table-card-head"><h3 id="titulo-periodos">Por dia</h3><p>Quantidade e valor de cada dia/mês do período.</p></div>
+      <div class="table-scroll"><table><thead><tr><th id="th-periodo">Dia</th><th class="num">Quantidade</th><th class="num">Valor</th></tr></thead><tbody id="tb-periodos"></tbody></table></div>
+    </section>
+    <section class="table-card">
+      <div class="table-card-head"><h3>Por produto</h3><p>Clique num produto para ver cor e tamanho.</p></div>
+      <div class="table-scroll"><table><thead><tr><th>Produto</th><th class="num">Quantidade</th><th class="num">Valor</th><th class="num">% do valor</th></tr></thead><tbody id="tb-produtos"></tbody></table></div>
+    </section>
+  </div>
+</div>
+</div>
+</div>
+
+<script>
+(function(){
+  const sessaoAtual = window.RicapetAuth.sessao;
+  const elNome = document.getElementById('sidebarNomeUsuario');
+  const elAvatar = document.getElementById('sidebarAvatarInicial');
+  if (sessaoAtual && elNome && elAvatar) { elNome.textContent = sessaoAtual.nome; elAvatar.textContent = sessaoAtual.nome.charAt(0).toUpperCase(); }
+  const elSair = document.getElementById('linkSair');
+  if (elSair) elSair.addEventListener('click', (ev) => { ev.preventDefault(); window.RicapetAuth.sair(); });
+  window.RicapetAuth.aplicarVisibilidadeMenu();
+
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const num = (v) => (Number(v) || 0).toLocaleString('pt-BR');
+  const FMT_DIA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const hojeSP = () => FMT_DIA.format(new Date());
+  const somarDias = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const rotulo = (k) => (k.length === 7 ? MESES[Number(k.slice(5, 7)) - 1] + '/' + k.slice(0, 4) : k.slice(8, 10) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4));
+  const rotuloCurto = (k) => (k.length === 7 ? MESES[Number(k.slice(5, 7)) - 1] : k.slice(8, 10) + '/' + k.slice(5, 7));
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const estado = { dados: null, medida: 'un', abertos: new Set() };
+
+  function definirAtalho(a) {
+    const h = hojeSP(); let de = h, ate = h;
+    if (a === '7d') de = somarDias(h, -6);
+    else if (a === 'mes') de = h.slice(0, 8) + '01';
+    else if (a === 'mes-ant') { const ini = h.slice(0, 8) + '01'; ate = somarDias(ini, -1); de = ate.slice(0, 8) + '01'; }
+    else if (a === 'ano') de = h.slice(0, 4) + '-01-01';
+    el('f-de').value = de; el('f-ate').value = ate;
+    document.querySelectorAll('[data-atalho]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.atalho === a)));
+  }
+  function agrupamento() {
+    const v = el('f-agrupar').value; if (v !== 'auto') return v;
+    return somarDias(el('f-de').value, 62) < el('f-ate').value ? 'mes' : 'dia';
+  }
+
+  async function chamar(params, metodo) {
+    const p = new URLSearchParams({ visao: 'bi', ...params });
+    const s = window.RicapetAuth.sessao; if (s) p.set('sessao', s.token);
+    const resp = await fetch('/api/analytics-todos-data?' + p.toString(), { method: metodo || 'GET' });
+    if (resp.status === 401) { window.RicapetAuth.sair(); throw new Error('Sessão expirada'); }
+    const json = await resp.json().catch(() => ({}));
+    if (resp.status === 403) { window.RicapetAuth.mostrarAcessoNegado(json.error); throw new Error(json.error || 'Sem acesso'); }
+    if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+    return json;
+  }
+
+  async function carregar() {
+    const de = el('f-de').value, ate = el('f-ate').value;
+    if (!de || !ate || de > ate) { el('alertas').innerHTML = '<div class="alert warning" role="alert"><div><b>Período inválido</b><p>A data inicial precisa ser antes da final.</p></div></div>'; return; }
+    el('btn-atualizar').disabled = true;
+    el('kpis').innerHTML = '<div class="loading-note">Carregando…</div>';
+    try {
+      estado.dados = await chamar({ acao: 'serie', de, ate, agrupar: agrupamento(), marketplace: el('f-canal').value, conta: el('f-conta').value });
+      render();
+    } catch (e) {
+      el('alertas').innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar</b><p>${esc(e.message)}. Tente de novo em instantes.</p></div></div>`;
+      el('kpis').innerHTML = '';
+    } finally { el('btn-atualizar').disabled = false; }
+  }
+
+  function filtrar() {
+    const t = semAcento(el('f-busca').value.trim());
+    const ok = (x) => !t || semAcento(x.produto + ' ' + (x.variacao || '') + ' ' + (x.skus || []).join(' ')).includes(t);
+    return { serie: estado.dados.serie.filter(ok), itens: estado.dados.itens.filter(ok) };
+  }
+
+  function chaves(de, ate, mes) {
+    const out = []; let d = de;
+    while (d <= ate) { const k = mes ? d.slice(0, 7) : d; if (out[out.length - 1] !== k) out.push(k); d = somarDias(d, 1); }
+    return out;
+  }
+
+  function render() {
+    const d = estado.dados; const { serie, itens } = filtrar();
+    const mes = d.agrupar === 'mes';
+    // Avisos: histórico do BI e atualização.
+    const av = [];
+    const cob = d.cobertura || {};
+    if (cob.primeiro_dia && d.periodo.de < cob.primeiro_dia) {
+      av.push(`<div class="alert warning" role="alert"><div><b>O histórico guardado começa em ${rotulo(cob.primeiro_dia)}</b><p>Antes disso os números aparecem zerados.${d.pode_reprocessar ? ' Clique em "Recalcular o período" para montar os dias que faltam (leva alguns minutos, um mês por vez).' : ' Peça ao Ricardo para recalcular.'}</p>${d.pode_reprocessar ? '<p><button type="button" class="btn primary" id="btn-reproc">Recalcular o período</button> <span id="reproc-status"></span></p>' : ''}</div></div>`);
+    } else if (d.pode_reprocessar && d.periodo.de < somarDias(hojeSP(), -35)) {
+      av.push(`<div class="alert"><div><b>Algum mês parece zerado ou baixo demais?</b><p>Só os últimos 35 dias são recalculados sozinhos. <button type="button" class="btn" id="btn-reproc">Recalcular o período</button> <span id="reproc-status"></span></p></div></div>`);
+    }
+    el('alertas').innerHTML = av.join('');
+    const br = el('btn-reproc'); if (br) br.addEventListener('click', reprocessar);
+    el('atualizado').textContent = d.agregacao_bi ? 'Atualizado às ' + new Date(d.agregacao_bi).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+
+    const totUn = itens.reduce((s, x) => s + x.un, 0); const totFat = itens.reduce((s, x) => s + x.fat, 0);
+    const produtos = new Map();
+    for (const x of itens) { const p = produtos.get(x.produto) || { produto: x.produto, un: 0, fat: 0, vars: [] }; p.un += x.un; p.fat += x.fat; p.vars.push(x); produtos.set(x.produto, p); }
+    const ks = chaves(d.periodo.de, d.periodo.ate, mes);
+    const porK = new Map(ks.map((k) => [k, { un: 0, fat: 0 }]));
+    for (const x of serie) { const a = porK.get(x.k); if (a) { a.un += x.un; a.fat += x.fat; } }
+    const media = ks.length ? totUn / ks.length : 0;
+    el('kpis').innerHTML = [
+      ['Quantidade vendida', num(totUn), 'unidades no período'],
+      ['Valor vendido', brl(totFat), 'preço × quantidade'],
+      ['Valor médio por unidade', totUn ? brl(totFat / totUn) : '—', 'valor ÷ quantidade'],
+      [mes ? 'Média por mês' : 'Média por dia', media.toLocaleString('pt-BR', { maximumFractionDigits: 1 }), `unidades · ${num(produtos.size)} ${produtos.size === 1 ? 'produto' : 'produtos diferentes'}`],
+    ].map(([l, v, s]) => `<div class="kpi"><div class="kpi-top"><span class="kpi-label">${l}</span></div><div class="kpi-value">${v}</div><div class="kpi-sub">${s}</div></div>`).join('');
+
+    // Gráfico (barras simples, sem biblioteca).
+    const med = estado.medida; const max = Math.max(1, ...[...porK.values()].map((a) => a[med]));
+    el('titulo-grafico').textContent = (med === 'un' ? 'Quantidade' : 'Valor') + (mes ? ' por mês' : ' por dia');
+    el('grafico').innerHTML = ks.map((k) => { const a = porK.get(k); const txt = `${rotulo(k)}: ${num(a.un)} unidades · ${brl(a.fat)}`;
+      return `<div class="col-g" role="listitem" tabindex="0" data-dica="${esc(txt)}" aria-label="${esc(txt)}"><span class="v" style="height:${(a[med] / max * 100).toFixed(1)}%"></span><small>${ks.length > 40 && !mes ? '' : esc(rotuloCurto(k))}</small></div>`; }).join('');
+
+    el('titulo-periodos').textContent = mes ? 'Por mês' : 'Por dia';
+    el('th-periodo').textContent = mes ? 'Mês' : 'Dia';
+    el('tb-periodos').innerHTML = ks.slice().reverse().map((k) => { const a = porK.get(k); return `<tr><td>${rotulo(k)}</td><td class="num">${num(a.un)}</td><td class="num">${brl(a.fat)}</td></tr>`; }).join('')
+      + `<tr class="total"><td>Total</td><td class="num">${num(totUn)}</td><td class="num">${brl(totFat)}</td></tr>`;
+
+    const lista = [...produtos.values()].sort((a, b) => b.un - a.un || b.fat - a.fat);
+    el('tb-produtos').innerHTML = lista.length ? lista.map((p) => {
+      const aberto = estado.abertos.has(p.produto);
+      const vars = aberto ? p.vars.sort((a, b) => b.un - a.un).map((v) => `<tr class="var"><td>${esc(v.variacao || 'sem cor/tamanho')} <span class="sku">${esc(v.skus.join(', '))}</span></td><td class="num">${num(v.un)}</td><td class="num">${brl(v.fat)}</td><td class="num">${totFat ? (v.fat / totFat * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—'}</td></tr>`).join('') : '';
+      return `<tr class="prod${aberto ? ' aberto' : ''}" data-produto="${esc(p.produto)}" tabindex="0" aria-expanded="${aberto}"><td>${esc(p.produto)}</td><td class="num">${num(p.un)}</td><td class="num">${brl(p.fat)}</td><td class="num">${totFat ? (p.fat / totFat * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—'}</td></tr>${vars}`;
+    }).join('') + `<tr class="total"><td>Total</td><td class="num">${num(totUn)}</td><td class="num">${brl(totFat)}</td><td class="num">100%</td></tr>`
+      : '<tr><td colspan="4"><div class="empty-state">Nenhuma venda nesse período' + (el('f-busca').value.trim() ? ' com esse produto' : '') + '.</div></td></tr>';
+  }
+
+  async function reprocessar() {
+    const btn = el('btn-reproc'); const st = el('reproc-status'); btn.disabled = true;
+    const ini = el('f-de').value; const fim = [el('f-ate').value, hojeSP()].sort()[0]; let de = ini;
+    try {
+      while (de) { st.textContent = `Recalculando a partir de ${rotulo(de)}…`; const r = await chamar({ acao: 'reprocessar', de, ate: fim, inicio: ini }, 'POST'); de = r.proximo_de; }
+      st.textContent = 'Pronto.'; await carregar();
+    } catch (e) { st.textContent = 'Não foi possível: ' + e.message; btn.disabled = false; }
+  }
+
+  function exportar() {
+    if (!estado.dados) return;
+    const { serie, itens } = filtrar(); const mes = estado.dados.agrupar === 'mes';
+    const cel = (v) => { const t = v == null ? '' : (typeof v === 'number' ? String(v).replace('.', ',') : String(v)); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const linhas = [['Produto', 'Cor / tamanho', 'SKU', 'Quantidade', 'Valor'], ...itens.sort((a, b) => a.produto.localeCompare(b.produto) || b.un - a.un).map((x) => [x.produto, x.variacao, x.skus.join(' | '), x.un, x.fat]),
+      [], [mes ? 'Mês' : 'Dia', 'Produto', '', 'Quantidade', 'Valor'], ...serie.sort((a, b) => a.k.localeCompare(b.k) || b.un - a.un).map((x) => [rotulo(x.k), x.produto, '', x.un, x.fat])];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + linhas.map((l) => l.map(cel).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = `produtos-vendidos_${estado.dados.periodo.de}_${estado.dados.periodo.ate}.csv`; document.body.append(a); a.click(); a.remove();
+  }
+
+  document.querySelectorAll('[data-atalho]').forEach((b) => b.addEventListener('click', () => { definirAtalho(b.dataset.atalho); carregar(); }));
+  document.querySelectorAll('[data-medida]').forEach((b) => b.addEventListener('click', () => { estado.medida = b.dataset.medida; document.querySelectorAll('[data-medida]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); if (estado.dados) render(); }));
+  ['f-de', 'f-ate'].forEach((id) => el(id).addEventListener('change', () => document.querySelectorAll('[data-atalho]').forEach((b) => b.setAttribute('aria-pressed', 'false'))));
+  ['f-agrupar', 'f-canal', 'f-conta'].forEach((id) => el(id).addEventListener('change', carregar));
+  el('btn-atualizar').addEventListener('click', carregar);
+  let t; el('f-busca').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => estado.dados && render(), 200); });
+  el('btn-exportar').addEventListener('click', exportar);
+  const mostrarDica = (ev) => { const b = ev.target.closest('.col-g'); if (b) el('dica-barra').textContent = b.dataset.dica; };
+  el('grafico').addEventListener('mouseover', mostrarDica); el('grafico').addEventListener('focusin', mostrarDica); el('grafico').addEventListener('click', mostrarDica);
+  const alternar = (ev) => { const tr = ev.target.closest('tr.prod'); if (!tr) return; const p = tr.dataset.produto; if (estado.abertos.has(p)) estado.abertos.delete(p); else estado.abertos.add(p); render(); };
+  el('tb-produtos').addEventListener('click', alternar);
+  el('tb-produtos').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); alternar(ev); } });
+
+  definirAtalho('mes');
+  carregar();
+})();
+</script>
+</body>
+</html>

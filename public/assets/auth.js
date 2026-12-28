@@ -187,7 +187,7 @@
   // lib/pontoAuth.js); isso aqui só evita mostrar um link que vai dar 403.
   // Links que não são página própria na tela Acessos: valem a permissão da
   // página "Estoque" (antes, quem não era super_admin nunca via os submenus).
-  const PERMISSAO_DO_LINK = { 'meu-estoque': 'estoque', reposicao: 'estoque', saldo: 'estoque', atualizar: 'estoque' };
+  const PERMISSAO_DO_LINK = { 'produtos-vendidos': 'bi', 'meu-estoque': 'estoque', reposicao: 'estoque', saldo: 'estoque', atualizar: 'estoque' };
   function aplicarVisibilidadeMenu() {
     document.querySelectorAll('[data-menu-key]').forEach((el) => {
       const pagina = PERMISSAO_DO_LINK[el.dataset.menuKey] || el.dataset.menuKey;
