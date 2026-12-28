@@ -16,7 +16,7 @@
 (function () {
   var GRUPOS = [
     { id: 'vendas', rotulo: 'Vendas', chaves: ['status-pedidos', 'vendas', 'lucratividade', 'indicadores', 'metas', 'produtos-vendidos', 'lucro', 'bi'] },
-    { id: 'financeiro', rotulo: 'Financeiro', chaves: ['projecao-financeira', 'compras', 'fechamento', 'transparencia'] },
+    { id: 'financeiro', rotulo: 'Financeiro', chaves: ['projecao-financeira', 'compras', 'pagamentos', 'fechamento', 'transparencia'] },
     { id: 'operacao', rotulo: 'Operação', chaves: ['bipagem', 'meu-estoque', 'estoque', 'fornecedores', 'dashboard', 'tv'] },
     { id: 'equipe', rotulo: 'Equipe', chaves: ['ponto', 'acessos'] },
   ];
