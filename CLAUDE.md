@@ -985,8 +985,10 @@ pagamento em duplicidade no mesmo mês. Página `pagamentos` em `PAGINAS_PAINEL`
   **data do pagamento**; 1 linha por pagamento em `pagamento_omie` (criada
   sozinha, na cópia de segurança). Rateio fica numa linha só, na categoria da
   maior parte, com as partes em `rateio` (a tela de categorias divide).
-- **Busca só no clique** ("Buscar do Omie"), nunca na coleta automática:
-  `POST ?tipo=pagamentos-buscar` (`lib/pagamentosOmie.js`), 1 mês × 1 conta,
+- **Busca ao abrir a tela e no clique** ("Buscar do Omie"), nunca na coleta
+  automática. Ao abrir (Ricardo, 28/12/2026: "busque todas as vezes que entrar
+  nela") a tela mostra o que está guardado e busca o mês atual; outro período
+  só no botão. `POST ?tipo=pagamentos-buscar` (`lib/pagamentosOmie.js`), 1 mês × 1 conta,
   partes de 8s; a tela repete para cada mês do período. Ao fim do mês, apaga o
   que não veio de novo (estorno). Nomes de fornecedor: mesmo cache do Fluxo de
   Caixa/Compras. Leitura: `?tipo=pagamentos-dados&de=AAAA-MM&ate=AAAA-MM` (até

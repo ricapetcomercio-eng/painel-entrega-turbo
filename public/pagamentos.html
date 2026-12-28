@@ -636,8 +636,10 @@
   ['f-conta', 'f-grupo', 'f-dup'].forEach((id) => el(id).addEventListener('change', () => { if (estado.dados) render(); }));
   el('f-busca').addEventListener('input', () => { if (estado.dados) render(); });
 
+  // Ricardo, 28/12/2026: "busque todas as vezes que entrar nela". Mostra o que já
+  // está guardado e, em seguida, busca o período aberto (este mês) no Omie.
   definirAtalho('mes');
-  carregar();
+  carregar().then(buscarDoOmie);
 })();
 </script>
 </body>
