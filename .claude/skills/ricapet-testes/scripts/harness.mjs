@@ -1,7 +1,7 @@
 // Harness de teste dos painéis Ricapet com Playwright.
 //
 // Sobe um servidor estático de public/, abre a página num Chromium real,
-// injeta uma sessão FALSA de admin (sessionStorage) e responde as chamadas
+// injeta uma sessão FALSA de admin (localStorage, igual ao auth.js desde 24/12/2026) e responde as chamadas
 // /api/* com dados FALSOS de um arquivo de mocks — nenhuma chamada chega à
 // produção, ao Turso nem a marketplace. Recursos externos (fontes, Chart.js
 // de CDN) passam pelo proxy do ambiente quando possível.
@@ -109,7 +109,7 @@ export async function abrirPagina({ pagina, mocks, sessao = {}, viewport = { wid
 
   if (sessao !== false) {
     const s = sessaoFalsa(sessao);
-    await context.addInitScript((v) => { try { sessionStorage.setItem('ricapet_sessao', v); } catch (e) {} }, JSON.stringify(s));
+    await context.addInitScript((v) => { try { localStorage.setItem('ricapet_sessao', v); } catch (e) {} }, JSON.stringify(s));
   }
 
   const rotas = carregarMocks(mocks);

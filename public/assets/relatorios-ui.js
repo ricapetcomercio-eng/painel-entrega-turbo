@@ -536,5 +536,5 @@
     window.RicapetAuth.aplicarVisibilidadeMenu();
   }
 
-  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, aviso, motivoPendentes, soPagas, semCustoPorSku, avisoDispensado, dispensarAviso, statusDoBotao, buscarCustosAgora, autoBuscarCustos, buscarAnunciosAgora, abrirCustosSku, baixarCsv, iniciarSidebar };
+  window.RelUI = { CONTAS, rotuloConta, esc, brl, num, pct, hojeSP, diaSP, fmtDataHora, rotuloDia, rotuloMes, lerNumero, numBR, buscar, salvarConfig, montarSeletorContas, abrirConfig, abrirAjuste, abrirDetalheCustos, aviso, motivoPendentes, soPagas, semCustoPorSku, avisoDispensado, dispensarAviso, statusDoBotao, buscarCustosAgora, autoBuscarCustos, buscarAnunciosAgora, abrirCustosSku, baixarCsv, carregarXlsx, iniciarSidebar };
 })();
