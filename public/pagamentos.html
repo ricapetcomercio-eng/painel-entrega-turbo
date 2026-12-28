@@ -21,7 +21,8 @@
      Duplicidade em dois níveis (decisão do Ricardo): "Provável" = mesma conta,
      mesmo mês, mesmo fornecedor, mesmo valor e mesmo nº de documento (e mesma
      parcela); "Conferir" = mesmo fornecedor e valor, documento diferente ou
-     vazio. */
+     vazio. "Não pago" = contas a pagar do Omie com vencimento no período e
+     valor em aberto; atrasado = vencimento antes de hoje. */
   * { box-sizing: border-box; }
   body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
   .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
@@ -56,6 +57,12 @@
   @media (max-width: 1000px) { .duas { grid-template-columns: minmax(0, 1fr); } }
   .table-card .table-scroll { max-height: 62vh; }
   .progresso { font-size: 12.5px; color: var(--text-soft); }
+  .analise { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 22px; }
+  .analise li { font-size: 12.5px; line-height: 1.5; color: var(--text-soft); padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); background: var(--bg-card-2); }
+  .analise li b { color: var(--text-primary); }
+  .analise li .t { display: block; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: var(--text-secondary); margin-bottom: 2px; }
+  .sobe { color: var(--danger-text); font-weight: 700; }
+  .desce { color: var(--success-text); font-weight: 700; }
   @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } .periodo { flex-wrap: wrap; } .periodo input { width: 140px; } }
 </style>
 </head>
@@ -198,7 +205,7 @@
 <div class="conteudo-principal">
 <header>
   <div class="hrow">
-    <h1>Pagamentos<span class="h-sub">Tudo o que foi pago no Omie · mês da data do pagamento</span></h1>
+    <h1>Pagamentos<span class="h-sub">Pago, não pago e duplicidade · Omie · pago pela data do pagamento, não pago pelo vencimento</span></h1>
     <span class="updated-note" id="atualizado"></span>
     <div class="periodo">
       <label for="f-de">De</label><input type="month" id="f-de">
@@ -215,6 +222,7 @@
       <button type="button" class="btn" data-atalho="mes-ant">Mês passado</button>
       <button type="button" class="btn" data-atalho="3m">Últimos 3 meses</button>
       <button type="button" class="btn" data-atalho="ano">Este ano</button>
+      <button type="button" class="btn" data-atalho="prox">Próximos 3 meses</button>
     </div>
     <select id="f-conta" aria-label="Conta"><option value="todos">Ricapet + Thapets</option><option value="ricapet">Ricapet</option><option value="thapets">Thapets</option></select>
     <select id="f-grupo" aria-label="Grupo de categoria"><option value="">Todos os grupos</option></select>
@@ -224,7 +232,12 @@
   </div>
   <div class="progresso" id="progresso" aria-live="polite"></div>
   <div class="alertas" id="alertas" aria-live="polite"></div>
-  <div class="kpi-row k4" id="kpis"><div class="loading-note">Carregando…</div></div>
+  <div class="kpi-row" id="kpis"><div class="loading-note">Carregando…</div></div>
+
+  <section class="card">
+    <h3>Análise do período</h3>
+    <ul class="analise" id="analise"><li>Carregando…</li></ul>
+  </section>
 
   <section class="table-card">
     <div class="table-card-head"><h3>Possíveis duplicidades</h3><p><b>Provável</b>: mesmo fornecedor, mesmo valor e mesmo nº de documento no mesmo mês. <b>Conferir</b>: mesmo fornecedor e mesmo valor, documento diferente ou vazio. Clique para ver os pagamentos.</p></div>
@@ -233,8 +246,8 @@
 
   <div class="duas">
     <section class="table-card">
-      <div class="table-card-head"><h3>Por mês</h3><p>Quanto foi pago em cada mês.</p></div>
-      <div class="table-scroll"><table><thead><tr><th>Mês</th><th class="num">Pagamentos</th><th class="num">Valor</th></tr></thead><tbody id="tb-meses"></tbody></table></div>
+      <div class="table-card-head"><h3>Por mês</h3><p>Pago (pela data do pagamento) e não pago (pelo vencimento) em cada mês.</p></div>
+      <div class="table-scroll"><table><thead><tr><th>Mês</th><th class="num">Pago</th><th class="num">vs. mês anterior</th><th class="num">Não pago</th><th class="num">Atrasado</th></tr></thead><tbody id="tb-meses"></tbody></table></div>
     </section>
     <section class="table-card">
       <div class="table-card-head"><h3>Por categoria</h3><p>Grupo e categoria do Omie. Clique para ver as categorias do grupo.</p></div>
@@ -245,6 +258,11 @@
   <section class="table-card">
     <div class="table-card-head"><h3>Por fornecedor</h3><p>Fornecedores e prestadores pagos no período. Clique para ver mês a mês.</p></div>
     <div class="table-scroll"><table><thead><tr><th>Fornecedor</th><th class="num">Pagamentos</th><th class="num">Valor</th><th class="num">% do total</th><th>Último pagamento</th></tr></thead><tbody id="tb-fornecedores"></tbody></table></div>
+  </section>
+
+  <section class="table-card">
+    <div class="table-card-head"><h3>Não pagos</h3><p>Contas a pagar com vencimento no período e valor em aberto no Omie, do vencimento mais antigo para o mais novo.</p></div>
+    <div class="table-scroll"><table><thead><tr><th>Vencimento</th><th>Situação</th><th>Conta</th><th>Fornecedor</th><th>Categoria</th><th>Documento</th><th>Parcela</th><th class="num">Em aberto</th></tr></thead><tbody id="tb-abertos"></tbody></table></div>
   </section>
 
   <section class="table-card">
@@ -274,6 +292,7 @@
   const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const rotuloMes = (k) => MESES[Number(k.slice(5, 7)) - 1] + '/' + k.slice(0, 4);
   const dataBr = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '—');
+  const contas_ = (n) => num(n) + (n === 1 ? ' conta' : ' contas');
   const nomeConta = (c) => (c === 'thapets' ? 'Thapets' : 'Ricapet');
   const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const mesMais = (k, n) => { const [a, m] = k.split('-').map(Number); const t = a * 12 + (m - 1) + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
@@ -286,6 +305,7 @@
     if (a === 'mes-ant') { de = ate = mesMais(atual, -1); }
     else if (a === '3m') de = mesMais(atual, -2);
     else if (a === 'ano') de = atual.slice(0, 4) + '-01';
+    else if (a === 'prox') ate = mesMais(atual, 2);
     el('f-de').value = de; el('f-ate').value = ate;
     document.querySelectorAll('[data-atalho]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.atalho === a)));
   }
@@ -357,7 +377,7 @@
 
   function montarGrupos() {
     const sel = el('f-grupo'); const atual = sel.value;
-    const grupos = [...new Set(estado.dados.pagamentos.map((p) => p.grupo))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const grupos = [...new Set(estado.dados.pagamentos.concat(estado.dados.abertos || []).map((p) => p.grupo))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     sel.innerHTML = '<option value="">Todos os grupos</option>' + grupos.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
     if (grupos.includes(atual)) sel.value = atual;
   }
@@ -370,6 +390,18 @@
       && (!t || semAcento([p.fornecedor, p.documento, p.titulo, p.grupo, p.categoria].join(' ')).includes(t)));
   }
 
+  function abertosFiltrados() {
+    const conta = el('f-conta').value, grupo = el('f-grupo').value;
+    const t = semAcento(el('f-busca').value.trim());
+    return (estado.dados.abertos || []).filter((a) => (conta === 'todos' || a.conta === conta) && (!grupo || a.grupo === grupo)
+      && (!t || semAcento([a.fornecedor, a.documento, a.grupo, a.categoria].join(' ')).includes(t)));
+  }
+  const diasEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+  function situacao(a, hoje) {
+    if (a.vencimento < hoje) { const n = diasEntre(a.vencimento, hoje); return `<span class="badge danger">⚠ Atrasado ${n} ${n === 1 ? 'dia' : 'dias'}</span>`; }
+    if (a.vencimento === hoje) return '<span class="badge warning">Vence hoje</span>';
+    return '<span class="badge neutral">A vencer</span>';
+  }
   const seloDup = (n) => (n === 'provavel' ? '<span class="badge danger">⚠ Provável</span>' : n === 'conferir' ? '<span class="badge warning">Conferir</span>' : '');
 
   function linhaPagamento(p, comConta) {
@@ -381,6 +413,7 @@
     const d = estado.dados;
     const lista = filtrados();
     const total = lista.reduce((s, p) => s + p.valor, 0);
+    const pct = (v) => (total ? (100 * v / total).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—');
     const fornecedores = new Set(lista.map((p) => p.conta + '|' + (p.fornecedor_codigo || p.fornecedor)));
     const ids = new Set(lista.map((p) => p.id));
     const gruposDup = estado.gruposDup.filter((g) => g.lista.some((p) => ids.has(p.id)));
@@ -393,7 +426,7 @@
     let ultima = null;
     for (const m of meses) for (const c of contas) {
       const b = d.buscas[c + ':' + m];
-      if (!b || b.etapa !== 'pronto') falta.push(rotuloMes(m) + ' ' + nomeConta(c));
+      if (!b || b.etapa !== 'pronto' || !b.com_abertos) falta.push(rotuloMes(m) + ' ' + nomeConta(c));
       if (b && b.truncado) truncado.push(rotuloMes(m) + ' ' + nomeConta(c));
       if (b && b.fim && (!ultima || b.fim > ultima)) ultima = b.fim;
     }
@@ -403,12 +436,21 @@
     el('alertas').innerHTML = avisos.join('');
     el('atualizado').textContent = ultima ? 'Buscado do Omie em ' + new Date(ultima).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 
+    const hoje = hojeSP();
+    const abertos = abertosFiltrados();
+    const atrasados = abertos.filter((a) => a.vencimento < hoje);
+    const aVencer = abertos.filter((a) => a.vencimento >= hoje);
+    const soma = (l) => l.reduce((x, a) => x + a.valor, 0);
+    const pagosAtraso = lista.filter((p) => p.vencimento && p.dia > p.vencimento);
     const valorDup = provaveis.reduce((s, g) => s + g.valor * (g.lista.length - 1), 0);
+    const per = meses.length === 1 ? rotuloMes(meses[0]) : rotuloMes(meses[0]) + ' a ' + rotuloMes(meses[meses.length - 1]);
     el('kpis').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Total pago</div><div class="kpi-value">${brl(total)}</div><div class="kpi-sub">${meses.length === 1 ? rotuloMes(meses[0]) : rotuloMes(meses[0]) + ' a ' + rotuloMes(meses[meses.length - 1])}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Pagamentos</div><div class="kpi-value">${num(lista.length)}</div><div class="kpi-sub">média ${brl(lista.length ? total / lista.length : 0)}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Fornecedores pagos</div><div class="kpi-value">${num(fornecedores.size)}</div><div class="kpi-sub">fornecedores e prestadores</div></div>
-      <div class="kpi-card"><div class="kpi-label">Possíveis duplicidades</div><div class="kpi-value">${num(gruposDup.length)}</div><div class="kpi-sub">${provaveis.length ? `${num(provaveis.length)} prováveis · ${brl(valorDup)} a mais` : 'nenhuma provável'}</div></div>`;
+      <div class="kpi-card"><div class="kpi-label">Pago</div><div class="kpi-value">${brl(total)}</div><div class="kpi-sub">${num(lista.length)} pagamentos · ${per}</div></div>
+      <div class="kpi-card"><div class="kpi-label">A vencer</div><div class="kpi-value">${brl(soma(aVencer))}</div><div class="kpi-sub">${contas_(aVencer.length)} em aberto</div></div>
+      <div class="kpi-card"><div class="kpi-label">Atrasado (não pago)</div><div class="kpi-value">${brl(soma(atrasados))}</div><div class="kpi-sub">${atrasados.length ? `${contas_(atrasados.length)} ${atrasados.length === 1 ? "vencida" : "vencidas"}` : 'nenhuma conta vencida'}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Pago com atraso</div><div class="kpi-value">${brl(soma(pagosAtraso))}</div><div class="kpi-sub">${num(pagosAtraso.length)} pagos depois do vencimento</div></div>
+      <div class="kpi-card"><div class="kpi-label">Duplicidade provável</div><div class="kpi-value">${brl(valorDup)}</div><div class="kpi-sub">${num(provaveis.length)} prováveis · ${num(gruposDup.length - provaveis.length)} para conferir</div></div>
+      <div class="kpi-card"><div class="kpi-label">Fornecedores pagos</div><div class="kpi-value">${num(fornecedores.size)}</div><div class="kpi-sub">fornecedores e prestadores</div></div>`;
 
     // Duplicidades
     const dupOrd = gruposDup.slice().sort((a, b) => (a.nivel === b.nivel ? b.valor * b.lista.length - a.valor * a.lista.length : a.nivel === 'provavel' ? -1 : 1));
@@ -420,11 +462,67 @@
     }).join('') : `<tr><td colspan="7"><div class="empty-state">Nenhum pagamento repetido (mesmo fornecedor e mesmo valor no mesmo mês) neste filtro.</div></td></tr>`;
 
     // Por mês
-    const porMes = new Map(meses.map((m) => [m, { n: 0, v: 0 }]));
+    const porMes = new Map(meses.map((m) => [m, { n: 0, v: 0, ab: 0, at: 0 }]));
     for (const p of lista) { const m = porMes.get(p.dia.slice(0, 7)); if (m) { m.n++; m.v += p.valor; } }
+    for (const a of abertos) { const m = porMes.get(a.vencimento.slice(0, 7)); if (m) { m.ab += a.valor; if (a.vencimento < hoje) m.at += a.valor; } }
     const maxMes = Math.max(1, ...[...porMes.values()].map((m) => m.v));
-    el('tb-meses').innerHTML = [...porMes.entries()].reverse().map(([m, x]) => `<tr><td>${rotuloMes(m)}</td><td class="num">${num(x.n)}</td><td class="num"><span class="barra-mes" style="width:${Math.round(60 * x.v / maxMes)}px"></span>${brl(x.v)}</td></tr>`).join('')
-      + `<tr class="total"><td>Total</td><td class="num">${num(lista.length)}</td><td class="num">${brl(total)}</td></tr>`;
+    const var1 = (v, ant) => { if (ant == null || !ant) return '—'; const d = 100 * (v - ant) / ant; if (Math.abs(d) < 0.5) return '0%'; return `<span class="${d > 0 ? 'sobe' : 'desce'}">${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%</span>`; };
+    const mesesLista = [...porMes.entries()];
+    el('tb-meses').innerHTML = mesesLista.map(([m, x], i) => `<tr><td>${rotuloMes(m)}</td><td class="num"><span class="barra-mes" style="width:${Math.round(50 * x.v / maxMes)}px"></span>${brl(x.v)}</td><td class="num">${var1(x.v, i ? mesesLista[i - 1][1].v : null)}</td><td class="num">${x.ab ? brl(x.ab) : '—'}</td><td class="num">${x.at ? `<span class="sobe">${brl(x.at)}</span>` : '—'}</td></tr>`).reverse().join('')
+      + `<tr class="total"><td>Total</td><td class="num">${brl(total)}</td><td></td><td class="num">${brl(soma(abertos))}</td><td class="num">${brl(soma(atrasados))}</td></tr>`;
+
+    // Não pagos
+    const abOrd = abertos.slice().sort((a, b) => a.vencimento.localeCompare(b.vencimento) || b.valor - a.valor);
+    el('tb-abertos').innerHTML = abOrd.length ? abOrd.slice(0, 500).map((a) => `<tr><td>${dataBr(a.vencimento)}</td><td>${situacao(a, hoje)}</td><td>${nomeConta(a.conta)}</td><td class="quebra">${esc(a.fornecedor)}</td><td class="quebra">${esc(a.grupo)} › ${esc(a.categoria)}</td><td>${esc(a.documento || '—')}</td><td>${esc(a.parcela || '—')}</td><td class="num">${brl(a.valor)}${a.valor_titulo && a.valor_titulo > a.valor + 0.009 ? `<div class="mini">de ${brl(a.valor_titulo)}</div>` : ''}</td></tr>`).join('')
+      + `<tr class="total"><td colspan="7">Total não pago${abOrd.length > 500 ? ` (mostrando 500 de ${num(abOrd.length)}; a planilha leva todos)` : ''}</td><td class="num">${brl(soma(abertos))}</td></tr>`
+      : `<tr><td colspan="8"><div class="empty-state">${falta.length ? 'Clique em "Buscar do Omie" para ver as contas em aberto.' : 'Nenhuma conta em aberto com vencimento neste período.'}</div></td></tr>`;
+
+    // Análise do período
+    const ins = [];
+    const add = (t, h) => ins.push(`<li><span class="t">${t}</span>${h}</li>`);
+    if (lista.length) {
+      const topMes = mesesLista.slice().sort((a, b) => b[1].v - a[1].v)[0];
+      if (mesesLista.length > 1) {
+        const ult = mesesLista.filter(([m]) => m <= hoje.slice(0, 7)).pop() || mesesLista[mesesLista.length - 1];
+        const outros = mesesLista.filter(([m]) => m < ult[0] && porMes.get(m).n);
+        const media = outros.length ? outros.reduce((x, [, y]) => x + y.v, 0) / outros.length : 0;
+        add('Mês de maior pagamento', `<b>${rotuloMes(topMes[0])}</b>: ${brl(topMes[1].v)}.${media ? ` ${rotuloMes(ult[0])} está ${ult[1].v > media ? '<span class="sobe">' + brl(ult[1].v - media) + ' acima</span>' : '<span class="desce">' + brl(media - ult[1].v) + ' abaixo</span>'} da média dos meses anteriores (${brl(media)}).` : ''}`);
+      }
+    }
+    const fornArr = [];
+    const porFornA = new Map();
+    for (const p of lista) { const k = semAcento(p.fornecedor); const f = porFornA.get(k) || { nome: p.fornecedor, v: 0, meses: new Map() }; f.v += p.valor; f.meses.set(p.dia.slice(0, 7), (f.meses.get(p.dia.slice(0, 7)) || 0) + p.valor); porFornA.set(k, f); }
+    for (const f of porFornA.values()) fornArr.push(f);
+    fornArr.sort((a, b) => b.v - a.v);
+    if (fornArr.length) {
+      const top5 = fornArr.slice(0, 5); const v5 = top5.reduce((x, f) => x + f.v, 0);
+      add('Concentração', `Os <b>${top5.length} maiores</b> fornecedores levaram <b>${pct(v5)}</b> do que foi pago (${brl(v5)}): ${top5.map((f) => esc(f.nome) + ' ' + brl(f.v)).join(' · ')}.`);
+    }
+    if (mesesLista.length > 1 && fornArr.length) {
+      const ult = (mesesLista.filter(([m]) => m <= hoje.slice(0, 7)).pop() || mesesLista[mesesLista.length - 1])[0];
+      const anteriores = mesesLista.map(([m]) => m).filter((m) => m < ult);
+      if (anteriores.length) {
+        const cresc = fornArr.map((f) => { const media = anteriores.reduce((x, m) => x + (f.meses.get(m) || 0), 0) / anteriores.length; return { nome: f.nome, d: (f.meses.get(ult) || 0) - media, novo: !anteriores.some((m) => f.meses.get(m)) && f.meses.get(ult) }; });
+        const sobe = cresc.filter((c) => c.d > 0).sort((a, b) => b.d - a.d).slice(0, 5);
+        if (sobe.length) add(`Maiores aumentos em ${rotuloMes(ult)}`, sobe.map((c) => `${esc(c.nome)} <span class="sobe">+${brl(c.d)}</span>`).join(' · ') + ' (comparado com a média dos meses anteriores do período).');
+        const novos = cresc.filter((c) => c.novo);
+        if (novos.length) add(`Fornecedores novos em ${rotuloMes(ult)}`, `<b>${num(novos.length)}</b> fornecedores pagos pela 1ª vez no período: ${novos.slice(0, 6).map((c) => esc(c.nome)).join(' · ')}${novos.length > 6 ? '…' : ''}.`);
+      }
+    }
+    if (pagosAtraso.length) {
+      const dm = pagosAtraso.reduce((x, p) => x + diasEntre(p.vencimento, p.dia), 0) / pagosAtraso.length;
+      add('Pagos com atraso', `<b>${num(pagosAtraso.length)}</b> pagamentos (${pct(soma(pagosAtraso))} do valor pago) saíram depois do vencimento, em média <b>${dm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias</b> depois.`);
+    }
+    if (atrasados.length) {
+      const maior = atrasados.slice().sort((a, b) => b.valor - a.valor)[0];
+      add('Vencido e não pago', `<b>${contas_(atrasados.length)}</b> somando <b class="sobe">${brl(soma(atrasados))}</b>. Maior: ${esc(maior.fornecedor)}, ${brl(maior.valor)}, venceu em ${dataBr(maior.vencimento)}.`);
+    } else if (abertos.length || !falta.length) add('Vencido e não pago', 'Nenhuma conta vencida em aberto neste filtro.');
+    if (aVencer.length) {
+      const prox7 = aVencer.filter((a) => diasEntre(hoje, a.vencimento) <= 7);
+      add('A vencer', `${brl(soma(aVencer))} em ${contas_(aVencer.length)}.${prox7.length ? ` Nos próximos 7 dias: <b>${brl(soma(prox7))}</b> (${contas_(prox7.length)}).` : ''}`);
+    }
+    add('Duplicidade', provaveis.length ? `<b class="sobe">${num(provaveis.length)}</b> pagamentos prováveis em duplicidade, <b>${brl(valorDup)}</b> pagos a mais. ${gruposDup.length - provaveis.length ? `Mais ${num(gruposDup.length - provaveis.length)} para conferir.` : ''}` : gruposDup.length ? `Nenhuma provável; ${num(gruposDup.length)} para conferir (mesmo fornecedor e valor, documento diferente).` : 'Nenhum pagamento repetido no mesmo mês.');
+    el('analise').innerHTML = ins.join('');
 
     // Por categoria (grupo → categorias)
     const porGrupo = new Map();
@@ -436,7 +534,6 @@
         porGrupo.set(r.grupo, g);
       }
     }
-    const pct = (v) => (total ? (100 * v / total).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—');
     el('tb-categorias').innerHTML = porGrupo.size ? [...porGrupo.entries()].sort((a, b) => b[1].v - a[1].v).map(([g, x]) => {
       const ch = 'grp:' + g; const aberto = estado.abertos.has(ch);
       let h = `<tr class="abre${aberto ? ' aberto' : ''}" tabindex="0" data-abre="${esc(ch)}" aria-expanded="${aberto}"><td class="quebra">${esc(g)}</td><td class="num">${num(x.n)}</td><td class="num">${brl(x.v)}</td><td class="num">${pct(x.v)}</td></tr>`;
@@ -503,11 +600,16 @@
     if (!estado.dados) return;
     const lista = filtrados().slice().sort((a, b) => a.dia.localeCompare(b.dia));
     const cel = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const linhas = [['Pago em', 'Mês', 'Conta', 'Fornecedor', 'Grupo', 'Categoria', 'Documento', 'Parcela', 'Vencimento', 'Valor', 'Duplicidade'].map(cel).join(';')];
+    const hoje = hojeSP();
+    const linhas = [['Situação', 'Pago em', 'Vencimento', 'Mês', 'Conta', 'Fornecedor', 'Grupo', 'Categoria', 'Documento', 'Parcela', 'Valor', 'Duplicidade'].map(cel).join(';')];
     for (const p of lista) {
       const n = estado.dup.get(p.id);
-      linhas.push([dataBr(p.dia), rotuloMes(p.dia.slice(0, 7)), nomeConta(p.conta), p.fornecedor, p.grupo, p.categoria, p.documento || '', p.parcela || '', p.vencimento ? dataBr(p.vencimento) : '',
+      linhas.push([p.vencimento && p.dia > p.vencimento ? 'Pago com atraso' : 'Pago', dataBr(p.dia), p.vencimento ? dataBr(p.vencimento) : '', rotuloMes(p.dia.slice(0, 7)), nomeConta(p.conta), p.fornecedor, p.grupo, p.categoria, p.documento || '', p.parcela || '',
         p.valor.toFixed(2).replace('.', ','), n === 'provavel' ? 'Provável' : n === 'conferir' ? 'Conferir' : ''].map(cel).join(';'));
+    }
+    if (!el('f-dup').checked) for (const a of abertosFiltrados().slice().sort((x, y) => x.vencimento.localeCompare(y.vencimento))) {
+      linhas.push([a.vencimento < hoje ? 'Não pago (atrasado)' : 'Não pago (a vencer)', '', dataBr(a.vencimento), rotuloMes(a.vencimento.slice(0, 7)), nomeConta(a.conta), a.fornecedor, a.grupo, a.categoria, a.documento || '', a.parcela || '',
+        a.valor.toFixed(2).replace('.', ','), ''].map(cel).join(';'));
     }
     const blob = new Blob(['\ufeff' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

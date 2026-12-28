@@ -991,6 +991,16 @@ pagamento em duplicidade no mesmo mês. Página `pagamentos` em `PAGINAS_PAINEL`
   que não veio de novo (estorno). Nomes de fornecedor: mesmo cache do Fluxo de
   Caixa/Compras. Leitura: `?tipo=pagamentos-dados&de=AAAA-MM&ate=AAAA-MM` (até
   24 meses, índice por `dia`).
+- **Não pago** (Ricardo, 28/12/2026: "tudo que foi pago, tudo que não foi pago
+  e tudo que paguei em duplicidade, mais voltado para análise"): na mesma
+  busca, `ListarMovimentos` pelo **vencimento** do mês, só contas a pagar com
+  valor em aberto (`nValAberto`, sem PAGO/LIQUIDADO/CANCELADO), gravadas em
+  `conta_aberta_omie` (criada sozinha, na cópia de segurança). Atrasado =
+  vencido antes de hoje (SP). "Pago com atraso" = pago depois do vencimento.
+  Bloco "Análise do período" (só na tela): mês de maior pagamento e comparação
+  com a média, concentração nos 5 maiores, maiores aumentos e fornecedores
+  novos no último mês, pagos com atraso, vencidos, a vencer nos próximos 7
+  dias e duplicidade.
 - **Duplicidade (Ricardo, 28/12/2026, "dois níveis")**, calculada na tela:
   mesma conta, mesmo mês, mesmo fornecedor e mesmo valor. **Provável** = 2 ou
   mais com o mesmo nº de documento (e a mesma parcela); **Conferir** =
