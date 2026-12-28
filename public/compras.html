@@ -318,7 +318,6 @@
     if (estado.erroBusca) a.push('<div class="alert danger" role="alert"><div><b>A busca no Omie parou</b><p>' + esc(estado.erroBusca) + '</p></div><button type="button" class="btn" data-acao="buscar">Tentar de novo</button></div>');
     if (estado.buscando) a.push('<div class="alert info"><div><b>Buscando no Omie…</b><p class="progresso">' + esc(estado.progresso) + ' Pode demorar alguns minutos na primeira vez (todos os anos). Não feche a tela.</p></div></div>');
     else if (!d.linhas.length) a.push('<div class="alert warning"><div><b>Nenhuma compra carregada ainda</b><p>Clique em <b>Buscar do Omie</b> para trazer as notas fiscais recebidas de todos os anos da Ricapet e da Thapets.</p></div><button type="button" class="btn primary" data-acao="buscar">Buscar do Omie</button></div>');
-    else if (!(d.config.categorias || []).length) a.push('<div class="alert warning"><div><b>Escolha as categorias que contam como compra</b><p>O Omie trouxe todas as contas a pagar. Marque só as de mercadoria e insumo para a tela somar.</p></div><button type="button" class="btn primary" data-acao="categorias">Escolher categorias</button></div>');
     const trunc = Object.entries(d.sync || {}).filter(([, s]) => s && s.truncado).map(([c]) => NOME_CONTA[c]);
     if (trunc.length) a.push('<div class="alert warning"><div><b>Busca incompleta: ' + esc(trunc.join(' e ')) + '</b><p>O Omie tem mais de 50 mil notas e a busca parou no limite. Os meses mais recentes podem faltar.</p></div></div>');
     el('alertas').innerHTML = a.join('');
@@ -400,8 +399,16 @@
     } finally {
       estado.buscando = false; el('btn-buscar').disabled = false;
       await carregar();
-      if (!estado.erroBusca && estado.dados && !(estado.dados.config.categorias || []).length && estado.dados.linhas.length) abrirCategorias();
     }
+  }
+
+  // Ricardo, 28/12/2026: "assim que entrar na tela ela faz a busca". Mostra o que
+  // já está guardado e busca no Omie; se as duas contas foram buscadas há menos
+  // de 30 min, não repete (a busca lê as notas de todos os anos).
+  const BUSCA_RECENTE_MS = 30 * 60 * 1000;
+  function buscaRecente() {
+    const s = (estado.dados && estado.dados.sync) || {};
+    return ['ricapet', 'thapets'].every((c) => s[c] && s[c].etapa === 'pronto' && s[c].fim && Date.now() - Date.parse(s[c].fim) < BUSCA_RECENTE_MS);
   }
 
   let ultimoFoco = null;
@@ -528,7 +535,7 @@
     if (b.dataset.acao === 'recarregar') carregar();
   });
   window.addEventListener('beforeunload', (ev) => { if (estado.buscando) { ev.preventDefault(); ev.returnValue = ''; } });
-  carregar();
+  carregar().then(() => { if (estado.dados && !buscaRecente()) buscarOmie(); });
 })();
 </script>
 <script>
