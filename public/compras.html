@@ -15,8 +15,8 @@
 <link rel="stylesheet" href="assets/tokens-admin.css">
 <style>
   /* Compras de fornecedores (24/12/2026, pedido do Ricardo; página `compras` em Acessos):
-     Contas a Pagar do Omie das categorias de mercadoria/insumo que ele marca,
-     por mês da data da compra, de todos os anos. Dados: lib/comprasOmie.js,
+     desde 28/12/2026, notas fiscais recebidas no Omie (Recebimento de NF-e),
+     por mês da data do recebimento, de todos os anos (igual à planilha dele). Dados: lib/comprasOmie.js,
      rotas ?tipo=compras-* em api/debug.js (sessão + página compras). */
   * { box-sizing: border-box; }
   body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
@@ -201,14 +201,13 @@
 <div class="conteudo-principal">
 <header>
   <div class="hrow">
-    <h1>Compras de fornecedores<span class="h-sub">Omie · mercadoria e insumo · mês pela data da compra</span></h1>
+    <h1>Compras de fornecedores<span class="h-sub">Omie · notas fiscais recebidas · mês pela data do recebimento</span></h1>
     <span class="updated-note" id="atualizado"></span>
     <select id="f-conta" aria-label="Empresa">
       <option value="">Ricapet + Thapets</option>
       <option value="ricapet">Só Ricapet</option>
       <option value="thapets">Só Thapets</option>
     </select>
-    <button type="button" class="btn" id="btn-categorias">Categorias que contam</button>
     <button type="button" class="btn primary" id="btn-buscar">Buscar do Omie</button>
   </div>
 </header>
@@ -219,7 +218,7 @@
     <label for="in-forn">Procurar fornecedor</label>
     <input id="in-forn" type="search" placeholder="Nome ou código, ex.: Inylbra" autocomplete="off">
     <button type="submit" class="btn">Procurar</button>
-    <span class="dica-forn">Mostra em quais categorias do Omie o fornecedor foi lançado, inclusive as que não contam. Fornecedor que não aparece na tabela costuma estar numa categoria não marcada.</span>
+    <span class="dica-forn">Mostra o total das notas recebidas do fornecedor em todos os anos.</span>
   </form>
   <div class="table-card">
     <div class="table-card-head">
@@ -318,10 +317,10 @@
     const d = estado.dados;
     if (estado.erroBusca) a.push('<div class="alert danger" role="alert"><div><b>A busca no Omie parou</b><p>' + esc(estado.erroBusca) + '</p></div><button type="button" class="btn" data-acao="buscar">Tentar de novo</button></div>');
     if (estado.buscando) a.push('<div class="alert info"><div><b>Buscando no Omie…</b><p class="progresso">' + esc(estado.progresso) + ' Pode demorar alguns minutos na primeira vez (todos os anos). Não feche a tela.</p></div></div>');
-    else if (!d.linhas.length) a.push('<div class="alert warning"><div><b>Nenhuma compra carregada ainda</b><p>Clique em <b>Buscar do Omie</b> para trazer as contas a pagar de todos os anos da Ricapet e da Thapets.</p></div><button type="button" class="btn primary" data-acao="buscar">Buscar do Omie</button></div>');
+    else if (!d.linhas.length) a.push('<div class="alert warning"><div><b>Nenhuma compra carregada ainda</b><p>Clique em <b>Buscar do Omie</b> para trazer as notas fiscais recebidas de todos os anos da Ricapet e da Thapets.</p></div><button type="button" class="btn primary" data-acao="buscar">Buscar do Omie</button></div>');
     else if (!(d.config.categorias || []).length) a.push('<div class="alert warning"><div><b>Escolha as categorias que contam como compra</b><p>O Omie trouxe todas as contas a pagar. Marque só as de mercadoria e insumo para a tela somar.</p></div><button type="button" class="btn primary" data-acao="categorias">Escolher categorias</button></div>');
     const trunc = Object.entries(d.sync || {}).filter(([, s]) => s && s.truncado).map(([c]) => NOME_CONTA[c]);
-    if (trunc.length) a.push('<div class="alert warning"><div><b>Busca incompleta: ' + esc(trunc.join(' e ')) + '</b><p>O Omie tem mais de 50 mil lançamentos e a busca parou no limite. Os meses mais recentes podem faltar.</p></div></div>');
+    if (trunc.length) a.push('<div class="alert warning"><div><b>Busca incompleta: ' + esc(trunc.join(' e ')) + '</b><p>O Omie tem mais de 50 mil notas e a busca parou no limite. Os meses mais recentes podem faltar.</p></div></div>');
     el('alertas').innerHTML = a.join('');
   }
 
@@ -351,7 +350,7 @@
     const tot = totaisPorMes();
     const anos = [...new Set(Object.keys(tot).map((m) => Number(m.slice(0, 4))))].sort();
     if (!anos.length) {
-      el('area-tabela').innerHTML = '<div class="empty-state"><b>Nada para mostrar</b><p>' + (estado.dados.linhas.length ? 'Nenhuma compra nas categorias marcadas para esta empresa.' : 'Busque os dados do Omie primeiro.') + '</p></div>';
+      el('area-tabela').innerHTML = '<div class="empty-state"><b>Nada para mostrar</b><p>' + (estado.dados.linhas.length ? 'Nenhuma nota recebida para esta empresa.' : 'Busque os dados do Omie primeiro.') + '</p></div>';
       return;
     }
     let h = '<table class="anos"><thead><tr><th>Mês</th>' + anos.map((a) => '<th>' + a + '</th>').join('') + '</tr></thead><tbody>';
@@ -390,7 +389,7 @@
         let r = null;
         for (let i = 0; i < 300; i++) {
           r = await chamar('compras-buscar', { conta, recomecar: i === 0 });
-          estado.progresso = NOME_CONTA[conta] + ': ' + (r.etapa === 'paginas' ? 'página ' + r.pagina + ' de ' + (r.total_paginas || '?') : r.etapa === 'nomes' ? 'buscando nomes dos fornecedores (faltam ' + r.nomes_faltando + ')' : 'concluído') + ' · ' + r.titulos + ' lançamentos lidos.';
+          estado.progresso = NOME_CONTA[conta] + ': ' + (r.etapa === 'paginas' ? 'página ' + r.pagina + ' de ' + (r.total_paginas || '?') : r.etapa === 'nomes' ? 'buscando nomes dos fornecedores (faltam ' + r.nomes_faltando + ')' : 'concluído') + ' · ' + r.titulos + ' notas lidas.';
           renderAlertas();
           if (r.pronto) break;
         }
@@ -462,12 +461,12 @@
       const porForn = new Map();
       for (const l of itens) { const f = porForn.get(l.fornecedor) || { v: 0, n: 0 }; f.v += l.valor; f.n++; porForn.set(l.fornecedor, f); }
       const total = itens.reduce((s, l) => s + l.valor, 0);
-      el('modal-mes-dica').textContent = itens.length + ' lançamentos · ' + BRL.format(total) + (conta ? ' · só ' + NOME_CONTA[conta] : ' · Ricapet + Thapets');
+      el('modal-mes-dica').textContent = itens.length + (itens.length === 1 ? ' nota · ' : ' notas · ') + BRL.format(total) + (conta ? ' · só ' + NOME_CONTA[conta] : ' · Ricapet + Thapets');
       const forn = [...porForn.entries()].sort((x, y) => y[1].v - x[1].v);
-      let h = '<h4 style="margin:4px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)">Por fornecedor</h4><table><thead><tr><th>Fornecedor</th><th style="text-align:right">Lançamentos</th><th style="text-align:right">Valor</th><th style="text-align:right">% do mês</th></tr></thead><tbody>' +
+      let h = '<h4 style="margin:4px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)">Por fornecedor</h4><table><thead><tr><th>Fornecedor</th><th style="text-align:right">Notas</th><th style="text-align:right">Valor</th><th style="text-align:right">% do mês</th></tr></thead><tbody>' +
         forn.map(([n, f]) => '<tr><td class="quebra">' + esc(n) + '</td><td style="text-align:right">' + f.n + '</td><td style="text-align:right">' + BRL.format(f.v) + '</td><td style="text-align:right">' + (total ? (f.v / total * 100).toFixed(1).replace('.', ',') : '0') + '%</td></tr>').join('') + '</tbody></table>';
-      h += '<h4 style="margin:16px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)">Lançamentos</h4><table><thead><tr><th>Data</th><th>Fornecedor</th><th>Categoria</th><th>Documento</th><th>Parcela</th><th>Empresa</th><th style="text-align:right">Valor</th></tr></thead><tbody>' +
-        itens.map((l) => '<tr><td>' + diaBR(l.dia) + '</td><td class="quebra">' + esc(l.fornecedor) + '</td><td class="quebra">' + esc(nomeCategoria(l.conta, l.categoria)) + '</td><td>' + esc(l.documento || '—') + '</td><td>' + esc(l.parcela || '—') + '</td><td>' + NOME_CONTA[l.conta] + '</td><td style="text-align:right">' + BRL.format(l.valor) + '</td></tr>').join('') + '</tbody></table>';
+      h += '<h4 style="margin:16px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-secondary)">Notas</h4><table><thead><tr><th>Recebida em</th><th>Fornecedor</th><th>Nº da nota</th><th>Etapa</th><th>Empresa</th><th style="text-align:right">Valor</th></tr></thead><tbody>' +
+        itens.map((l) => '<tr><td>' + diaBR(l.dia) + '</td><td class="quebra">' + esc(l.fornecedor) + '</td><td>' + esc(l.documento || '—') + '</td><td>' + esc(l.status || '—') + '</td><td>' + NOME_CONTA[l.conta] + '</td><td style="text-align:right">' + BRL.format(l.valor) + '</td></tr>').join('') + '</tbody></table>';
       el('modal-mes-corpo').innerHTML = itens.length ? h : '<div class="empty-state"><p>Nenhuma compra neste mês.</p></div>';
     } catch (err) {
       el('modal-mes-corpo').innerHTML = '<div class="alert danger" role="alert"><div><b>Não carregou</b><p>' + esc(err.message) + '</p></div></div>';
@@ -485,22 +484,14 @@
     if (!document.getElementById('modal-forn').classList.contains('aberto')) abrirModal('modal-forn');
     try {
       const r = await chamar('compras-fornecedor', null, '&q=' + encodeURIComponent(texto));
-      const sel = escolhidas();
       if (!r.grupos.length) {
-        el('modal-forn-corpo').innerHTML = '<div class="empty-state"><b>Nenhum lançamento encontrado</b><p>Nenhum fornecedor com esse nome nas contas a pagar buscadas do Omie. Confira a grafia, ou clique em "Buscar do Omie" para trazer lançamentos novos e os nomes que ainda faltam.</p></div>';
+        el('modal-forn-corpo').innerHTML = '<div class="empty-state"><b>Nenhuma nota encontrada</b><p>Nenhum fornecedor com esse nome nas notas recebidas buscadas do Omie. Confira a grafia, ou clique em "Buscar do Omie" para trazer as notas novas.</p></div>';
         return;
       }
-      const fora = r.grupos.filter((g) => !sel.has(nomeCategoria(g.conta, g.categoria)));
       const total = r.grupos.reduce((s, g) => s + g.valor, 0);
-      const totalFora = fora.reduce((s, g) => s + g.valor, 0);
-      el('modal-forn-dica').textContent = r.fornecedores + (r.fornecedores === 1 ? ' fornecedor' : ' fornecedores') + ' · ' + BRL.format(total) + ' em todos os anos' + (fora.length ? ' · ' + BRL.format(totalFora) + ' em categorias que não contam' : ' · tudo já conta na tabela');
-      el('modal-forn-corpo').innerHTML = '<table><thead><tr><th>Fornecedor</th><th>Empresa</th><th>Categoria</th><th style="text-align:right">Valor</th><th>Na tabela?</th><th style="text-align:right">Lançamentos</th><th>Período</th></tr></thead><tbody>' +
-        r.grupos.map((g) => {
-          const nome = nomeCategoria(g.conta, g.categoria); const conta = sel.has(nome);
-          return '<tr><td class="quebra">' + esc(g.fornecedor) + '</td><td>' + NOME_CONTA[g.conta] + '</td><td class="quebra">' + esc(nome) + '</td><td style="text-align:right">' + BRL.format(g.valor) + '</td><td>' +
-            (conta ? '<span class="badge success">✓ Conta</span>' : '<button type="button" class="btn" style="padding:4px 10px;font-size:12px" data-contar="' + esc(nome) + '">Passar a contar</button>') +
-            '</td><td style="text-align:right">' + g.qtd + '</td><td>' + diaBR(g.primeiro) + ' a ' + diaBR(g.ultimo) + '</td></tr>';
-        }).join('') + '</tbody></table>';
+      el('modal-forn-dica').textContent = r.fornecedores + (r.fornecedores === 1 ? ' fornecedor' : ' fornecedores') + ' · ' + BRL.format(total) + ' em todos os anos';
+      el('modal-forn-corpo').innerHTML = '<table><thead><tr><th>Fornecedor</th><th>Empresa</th><th style="text-align:right">Valor</th><th style="text-align:right">Notas</th><th>Período</th></tr></thead><tbody>' +
+        r.grupos.map((g) => '<tr><td class="quebra">' + esc(g.fornecedor) + '</td><td>' + NOME_CONTA[g.conta] + '</td><td style="text-align:right">' + BRL.format(g.valor) + '</td><td style="text-align:right">' + g.qtd + '</td><td>' + diaBR(g.primeiro) + ' a ' + diaBR(g.ultimo) + '</td></tr>').join('') + '</tbody></table>';
     } catch (err) {
       el('modal-forn-corpo').innerHTML = '<div class="alert danger" role="alert"><div><b>Não carregou</b><p>' + esc(err.message) + '</p></div></div>';
     }
@@ -528,7 +519,6 @@
   });
 
   el('btn-buscar').addEventListener('click', buscarOmie);
-  el('btn-categorias').addEventListener('click', () => { if (estado.dados) abrirCategorias(); });
   el('f-conta').addEventListener('change', () => { if (estado.dados) { renderKpis(); renderTabela(); } });
   el('area-tabela').addEventListener('click', (ev) => { const b = ev.target.closest('[data-mes]'); if (b) abrirMes(b.dataset.mes); });
   el('alertas').addEventListener('click', (ev) => {
