@@ -703,6 +703,9 @@ financeira-manual&sessao=...`, autenticado pela sessão de admin do login
 único (não pelo `CRON_SECRET`) — ver `coletarProjecaoFinanceiraManual` no
 topo de `api/collect.js`. Decisão explícita do dono do projeto pra manter o
 custo de API o mais baixo possível.
+Desde 28/12/2026 (Ricardo: buscar ao abrir "para todas as telas"; escolheu
+"1x a cada 2h") a tela também aperta esse botão sozinha ao abrir, se a peça
+mais antiga das 6 tiver 2h ou mais (ou faltar alguma) — continua sem cron.
 
 Também importante não confundir os dois ao mexer nesse código:
 

@@ -547,6 +547,7 @@
   function diaSaoPaulo(iso){
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
   }
+  let pecaMaisAntiga; // undefined até o 1º carregar() dar certo
   function renderAvisoDadosVelhos(contas, saldoManual){
     const hoje = diaSaoPaulo(Date.now());
     const datasPecas = [];
@@ -555,6 +556,9 @@
         if (c && c[k] && c[k].atualizado_em) datasPecas.push(c[k].atualizado_em);
       });
     });
+    // Para a busca automática ao abrir: peça mais antiga (null = falta alguma das 6).
+    datasPecas.sort();
+    pecaMaisAntiga = datasPecas.length >= PECAS_PROJECAO.length ? datasPecas[0] : null;
     const itens = [];
     if (!datasPecas.length) {
       itens.push('Ainda não há coleta de Mercado Pago/Shopee/Omie — clique em "Atualizar agora".');
@@ -1063,7 +1067,14 @@
   document.getElementById('modal-omie-fechar').addEventListener('click', () => { modalOmie.hidden = true; });
   modalOmie.addEventListener('click', (e) => { if (e.target === modalOmie) modalOmie.hidden = true; });
 
-  carregar();
+  // Ricardo, 28/12/2026: "fazer isso para todas as telas" (buscar ao abrir).
+  // Decisão dele: ao abrir, busca sozinha só se a peça mais antiga tiver 2h ou
+  // mais (ou faltar alguma), para não gastar a cota da Shopee/Fixie a cada entrada.
+  const BUSCA_AUTOMATICA_MS = 2 * 60 * 60 * 1000;
+  carregar().then(() => {
+    if (pecaMaisAntiga === undefined) return;
+    if (pecaMaisAntiga === null || Date.now() - Date.parse(pecaMaisAntiga) >= BUSCA_AUTOMATICA_MS) atualizarAgora();
+  });
 })();
 
 // Reordenar o menu da sidebar (lápis ao lado de "Painéis Ricapet"): mesma
