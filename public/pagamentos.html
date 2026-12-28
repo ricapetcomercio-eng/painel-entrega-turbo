@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pagamentos — Ricapet · Thapets</title>
+<link rel="icon" type="image/png" href="favicon-ricapet.png?v=teal1">
+<script>(function(){try{var t=localStorage.getItem('ricapet_tema2');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="assets/auth.js"></script>
+<script src="assets/tema.js" defer></script>
+<script src="assets/menu-mobile.js" defer></script>
+<script src="assets/menu-grupos.js?v=20261228b" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/tokens-admin.css">
+<style>
+  /* Pagamentos (Ricardo, 28/12/2026): tudo o que foi PAGO no Omie, mês a mês,
+     por fornecedor e categoria, com aviso de possível duplicidade no mesmo
+     mês. Lê /api/debug?tipo=pagamentos-dados (tabela pagamento_omie); o
+     botão "Buscar do Omie" chama pagamentos-buscar, 1 mês × 1 conta por vez.
+     Duplicidade em dois níveis (decisão do Ricardo): "Provável" = mesma conta,
+     mesmo mês, mesmo fornecedor, mesmo valor e mesmo nº de documento (e mesma
+     parcela); "Conferir" = mesmo fornecedor e valor, documento diferente ou
+     vazio. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-body); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+  .shell { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; display: flex; flex-direction: column; gap: 18px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg-page); border-bottom: 1px solid var(--border); }
+  .hrow { padding: 8px 24px; min-height: 64px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hrow h1 { font-size: 1.05rem; font-weight: 700; margin: 0 auto 0 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+  .h-sub { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); }
+  .updated-note { font-size: 11.5px; color: var(--text-secondary); }
+  .periodo { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-soft); }
+  .periodo input, .filter-bar select, .filter-bar input { font: inherit; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text-primary); }
+  .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .filter-bar input[type=search] { flex: 1; min-width: 200px; }
+  .filter-bar label.chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-soft); }
+  .atalhos { display: flex; gap: 6px; flex-wrap: wrap; }
+  .atalhos .btn[aria-pressed="true"] { background: var(--brand-primary-light); color: var(--brand-primary-dark); border-color: var(--brand-primary); }
+  .kpi-row.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .kpi-row.k4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .alertas { display: flex; flex-direction: column; gap: 10px; }
+  .alert .acoes { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tr.total td { font-weight: 800; border-top: 2px solid var(--border); }
+  tr.abre { cursor: pointer; }
+  tr.abre td:first-child::before { content: '▸ '; color: var(--text-secondary); }
+  tr.abre.aberto td:first-child::before { content: '▾ '; }
+  tr.abre:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+  tr.det td { font-size: 12px; color: var(--text-soft); background: var(--bg-card-2); }
+  tr.det td:first-child { padding-left: 30px; }
+  td.quebra { white-space: normal; min-width: 160px; overflow-wrap: anywhere; }
+  .mini { font-size: 10.5px; color: var(--text-secondary); }
+  .barra-mes { display: inline-block; height: 8px; border-radius: 4px; background: var(--brand-primary); vertical-align: middle; margin-right: 6px; min-width: 2px; }
+  .duas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 1000px) { .duas { grid-template-columns: minmax(0, 1fr); } }
+  .table-card .table-scroll { max-height: 62vh; }
+  .progresso { font-size: 12.5px; color: var(--text-soft); }
+  @media (max-width: 620px) { .shell { padding: 14px 16px 50px; } .hrow { padding: 8px 16px; } .periodo { flex-wrap: wrap; } .periodo input { width: 140px; } }
+</style>
+</head>
+<body class="marca-dagua">
+<div id="tela-painel">
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img class="sidebar-brand-icon" src="logo-ricapet.png" alt="Ricapet">
+    <div>
+      <div class="sidebar-brand-name">Ricapet</div>
+      <div class="sidebar-brand-sub">Painel Administrativo</div>
+    </div>
+  </div>
+
+  <div class="sidebar-titulo sidebar-titulo-com-editar" id="tituloPaineis">
+    Painéis Ricapet
+    <button type="button" class="sidebar-editar-btn" id="btnEditarMenu" onclick="alternarEdicaoMenu()" title="Reordenar menu">✎</button>
+  </div>
+
+  <a class="sidebar-link" href="/status-pedidos.html" data-menu-key="status-pedidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M8 13l2.5 2.5L16 10"/></svg>
+    Status dos Pedidos
+  </a>
+
+  <a class="sidebar-link" href="/vendas.html" data-menu-key="vendas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+    Vendas
+  </a>
+
+  <a class="sidebar-link" href="/lucratividade.html" data-menu-key="lucratividade">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    Lucratividade
+  </a>
+
+  <a class="sidebar-link" href="/indicadores.html" data-menu-key="indicadores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Indicadores Financeiros
+  </a>
+
+  <a class="sidebar-link" href="/metas.html" data-menu-key="metas">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+    Metas
+  </a>
+
+  <a class="sidebar-link" href="/produtos-vendidos.html" data-menu-key="produtos-vendidos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>
+    Produtos vendidos
+  </a>
+
+  <a class="sidebar-link" href="/projecao-financeira.html" data-menu-key="projecao-financeira">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-5 3 3 5-6"/><path d="M15 6h4v4"/></svg>
+    Fluxo de Caixa
+  </a>
+
+  <a class="sidebar-link" href="/compras.html" data-menu-key="compras">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 002 1.6h8.6a2 2 0 002-1.6L22 7H6"/></svg>
+    Compras
+  </a>
+  <a class="sidebar-link ativo" href="/pagamentos.html" data-menu-key="pagamentos">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>
+    Pagamentos
+  </a>
+
+  <a class="sidebar-link" href="/bipagem-v2.html" data-menu-key="bipagem">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+    Performance Expedição
+  </a>
+
+  <a class="sidebar-link" href="/meu-estoque.html" data-menu-key="meu-estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+    Meu Estoque
+  </a>
+
+  <a class="sidebar-link" href="/estoque.html" data-menu-key="estoque">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8L12 3 3 8l9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+    Estoque Adesivo
+  </a>
+
+  <a class="sidebar-link" href="/fornecedores.html" data-menu-key="fornecedores">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+    Fornecedores
+  </a>
+
+  <a class="sidebar-link" href="/ponto.html" data-menu-key="ponto">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Controle de Ponto
+  </a>
+
+  <a class="sidebar-link" href="/acessos.html" data-menu-key="acessos" style="display:none;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    Acessos
+  </a>
+
+  <a class="sidebar-link" href="/lucro.html" data-menu-key="lucro">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.6 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.2-1.6"/><path d="M12 6.5V8M12 16v1.5"/></svg>
+    Lucro por venda
+  </a>
+
+  <a class="sidebar-link" href="/?painel=dashboard" data-menu-key="dashboard">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+    Dashboard
+  </a>
+
+
+  <a class="sidebar-link" href="/fechamento.html" data-menu-key="fechamento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+    Fechamento Mensal
+  </a>
+
+  <a class="sidebar-link" href="/bi.html" data-menu-key="bi">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    BI Estratégico
+  </a>
+
+  <a class="sidebar-link" href="/transparencia.html" data-menu-key="transparencia">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 006 0L5 7z"/><path d="M19 7l-3 7a3 3 0 006 0l-3-7z"/></svg>
+    Transparência Financeira
+  </a>
+
+  <a class="sidebar-link" href="/tv.html" target="_blank" rel="noopener" data-menu-key="tv">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+    Painel TV
+  </a>
+
+  <hr class="sidebar-separador">
+
+  <div class="tema-toggle" data-tema-toggle>
+    <button type="button" data-tema="light" title="Tema claro">☀</button>
+    <button type="button" data-tema="dark" title="Tema escuro">☾</button>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="sidebar-avatar" id="sidebarAvatarInicial">R</div>
+    <div>
+      <div class="sidebar-footer-name" id="sidebarNomeUsuario">Ricapet</div>
+      <div class="sidebar-footer-sub"><a href="#" id="linkSair" style="color:inherit">Sair</a></div>
+    </div>
+  </div>
+</nav>
+<div class="conteudo-principal">
+<header>
+  <div class="hrow">
+    <h1>Pagamentos<span class="h-sub">Tudo o que foi pago no Omie · mês da data do pagamento</span></h1>
+    <span class="updated-note" id="atualizado"></span>
+    <div class="periodo">
+      <label for="f-de">De</label><input type="month" id="f-de">
+      <label for="f-ate">até</label><input type="month" id="f-ate">
+    </div>
+    <button type="button" class="btn" id="btn-pesquisar">Pesquisar</button>
+    <button type="button" class="btn primary" id="btn-buscar">Buscar do Omie</button>
+  </div>
+</header>
+<div class="shell">
+  <div class="filter-bar">
+    <div class="atalhos" role="group" aria-label="Período rápido">
+      <button type="button" class="btn" data-atalho="mes">Este mês</button>
+      <button type="button" class="btn" data-atalho="mes-ant">Mês passado</button>
+      <button type="button" class="btn" data-atalho="3m">Últimos 3 meses</button>
+      <button type="button" class="btn" data-atalho="ano">Este ano</button>
+    </div>
+    <select id="f-conta" aria-label="Conta"><option value="todos">Ricapet + Thapets</option><option value="ricapet">Ricapet</option><option value="thapets">Thapets</option></select>
+    <select id="f-grupo" aria-label="Grupo de categoria"><option value="">Todos os grupos</option></select>
+    <input type="search" id="f-busca" placeholder="Filtrar fornecedor, documento ou categoria" aria-label="Filtrar fornecedor, documento ou categoria">
+    <label class="chk"><input type="checkbox" id="f-dup"> Só possíveis duplicidades</label>
+    <button type="button" class="btn" id="btn-exportar">Exportar planilha</button>
+  </div>
+  <div class="progresso" id="progresso" aria-live="polite"></div>
+  <div class="alertas" id="alertas" aria-live="polite"></div>
+  <div class="kpi-row k4" id="kpis"><div class="loading-note">Carregando…</div></div>
+
+  <section class="table-card">
+    <div class="table-card-head"><h3>Possíveis duplicidades</h3><p><b>Provável</b>: mesmo fornecedor, mesmo valor e mesmo nº de documento no mesmo mês. <b>Conferir</b>: mesmo fornecedor e mesmo valor, documento diferente ou vazio. Clique para ver os pagamentos.</p></div>
+    <div class="table-scroll"><table><thead><tr><th>Fornecedor</th><th>Nível</th><th>Mês</th><th>Conta</th><th class="num">Vezes</th><th class="num">Valor de cada</th><th class="num">Total</th></tr></thead><tbody id="tb-dup"></tbody></table></div>
+  </section>
+
+  <div class="duas">
+    <section class="table-card">
+      <div class="table-card-head"><h3>Por mês</h3><p>Quanto foi pago em cada mês.</p></div>
+      <div class="table-scroll"><table><thead><tr><th>Mês</th><th class="num">Pagamentos</th><th class="num">Valor</th></tr></thead><tbody id="tb-meses"></tbody></table></div>
+    </section>
+    <section class="table-card">
+      <div class="table-card-head"><h3>Por categoria</h3><p>Grupo e categoria do Omie. Clique para ver as categorias do grupo.</p></div>
+      <div class="table-scroll"><table><thead><tr><th>Grupo</th><th class="num">Pagamentos</th><th class="num">Valor</th><th class="num">%</th></tr></thead><tbody id="tb-categorias"></tbody></table></div>
+    </section>
+  </div>
+
+  <section class="table-card">
+    <div class="table-card-head"><h3>Por fornecedor</h3><p>Fornecedores e prestadores pagos no período. Clique para ver mês a mês.</p></div>
+    <div class="table-scroll"><table><thead><tr><th>Fornecedor</th><th class="num">Pagamentos</th><th class="num">Valor</th><th class="num">% do total</th><th>Último pagamento</th></tr></thead><tbody id="tb-fornecedores"></tbody></table></div>
+  </section>
+
+  <section class="table-card">
+    <div class="table-card-head"><h3>Todos os pagamentos</h3><p id="nota-lista">Cada pagamento do período, do mais recente para o mais antigo.</p></div>
+    <div class="table-scroll"><table><thead><tr><th>Pago em</th><th>Conta</th><th>Fornecedor</th><th>Categoria</th><th>Documento</th><th>Parcela</th><th>Vencimento</th><th class="num">Valor</th><th>Duplicidade</th></tr></thead><tbody id="tb-lista"></tbody></table></div>
+  </section>
+</div>
+</div>
+</div>
+
+<script>
+(function(){
+  const sessaoAtual = window.RicapetAuth.sessao;
+  const elNome = document.getElementById('sidebarNomeUsuario');
+  const elAvatar = document.getElementById('sidebarAvatarInicial');
+  if (sessaoAtual && elNome && elAvatar) { elNome.textContent = sessaoAtual.nome; elAvatar.textContent = sessaoAtual.nome.charAt(0).toUpperCase(); }
+  const elSair = document.getElementById('linkSair');
+  if (elSair) elSair.addEventListener('click', (ev) => { ev.preventDefault(); window.RicapetAuth.sair(); });
+  window.RicapetAuth.aplicarVisibilidadeMenu();
+
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const num = (v) => (Number(v) || 0).toLocaleString('pt-BR');
+  const FMT_DIA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const hojeSP = () => FMT_DIA.format(new Date());
+  const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const rotuloMes = (k) => MESES[Number(k.slice(5, 7)) - 1] + '/' + k.slice(0, 4);
+  const dataBr = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '—');
+  const nomeConta = (c) => (c === 'thapets' ? 'Thapets' : 'Ricapet');
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const mesMais = (k, n) => { const [a, m] = k.split('-').map(Number); const t = a * 12 + (m - 1) + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
+  const mesesEntre = (de, ate) => { const out = []; for (let k = de; k <= ate && out.length < 60; k = mesMais(k, 1)) out.push(k); return out; };
+  const MAX_MESES = 24;
+  const estado = { dados: null, dup: new Map(), abertos: new Set(), buscando: false };
+
+  function definirAtalho(a) {
+    const atual = hojeSP().slice(0, 7); let de = atual, ate = atual;
+    if (a === 'mes-ant') { de = ate = mesMais(atual, -1); }
+    else if (a === '3m') de = mesMais(atual, -2);
+    else if (a === 'ano') de = atual.slice(0, 4) + '-01';
+    el('f-de').value = de; el('f-ate').value = ate;
+    document.querySelectorAll('[data-atalho]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.atalho === a)));
+  }
+
+  async function chamar(tipo, params, corpo) {
+    const p = new URLSearchParams({ tipo, ...(params || {}) });
+    const s = window.RicapetAuth.sessao; const tk = (s && s.token) || '';
+    if (!corpo) { p.set('token', tk); p.set('sessao', tk); }
+    const opc = corpo ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tk, sessao: tk, ...corpo }) } : {};
+    const resp = await fetch('/api/debug?' + p.toString(), opc);
+    if (resp.status === 401) { window.RicapetAuth.sair(); throw new Error('Sessão expirada'); }
+    const json = await resp.json().catch(() => ({}));
+    if (resp.status === 403) { window.RicapetAuth.mostrarAcessoNegado(json.error); throw new Error(json.error || 'Sem acesso'); }
+    if (!resp.ok || !json.ok) throw new Error(json.error || ('HTTP ' + resp.status));
+    return json;
+  }
+
+  function periodoValido() {
+    const de = el('f-de').value, ate = el('f-ate').value;
+    if (!de || !ate || de > ate) return 'O mês inicial precisa ser antes do final.';
+    if (mesesEntre(de, ate).length > MAX_MESES) return `Escolha até ${MAX_MESES} meses.`;
+    return null;
+  }
+
+  async function carregar() {
+    const erro = periodoValido();
+    if (erro) { el('alertas').innerHTML = `<div class="alert warning" role="alert"><div><b>Período inválido</b><p>${esc(erro)}</p></div></div>`; return; }
+    el('btn-pesquisar').disabled = true;
+    el('kpis').innerHTML = '<div class="loading-note">Carregando…</div>';
+    try {
+      estado.dados = await chamar('pagamentos-dados', { de: el('f-de').value, ate: el('f-ate').value });
+      estado.abertos.clear();
+      calcularDuplicidades();
+      montarGrupos();
+      render();
+    } catch (e) {
+      el('alertas').innerHTML = `<div class="alert danger" role="alert"><div><b>Não foi possível carregar</b><p>${esc(e.message)}. Tente de novo em instantes.</p><div class="acoes"><button type="button" class="btn" data-acao="recarregar">Tentar de novo</button></div></div></div>`;
+      el('kpis').innerHTML = '';
+    } finally { el('btn-pesquisar').disabled = false; }
+  }
+
+  // Duplicidade (decisão do Ricardo, 28/12/2026, "dois níveis"): mesma conta,
+  // mesmo mês, mesmo fornecedor e mesmo valor. "Provável" se 2+ deles têm o
+  // mesmo nº de documento e a mesma parcela; senão "Conferir".
+  function calcularDuplicidades() {
+    const grupos = new Map();
+    for (const p of estado.dados.pagamentos) {
+      const k = [p.conta, p.dia.slice(0, 7), p.fornecedor_codigo || p.fornecedor, Math.round(p.valor * 100)].join('|');
+      if (!grupos.has(k)) grupos.set(k, []);
+      grupos.get(k).push(p);
+    }
+    estado.dup = new Map();
+    estado.gruposDup = [];
+    for (const [k, lista] of grupos) {
+      if (lista.length < 2) continue;
+      const docs = new Map();
+      let provavel = false;
+      for (const p of lista) {
+        if (!p.documento) continue;
+        const d = semAcento(p.documento).replace(/\s+/g, '') + '#' + (p.parcela || '');
+        if (docs.has(d)) provavel = true; else docs.set(d, true);
+      }
+      const nivel = provavel ? 'provavel' : 'conferir';
+      const g = { chave: k, nivel, lista, conta: lista[0].conta, mes: lista[0].dia.slice(0, 7), fornecedor: lista[0].fornecedor, valor: lista[0].valor };
+      estado.gruposDup.push(g);
+      for (const p of lista) estado.dup.set(p.id, nivel);
+    }
+  }
+
+  function montarGrupos() {
+    const sel = el('f-grupo'); const atual = sel.value;
+    const grupos = [...new Set(estado.dados.pagamentos.map((p) => p.grupo))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    sel.innerHTML = '<option value="">Todos os grupos</option>' + grupos.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+    if (grupos.includes(atual)) sel.value = atual;
+  }
+
+  function filtrados() {
+    const conta = el('f-conta').value, grupo = el('f-grupo').value, so = el('f-dup').checked;
+    const t = semAcento(el('f-busca').value.trim());
+    return estado.dados.pagamentos.filter((p) => (conta === 'todos' || p.conta === conta) && (!grupo || p.grupo === grupo)
+      && (!so || estado.dup.has(p.id))
+      && (!t || semAcento([p.fornecedor, p.documento, p.titulo, p.grupo, p.categoria].join(' ')).includes(t)));
+  }
+
+  const seloDup = (n) => (n === 'provavel' ? '<span class="badge danger">⚠ Provável</span>' : n === 'conferir' ? '<span class="badge warning">Conferir</span>' : '');
+
+  function linhaPagamento(p, comConta) {
+    const rateio = p.rateio && p.rateio.length > 1 ? `<div class="mini">Rateio: ${p.rateio.map((r) => esc(r.categoria) + ' ' + brl(r.valor)).join(' · ')}</div>` : '';
+    return `<td>${dataBr(p.dia)}</td>${comConta ? `<td>${nomeConta(p.conta)}</td>` : ''}<td class="quebra">${esc(p.fornecedor)}</td><td class="quebra">${esc(p.grupo)} › ${esc(p.categoria)}${rateio}</td><td>${esc(p.documento || '—')}</td><td>${esc(p.parcela || '—')}</td><td>${dataBr(p.vencimento)}</td><td class="num">${brl(p.valor)}</td>`;
+  }
+
+  function render() {
+    const d = estado.dados;
+    const lista = filtrados();
+    const total = lista.reduce((s, p) => s + p.valor, 0);
+    const fornecedores = new Set(lista.map((p) => p.conta + '|' + (p.fornecedor_codigo || p.fornecedor)));
+    const ids = new Set(lista.map((p) => p.id));
+    const gruposDup = estado.gruposDup.filter((g) => g.lista.some((p) => ids.has(p.id)));
+    const provaveis = gruposDup.filter((g) => g.nivel === 'provavel');
+
+    // Avisos: meses × contas ainda não buscados do Omie.
+    const meses = mesesEntre(d.de, d.ate);
+    const contas = el('f-conta').value === 'todos' ? ['ricapet', 'thapets'] : [el('f-conta').value];
+    const falta = [], truncado = [];
+    let ultima = null;
+    for (const m of meses) for (const c of contas) {
+      const b = d.buscas[c + ':' + m];
+      if (!b || b.etapa !== 'pronto') falta.push(rotuloMes(m) + ' ' + nomeConta(c));
+      if (b && b.truncado) truncado.push(rotuloMes(m) + ' ' + nomeConta(c));
+      if (b && b.fim && (!ultima || b.fim > ultima)) ultima = b.fim;
+    }
+    const avisos = [];
+    if (falta.length) avisos.push(`<div class="alert warning" role="alert"><div><b>${falta.length === meses.length * contas.length ? 'Este período ainda não foi buscado do Omie' : 'Faltam meses para buscar do Omie'}</b><p>${esc(falta.slice(0, 6).join(', '))}${falta.length > 6 ? ` e mais ${falta.length - 6}` : ''}. Sem a busca, esses meses aparecem zerados.</p><div class="acoes"><button type="button" class="btn primary" data-acao="buscar">Buscar do Omie</button></div></div></div>`);
+    if (truncado.length) avisos.push(`<div class="alert warning" role="alert"><div><b>Mês com pagamentos demais</b><p>${esc(truncado.join(', '))}: o Omie trouxe mais de 20 mil movimentos e só os primeiros foram lidos.</p></div></div>`);
+    el('alertas').innerHTML = avisos.join('');
+    el('atualizado').textContent = ultima ? 'Buscado do Omie em ' + new Date(ultima).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+
+    const valorDup = provaveis.reduce((s, g) => s + g.valor * (g.lista.length - 1), 0);
+    el('kpis').innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">Total pago</div><div class="kpi-value">${brl(total)}</div><div class="kpi-sub">${meses.length === 1 ? rotuloMes(meses[0]) : rotuloMes(meses[0]) + ' a ' + rotuloMes(meses[meses.length - 1])}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Pagamentos</div><div class="kpi-value">${num(lista.length)}</div><div class="kpi-sub">média ${brl(lista.length ? total / lista.length : 0)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Fornecedores pagos</div><div class="kpi-value">${num(fornecedores.size)}</div><div class="kpi-sub">fornecedores e prestadores</div></div>
+      <div class="kpi-card"><div class="kpi-label">Possíveis duplicidades</div><div class="kpi-value">${num(gruposDup.length)}</div><div class="kpi-sub">${provaveis.length ? `${num(provaveis.length)} prováveis · ${brl(valorDup)} a mais` : 'nenhuma provável'}</div></div>`;
+
+    // Duplicidades
+    const dupOrd = gruposDup.slice().sort((a, b) => (a.nivel === b.nivel ? b.valor * b.lista.length - a.valor * a.lista.length : a.nivel === 'provavel' ? -1 : 1));
+    el('tb-dup').innerHTML = dupOrd.length ? dupOrd.map((g) => {
+      const ch = 'dup:' + g.chave; const aberto = estado.abertos.has(ch);
+      let h = `<tr class="abre${aberto ? ' aberto' : ''}" tabindex="0" data-abre="${esc(ch)}" aria-expanded="${aberto}"><td class="quebra">${esc(g.fornecedor)}</td><td>${seloDup(g.nivel)}</td><td>${rotuloMes(g.mes)}</td><td>${nomeConta(g.conta)}</td><td class="num">${g.lista.length}</td><td class="num">${brl(g.valor)}</td><td class="num">${brl(g.valor * g.lista.length)}</td></tr>`;
+      if (aberto) h += g.lista.map((p) => `<tr class="det"><td colspan="7">Pago em ${dataBr(p.dia)} · documento ${esc(p.documento || '—')}${p.parcela ? ' · parcela ' + esc(p.parcela) : ''} · vencimento ${dataBr(p.vencimento)} · ${esc(p.grupo)} › ${esc(p.categoria)}</td></tr>`).join('');
+      return h;
+    }).join('') : `<tr><td colspan="7"><div class="empty-state">Nenhum pagamento repetido (mesmo fornecedor e mesmo valor no mesmo mês) neste filtro.</div></td></tr>`;
+
+    // Por mês
+    const porMes = new Map(meses.map((m) => [m, { n: 0, v: 0 }]));
+    for (const p of lista) { const m = porMes.get(p.dia.slice(0, 7)); if (m) { m.n++; m.v += p.valor; } }
+    const maxMes = Math.max(1, ...[...porMes.values()].map((m) => m.v));
+    el('tb-meses').innerHTML = [...porMes.entries()].reverse().map(([m, x]) => `<tr><td>${rotuloMes(m)}</td><td class="num">${num(x.n)}</td><td class="num"><span class="barra-mes" style="width:${Math.round(60 * x.v / maxMes)}px"></span>${brl(x.v)}</td></tr>`).join('')
+      + `<tr class="total"><td>Total</td><td class="num">${num(lista.length)}</td><td class="num">${brl(total)}</td></tr>`;
+
+    // Por categoria (grupo → categorias)
+    const porGrupo = new Map();
+    for (const p of lista) {
+      const partes = p.rateio && p.rateio.length > 1 ? p.rateio : [{ grupo: p.grupo, categoria: p.categoria, valor: p.valor }];
+      for (const r of partes) {
+        const g = porGrupo.get(r.grupo) || { n: 0, v: 0, cats: new Map() }; g.n++; g.v += r.valor;
+        const c = g.cats.get(r.categoria) || { n: 0, v: 0 }; c.n++; c.v += r.valor; g.cats.set(r.categoria, c);
+        porGrupo.set(r.grupo, g);
+      }
+    }
+    const pct = (v) => (total ? (100 * v / total).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—');
+    el('tb-categorias').innerHTML = porGrupo.size ? [...porGrupo.entries()].sort((a, b) => b[1].v - a[1].v).map(([g, x]) => {
+      const ch = 'grp:' + g; const aberto = estado.abertos.has(ch);
+      let h = `<tr class="abre${aberto ? ' aberto' : ''}" tabindex="0" data-abre="${esc(ch)}" aria-expanded="${aberto}"><td class="quebra">${esc(g)}</td><td class="num">${num(x.n)}</td><td class="num">${brl(x.v)}</td><td class="num">${pct(x.v)}</td></tr>`;
+      if (aberto) h += [...x.cats.entries()].sort((a, b) => b[1].v - a[1].v).map(([c, y]) => `<tr class="det"><td class="quebra">${esc(c)}</td><td class="num">${num(y.n)}</td><td class="num">${brl(y.v)}</td><td class="num">${pct(y.v)}</td></tr>`).join('');
+      return h;
+    }).join('') : `<tr><td colspan="4"><div class="empty-state">Nenhum pagamento neste filtro.</div></td></tr>`;
+
+    // Por fornecedor
+    const porForn = new Map();
+    for (const p of lista) {
+      const k = p.conta + '|' + (p.fornecedor_codigo || p.fornecedor);
+      const f = porForn.get(k) || { nome: p.fornecedor, conta: p.conta, n: 0, v: 0, ultimo: '', meses: new Map() };
+      f.n++; f.v += p.valor; if (p.dia > f.ultimo) f.ultimo = p.dia;
+      const m = f.meses.get(p.dia.slice(0, 7)) || { n: 0, v: 0 }; m.n++; m.v += p.valor; f.meses.set(p.dia.slice(0, 7), m);
+      porForn.set(k, f);
+    }
+    const ambas = el('f-conta').value === 'todos';
+    el('tb-fornecedores').innerHTML = porForn.size ? [...porForn.entries()].sort((a, b) => b[1].v - a[1].v).map(([k, f]) => {
+      const ch = 'frn:' + k; const aberto = estado.abertos.has(ch);
+      let h = `<tr class="abre${aberto ? ' aberto' : ''}" tabindex="0" data-abre="${esc(ch)}" aria-expanded="${aberto}"><td class="quebra">${esc(f.nome)}${ambas ? ` <span class="mini">${nomeConta(f.conta)}</span>` : ''}</td><td class="num">${num(f.n)}</td><td class="num">${brl(f.v)}</td><td class="num">${pct(f.v)}</td><td>${dataBr(f.ultimo)}</td></tr>`;
+      if (aberto) h += [...f.meses.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([m, y]) => `<tr class="det"><td>${rotuloMes(m)}</td><td class="num">${num(y.n)}</td><td class="num">${brl(y.v)}</td><td class="num">${pct(y.v)}</td><td></td></tr>`).join('');
+      return h;
+    }).join('') + `<tr class="total"><td>Total (${num(porForn.size)} fornecedores)</td><td class="num">${num(lista.length)}</td><td class="num">${brl(total)}</td><td class="num">100%</td><td></td></tr>`
+      : `<tr><td colspan="5"><div class="empty-state">Nenhum pagamento neste filtro.</div></td></tr>`;
+
+    // Lista completa (mostra até 500; a planilha leva tudo)
+    const ord = lista.slice().sort((a, b) => b.dia.localeCompare(a.dia) || b.valor - a.valor);
+    const LIM = 500;
+    el('nota-lista').textContent = ord.length > LIM ? `Mostrando os ${LIM} mais recentes de ${num(ord.length)}. "Exportar planilha" leva todos.` : 'Cada pagamento do período, do mais recente para o mais antigo.';
+    el('tb-lista').innerHTML = ord.length ? ord.slice(0, LIM).map((p) => `<tr>${linhaPagamento(p, true)}<td>${seloDup(estado.dup.get(p.id))}</td></tr>`).join('')
+      : `<tr><td colspan="9"><div class="empty-state">${falta.length ? 'Nenhum pagamento ainda: clique em "Buscar do Omie".' : 'Nenhum pagamento neste filtro.'}</div></td></tr>`;
+  }
+
+  async function buscarDoOmie() {
+    if (estado.buscando) return;
+    const erro = periodoValido();
+    if (erro) { el('alertas').innerHTML = `<div class="alert warning" role="alert"><div><b>Período inválido</b><p>${esc(erro)}</p></div></div>`; return; }
+    estado.buscando = true;
+    el('btn-buscar').disabled = true;
+    const meses = mesesEntre(el('f-de').value, el('f-ate').value);
+    const contas = el('f-conta').value === 'todos' ? ['ricapet', 'thapets'] : [el('f-conta').value];
+    const tarefas = []; for (const m of meses.slice().reverse()) for (const c of contas) tarefas.push([c, m]);
+    const erros = [];
+    try {
+      for (let i = 0; i < tarefas.length; i++) {
+        const [conta, mes] = tarefas[i];
+        el('progresso').textContent = `Buscando do Omie: ${rotuloMes(mes)} ${nomeConta(conta)} (${i + 1} de ${tarefas.length})…`;
+        let recomecar = true;
+        try {
+          for (let parte = 0; parte < 30; parte++) {
+            const r = await chamar('pagamentos-buscar', {}, { conta, mes, recomecar });
+            recomecar = false;
+            if (r.pronto) break;
+          }
+        } catch (e) { erros.push(`${rotuloMes(mes)} ${nomeConta(conta)}: ${e.message}`); }
+      }
+      el('progresso').textContent = erros.length ? '' : `Busca concluída: ${tarefas.length} ${tarefas.length === 1 ? 'mês' : 'meses × conta'}.`;
+      await carregar();
+      if (erros.length) el('alertas').insertAdjacentHTML('afterbegin', `<div class="alert danger" role="alert"><div><b>Alguns meses não vieram do Omie</b><p>${esc(erros.slice(0, 4).join(' · '))}</p><div class="acoes"><button type="button" class="btn" data-acao="buscar">Tentar de novo</button></div></div></div>`);
+    } finally { estado.buscando = false; el('btn-buscar').disabled = false; }
+  }
+
+  function exportar() {
+    if (!estado.dados) return;
+    const lista = filtrados().slice().sort((a, b) => a.dia.localeCompare(b.dia));
+    const cel = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const linhas = [['Pago em', 'Mês', 'Conta', 'Fornecedor', 'Grupo', 'Categoria', 'Documento', 'Parcela', 'Vencimento', 'Valor', 'Duplicidade'].map(cel).join(';')];
+    for (const p of lista) {
+      const n = estado.dup.get(p.id);
+      linhas.push([dataBr(p.dia), rotuloMes(p.dia.slice(0, 7)), nomeConta(p.conta), p.fornecedor, p.grupo, p.categoria, p.documento || '', p.parcela || '', p.vencimento ? dataBr(p.vencimento) : '',
+        p.valor.toFixed(2).replace('.', ','), n === 'provavel' ? 'Provável' : n === 'conferir' ? 'Conferir' : ''].map(cel).join(';'));
+    }
+    const blob = new Blob(['\ufeff' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `pagamentos_${el('f-de').value}_a_${el('f-ate').value}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  function alternar(ch) { if (estado.abertos.has(ch)) estado.abertos.delete(ch); else estado.abertos.add(ch); render(); }
+  document.addEventListener('click', (ev) => {
+    const tr = ev.target.closest('tr[data-abre]'); if (tr) { alternar(tr.dataset.abre); return; }
+    const b = ev.target.closest('[data-acao]'); if (!b) return;
+    if (b.dataset.acao === 'buscar') buscarDoOmie();
+    if (b.dataset.acao === 'recarregar') carregar();
+  });
+  document.addEventListener('keydown', (ev) => {
+    const tr = ev.target.closest && ev.target.closest('tr[data-abre]');
+    if (tr && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); alternar(tr.dataset.abre); }
+  });
+  document.querySelectorAll('[data-atalho]').forEach((b) => b.addEventListener('click', () => { definirAtalho(b.dataset.atalho); carregar(); }));
+  ['f-de', 'f-ate'].forEach((id) => el(id).addEventListener('change', () => document.querySelectorAll('[data-atalho]').forEach((b) => b.setAttribute('aria-pressed', 'false'))));
+  el('btn-pesquisar').addEventListener('click', carregar);
+  el('btn-buscar').addEventListener('click', buscarDoOmie);
+  el('btn-exportar').addEventListener('click', exportar);
+  ['f-conta', 'f-grupo', 'f-dup'].forEach((id) => el(id).addEventListener('change', () => { if (estado.dados) render(); }));
+  el('f-busca').addEventListener('input', () => { if (estado.dados) render(); });
+
+  definirAtalho('mes');
+  carregar();
+})();
+</script>
+</body>
+</html>

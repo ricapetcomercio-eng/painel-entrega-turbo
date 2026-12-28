@@ -973,6 +973,34 @@ no mês em que foi feita; Ricapet + Thapets somadas, com filtro.
   (kv `entrega_turbo:compras_sync`) guarda `diagnostico` com quantos títulos
   usaram cada data e quantos vieram com rateio.
 
+## Pagamentos (`public/pagamentos.html`, dez/2026)
+
+Pedido do Ricardo (28/12/2026): ver mês a mês tudo o que foi **pago** no Omie
+(fornecedores, prestadores, todos os pagamentos), Ricapet + Thapets, e achar
+pagamento em duplicidade no mesmo mês. Página `pagamentos` em `PAGINAS_PAINEL`
+(default-deny, liberar em `/acessos.html`), grupo Financeiro do menu.
+
+- **Fonte:** `ListarMovimentos` (`financas/mf/`, a mesma consulta do Lucro por
+  venda em `lib/lucroOmie.js`), só saída (`cNatureza` "P"), filtrada pela
+  **data do pagamento**; 1 linha por pagamento em `pagamento_omie` (criada
+  sozinha, na cópia de segurança). Rateio fica numa linha só, na categoria da
+  maior parte, com as partes em `rateio` (a tela de categorias divide).
+- **Busca só no clique** ("Buscar do Omie"), nunca na coleta automática:
+  `POST ?tipo=pagamentos-buscar` (`lib/pagamentosOmie.js`), 1 mês × 1 conta,
+  partes de 8s; a tela repete para cada mês do período. Ao fim do mês, apaga o
+  que não veio de novo (estorno). Nomes de fornecedor: mesmo cache do Fluxo de
+  Caixa/Compras. Leitura: `?tipo=pagamentos-dados&de=AAAA-MM&ate=AAAA-MM` (até
+  24 meses, índice por `dia`).
+- **Duplicidade (Ricardo, 28/12/2026, "dois níveis")**, calculada na tela:
+  mesma conta, mesmo mês, mesmo fornecedor e mesmo valor. **Provável** = 2 ou
+  mais com o mesmo nº de documento (e a mesma parcela); **Conferir** =
+  documento diferente ou vazio. Mesmo documento em parcelas diferentes cai em
+  "Conferir".
+- Campos do `ListarMovimentos` (`nCodCliente`, `cNumDocFiscal`, `cNumParcela`,
+  `dDtVenc`...) seguem a documentação do Omie e **ainda não foram conferidos
+  com resposta real**: o estado da busca (kv `entrega_turbo:pagamentos_sync`)
+  guarda `diagnostico` com os campos que vieram.
+
 ## Cópia de segurança do banco (`scripts/backup/`, dez/2026)
 
 `backup_painel.py` roda no computador do Ricardo e baixa, página por página,
@@ -1785,7 +1813,7 @@ ordem padrão mudou, para ninguém ficar preso na ordem antiga). **Subgrupos
 (Ricardo, 23/12/2026)**: `assets/menu-grupos.js` (incluído logo depois do
 `menu-mobile.js` em toda tela com menu) junta os links em Vendas (Status dos
 Pedidos, Vendas, Lucratividade, Indicadores, Metas), Financeiro (Fluxo de
-Caixa, Compras), Operação (Performance Expedição, Meu Estoque, Estoque Adesivo, Fornecedores) e
+Caixa, Compras, Pagamentos), Operação (Performance Expedição, Meu Estoque, Estoque Adesivo, Fornecedores) e
 Equipe (Ponto, Acessos). Cada grupo abre e fecha; o da tela atual fica sempre
 aberto; fechados em `localStorage['ricapet_menu_grupos_fechados']`. O HTML
 continua com a lista solta: o lápis desfaz os grupos enquanto edita e os
@@ -1816,13 +1844,13 @@ do repo. O projeto `analise-concorrencia` continua existindo à parte.
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `produtos-vendidos`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`, `compras`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `produtos-vendidos`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`, `compras`, `pagamentos`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Desde 23/12/2026 (Ricardo: "mantenha somente estes acessos") a
   tela só mostra as colunas das telas do menu, na ordem do menu: Status dos
   Pedidos, Vendas, Lucratividade, Indicadores, Metas, Fluxo de Caixa, Compras,
-  Performance Expedição (`bipagem`), Estoque (`estoque`, vale para Meu
+  Pagamentos, Performance Expedição (`bipagem`), Estoque (`estoque`, vale para Meu
   Estoque e Estoque Adesivo), Fornecedores e Controle de Ponto. As colunas saem de
   `PAGINAS` no script da tela. Salvar uma linha apaga a liberação antiga dos
   painéis escondidos (Dashboard, Lucro, Fechamento, BI, Transparência, TV);

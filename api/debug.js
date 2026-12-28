@@ -28,6 +28,7 @@ const { lerBaseFechamento, lerPedidosMensais, lerPremissas: lerPremissasTranspar
 const { gravarMetasLucro } = require('../lib/lucroMetas');
 const fornecedores = require('../lib/fornecedores');
 const comprasOmie = require('../lib/comprasOmie');
+const pagamentosOmie = require('../lib/pagamentosOmie');
 const { gravarConfigRelatorios, gravarAjusteAnuncio, gravarCustosSku } = require('../lib/relatoriosConfig');
 const { preencherCustosDe, MAX_SOB_DEMANDA } = require('../lib/lucroVenda');
 const { sincronizarAnuncios } = require('../lib/anuncios');
@@ -3427,6 +3428,29 @@ async function debugCompras(req, res) {
   }
 }
 
+// Pagamentos do Omie (public/pagamentos.html, lib/pagamentosOmie.js): sessão +
+// página `pagamentos` (default-deny). pagamentos-dados só lê a tabela
+// pagamento_omie; pagamentos-buscar busca no Omie uma parte (até 8s) de 1 mês
+// de 1 conta por chamada, só quando alguém clica (nunca na coleta automática).
+async function debugPagamentos(req, res) {
+  const db = getDb();
+  const admin = await exigirAdmin(req, res, db, 'pagamentos');
+  if (!admin) return;
+  const tipo = req.query.tipo;
+  const corpo = req.body || {};
+  try {
+    if (tipo === 'pagamentos-buscar') {
+      if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Use POST.' }); return; }
+      const r = await pagamentosOmie.sincronizarPagamentosMes(String(corpo.conta || ''), String(corpo.mes || ''), { tempoMaxMs: 8000, recomecar: !!corpo.recomecar });
+      res.status(200).json({ ok: true, ...r });
+      return;
+    }
+    res.status(200).json({ ok: true, ...(await pagamentosOmie.pagamentosDoPeriodo(String(req.query.de || ''), String(req.query.ate || ''))) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+}
+
 // Metas da tela Metas (public/metas.html) e da aba do Lucro por venda
 // (public/lucro.html): basta ter uma das duas páginas liberadas. Grava só o
 // objeto de metas (lista de permissão em lib/lucroMetas.js).
@@ -3786,6 +3810,7 @@ const TIPOS_SESSAO_ADMIN = new Set([
   'estoque-calculo', 'meu-estoque', 'meu-estoque-full-set', 'meu-estoque-ajuste',
   'fornecedores-dados', 'fornecedores-salvar', 'fornecedores-importar', 'fornecedores-termos-set',
   'compras-dados', 'compras-mes', 'compras-fornecedor', 'compras-buscar', 'compras-config-set',
+  'pagamentos-dados', 'pagamentos-buscar',
 ]);
 
 module.exports = async (req, res) => {
@@ -3813,6 +3838,7 @@ module.exports = async (req, res) => {
       if (req.query.tipo === 'relatorios-buscar-anuncios') return await debugRelatoriosBuscarAnuncios(req, res);
       if (req.query.tipo.startsWith('fornecedores-')) return await debugFornecedores(req, res);
       if (req.query.tipo.startsWith('compras-')) return await debugCompras(req, res);
+      if (req.query.tipo.startsWith('pagamentos-')) return await debugPagamentos(req, res);
     } catch (err) {
       res.status(500).json({ error: err.message });
       return;
