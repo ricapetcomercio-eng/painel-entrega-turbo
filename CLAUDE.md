@@ -956,7 +956,10 @@ dois em `/acessos.html`, coluna "Compras"). Ricapet + Thapets somadas, com filtr
   categoria marcada (data de emissão do título): o botão "Categorias que
   contam" saiu e a 1ª busca nova apaga as linhas antigas. O kv
   `entrega_turbo:compras_config` ficou sem uso.
-- **Busca só no clique** ("Buscar do Omie"), nunca na coleta automática:
+- **Busca ao abrir a tela e no clique** ("Buscar do Omie"), nunca na coleta
+  automática. Ao abrir (Ricardo, 28/12/2026: "assim que entrar na tela ela faz
+  a busca") mostra o que está guardado e busca, salvo se as duas contas foram
+  buscadas há menos de 30 min (a busca lê as notas de todos os anos):
   `?tipo=compras-buscar` (`lib/comprasOmie.js`), 100 notas por página, em
   partes de 8s por conta; a tela repete até terminar. Ao fim de uma passada
   completa, apaga a nota que sumiu do Omie. Nome do fornecedor vem da própria
