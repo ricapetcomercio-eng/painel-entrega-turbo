@@ -97,7 +97,7 @@
   const PAGINA_POR_ARQUIVO = {
     'estoque-atualizar.html': 'estoque', 'estoque.html': 'estoque', 'estoque-saldo.html': 'estoque', 'meu-estoque.html': 'estoque',
     'ponto.html': 'ponto', 'bipagem.html': 'bipagem', 'bipagem-v2.html': 'bipagem',
-    'projecao-financeira.html': 'projecao-financeira', 'fechamento.html': 'fechamento', 'bi.html': 'bi', 'transparencia.html': 'transparencia', 'status-pedidos.html': 'status-pedidos', 'lucro.html': 'lucro', 'indicadores.html': 'indicadores', 'vendas.html': 'vendas', 'lucratividade.html': 'lucratividade', 'metas.html': 'metas', 'fornecedores.html': 'fornecedores',
+    'projecao-financeira.html': 'projecao-financeira', 'fechamento.html': 'fechamento', 'bi.html': 'bi', 'transparencia.html': 'transparencia', 'status-pedidos.html': 'status-pedidos', 'lucro.html': 'lucro', 'indicadores.html': 'indicadores', 'vendas.html': 'vendas', 'lucratividade.html': 'lucratividade', 'metas.html': 'metas', 'produtos-vendidos.html': 'produtos-vendidos', 'fornecedores.html': 'fornecedores',
   };
 
   // Veio de um link do Portal Ricapet (PortalRicapet, PWA) com ?pt=... --
@@ -187,7 +187,7 @@
   // lib/pontoAuth.js); isso aqui só evita mostrar um link que vai dar 403.
   // Links que não são página própria na tela Acessos: valem a permissão da
   // página "Estoque" (antes, quem não era super_admin nunca via os submenus).
-  const PERMISSAO_DO_LINK = { 'produtos-vendidos': 'bi', 'meu-estoque': 'estoque', reposicao: 'estoque', saldo: 'estoque', atualizar: 'estoque' };
+  const PERMISSAO_DO_LINK = { 'meu-estoque': 'estoque', reposicao: 'estoque', saldo: 'estoque', atualizar: 'estoque' };
   function aplicarVisibilidadeMenu() {
     document.querySelectorAll('[data-menu-key]').forEach((el) => {
       const pagina = PERMISSAO_DO_LINK[el.dataset.menuKey] || el.dataset.menuKey;
