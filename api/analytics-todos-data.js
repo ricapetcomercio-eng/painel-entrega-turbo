@@ -501,7 +501,10 @@ const ehDia = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 
 async function responderVisaoBi(req, res) {
   const db = getDb();
-  const sessao = await obterAdminSessao(req.query.sessao, db, 'bi');
+  // A tela Produtos vendidos tem permissão própria (Ricardo, 28/12/2026:
+  // acesso para ele e o Nivaldo); quem tem o BI também vê.
+  let sessao = await obterAdminSessao(req.query.sessao, db, req.query.acao === 'serie' ? 'produtos-vendidos' : 'bi');
+  if (sessao.erro && sessao.status === 403 && req.query.acao === 'serie') sessao = await obterAdminSessao(req.query.sessao, db, 'bi');
   if (sessao.erro) { res.status(sessao.status).json({ error: sessao.erro }); return; }
   await garantirTabelasBi(db);
 

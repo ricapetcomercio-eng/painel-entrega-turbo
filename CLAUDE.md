@@ -1612,8 +1612,9 @@ Pedido do Ricardo (28/12/2026): quantidade e valor de produtos vendidos por
 dia, por mês ou por período. Só lê `bi_vendas_dia` (`?visao=bi&acao=serie`,
 até 2 anos, agrupado por dia ou mês e por produto via TABELA_AUXILIAR) —
 nenhuma chamada de marketplace. Mesma regra do BI: quantidade e valor sem
-cancelado e sem devolução reembolsada. Mesma permissão do BI (página `bi`;
-link no menu, grupo Vendas, `data-menu-key="produtos-vendidos"`). O BI só
+cancelado e sem devolução reembolsada. Permissão própria, página `produtos-vendidos`
+(coluna em Acessos; Ricardo pediu para ele e o Nivaldo) — quem tem `bi` também
+vê; link no menu, grupo Vendas. O BI só
 recalcula sozinho os últimos 35 dias: a tela avisa quando o período começa
 antes do histórico guardado e o super_admin tem "Recalcular o período" (o
 mesmo `acao=reprocessar` do BI). Gráfico em CSS puro (sem Chart.js).
@@ -1815,7 +1816,7 @@ do repo. O projeto `analise-concorrencia` continua existindo à parte.
   explícita do dono do projeto, não um bug.
 - Páginas controláveis (`PAGINAS_PAINEL` em `lib/pontoAuth.js`, mesmas
   chaves do `data-menu-key` da barra lateral): `ponto`, `dashboard`,
-  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`, `compras`.
+  `bipagem`, `estoque`, `projecao-financeira`, `lucro`, `indicadores`, `vendas`, `lucratividade`, `metas`, `produtos-vendidos`, `fechamento`, `bi`, `transparencia`, `status-pedidos`, `tv`, `fornecedores`, `compras`.
 - `public/acessos.html`: tela nova, só super_admin, lista todo funcionário
   ativo com a flag admin + quais páginas tem liberadas, editável por
   linha. Desde 23/12/2026 (Ricardo: "mantenha somente estes acessos") a
