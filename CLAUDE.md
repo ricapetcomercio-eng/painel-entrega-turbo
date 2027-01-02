@@ -1009,6 +1009,10 @@ pagamento em duplicidade no mesmo mês. Página `pagamentos` em `PAGINAS_PAINEL`
   com a média, concentração nos 5 maiores, maiores aumentos e fornecedores
   novos no último mês, pagos com atraso, vencidos, a vencer nos próximos 7
   dias e duplicidade.
+- **"A pagar por fornecedor (Excel)"** (Ricardo, 02/01/2027): botão que baixa
+  um `.xlsx` com as contas não pagas do período/filtro somadas por fornecedor
+  (Ricapet e Thapets, atrasado e a vencer, do maior total para o menor) e uma
+  2ª aba com cada conta. Só na tela (SheetJS 0.18.5 do cdnjs, no clique).
 - **Duplicidade (Ricardo, 28/12/2026, "dois níveis")**, calculada na tela:
   mesma conta, mesmo mês, mesmo fornecedor e mesmo valor. **Provável** = 2 ou
   mais com o mesmo nº de documento (e a mesma parcela); **Conferir** =
