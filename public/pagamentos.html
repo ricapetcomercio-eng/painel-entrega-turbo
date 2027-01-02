@@ -229,6 +229,7 @@
     <input type="search" id="f-busca" placeholder="Filtrar fornecedor, documento ou categoria" aria-label="Filtrar fornecedor, documento ou categoria">
     <label class="chk"><input type="checkbox" id="f-dup"> Só possíveis duplicidades</label>
     <button type="button" class="btn" id="btn-exportar">Exportar planilha</button>
+    <button type="button" class="btn" id="btn-apagar-excel" title="Total em aberto de cada fornecedor no período, Ricapet e Thapets">A pagar por fornecedor (Excel)</button>
   </div>
   <div class="progresso" id="progresso" aria-live="polite"></div>
   <div class="alertas" id="alertas" aria-live="polite"></div>
@@ -617,6 +618,58 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
+  // Ricardo, 02/01/2027: "total a pagar por fornecedor em excel". Usa as contas
+  // não pagas do período e do filtro (as mesmas do bloco "Não pagos").
+  let xlsxPromessa = null;
+  function carregarXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!xlsxPromessa) xlsxPromessa = new Promise((ok, falha) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = () => (window.XLSX ? ok(window.XLSX) : falha(new Error('biblioteca de planilha não carregou')));
+      sc.onerror = () => { xlsxPromessa = null; falha(new Error('sem conexão para carregar a biblioteca de planilha')); };
+      document.head.append(sc);
+    });
+    return xlsxPromessa;
+  }
+  async function exportarAPagar() {
+    if (!estado.dados) return;
+    const abertos = abertosFiltrados();
+    if (!abertos.length) {
+      el('alertas').insertAdjacentHTML('afterbegin', '<div class="alert warning" role="alert"><div><b>Nenhuma conta em aberto no período</b><p>Escolha um período maior (vencimento) e clique em "Buscar do Omie" antes de baixar.</p></div></div>');
+      return;
+    }
+    const b = el('btn-apagar-excel'); b.disabled = true;
+    try {
+      const X = await carregarXlsx();
+      const hoje = hojeSP(), r2 = (v) => Math.round(v * 100) / 100;
+      const mapa = new Map();
+      for (const a of abertos) {
+        const k = a.fornecedor || '(sem nome)';
+        const f = mapa.get(k) || { nome: k, ricapet_atr: 0, ricapet_vencer: 0, thapets_atr: 0, thapets_vencer: 0, qtd: 0, primeiro: a.vencimento };
+        f[a.conta + (a.vencimento < hoje ? '_atr' : '_vencer')] += a.valor;
+        f.qtd++; if (a.vencimento < f.primeiro) f.primeiro = a.vencimento;
+        mapa.set(k, f);
+      }
+      const lista = [...mapa.values()].map((f) => ({ ...f, total: f.ricapet_atr + f.ricapet_vencer + f.thapets_atr + f.thapets_vencer })).sort((x, y) => y.total - x.total);
+      const cab = ['Fornecedor', 'Ricapet atrasado', 'Ricapet a vencer', 'Ricapet total', 'Thapets atrasado', 'Thapets a vencer', 'Thapets total', 'Total a pagar', 'Contas', 'Vencimento mais antigo'];
+      const linha = (f) => [f.nome, r2(f.ricapet_atr), r2(f.ricapet_vencer), r2(f.ricapet_atr + f.ricapet_vencer), r2(f.thapets_atr), r2(f.thapets_vencer), r2(f.thapets_atr + f.thapets_vencer), r2(f.total), f.qtd, f.primeiro ? dataBr(f.primeiro) : ''];
+      const tot = lista.reduce((t, f) => { ['ricapet_atr', 'ricapet_vencer', 'thapets_atr', 'thapets_vencer', 'total', 'qtd'].forEach((c) => { t[c] += f[c]; }); return t; }, { nome: 'TOTAL', ricapet_atr: 0, ricapet_vencer: 0, thapets_atr: 0, thapets_vencer: 0, total: 0, qtd: 0, primeiro: '' });
+      const ws1 = X.utils.aoa_to_sheet([cab, ...lista.map(linha), [], linha(tot)]);
+      ws1['!cols'] = [{ wch: 42 }, ...cab.slice(1).map(() => ({ wch: 16 }))];
+      const det = abertos.slice().sort((x, y) => (x.fornecedor || '').localeCompare(y.fornecedor || '') || x.vencimento.localeCompare(y.vencimento))
+        .map((a) => [a.fornecedor || '(sem nome)', nomeConta(a.conta), dataBr(a.vencimento), a.vencimento < hoje ? 'Atrasado' : 'A vencer', a.grupo || '', a.categoria || '', a.documento || '', a.parcela || '', r2(a.valor)]);
+      const ws2 = X.utils.aoa_to_sheet([['Fornecedor', 'Conta', 'Vencimento', 'Situação', 'Grupo', 'Categoria', 'Documento', 'Parcela', 'Em aberto'], ...det]);
+      ws2['!cols'] = [{ wch: 42 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 22 }, { wch: 26 }, { wch: 16 }, { wch: 8 }, { wch: 14 }];
+      const wb = X.utils.book_new();
+      X.utils.book_append_sheet(wb, ws1, 'Por fornecedor');
+      X.utils.book_append_sheet(wb, ws2, 'Contas em aberto');
+      X.writeFile(wb, `a_pagar_por_fornecedor_${el('f-de').value}_a_${el('f-ate').value}.xlsx`);
+    } catch (e) {
+      el('alertas').insertAdjacentHTML('afterbegin', `<div class="alert danger" role="alert"><div><b>Não foi possível gerar a planilha</b><p>${esc(e.message)}.</p></div></div>`);
+    } finally { b.disabled = false; }
+  }
+
   function alternar(ch) { if (estado.abertos.has(ch)) estado.abertos.delete(ch); else estado.abertos.add(ch); render(); }
   document.addEventListener('click', (ev) => {
     const tr = ev.target.closest('tr[data-abre]'); if (tr) { alternar(tr.dataset.abre); return; }
@@ -633,6 +686,7 @@
   el('btn-pesquisar').addEventListener('click', carregar);
   el('btn-buscar').addEventListener('click', buscarDoOmie);
   el('btn-exportar').addEventListener('click', exportar);
+  el('btn-apagar-excel').addEventListener('click', exportarAPagar);
   ['f-conta', 'f-grupo', 'f-dup'].forEach((id) => el(id).addEventListener('change', () => { if (estado.dados) render(); }));
   el('f-busca').addEventListener('input', () => { if (estado.dados) render(); });
 
