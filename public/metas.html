@@ -478,7 +478,13 @@
     // 3) Objetivo + tabela da planilha "META" (pedido do Ricardo: idêntica ao
     // print): uma coluna a cada R$ 100 mil, do objetivo até R$ 1 milhão.
     if (temFixo) {
-      const objetivo = typeof m.faturamento_meta_mes === 'number' && m.faturamento_meta_mes > 0 ? m.faturamento_meta_mes : OBJETIVO_PADRAO;
+      const objetivoBase = typeof m.faturamento_meta_mes === 'number' && m.faturamento_meta_mes > 0 ? m.faturamento_meta_mes : OBJETIVO_PADRAO;
+      // Ricardo, 29/12/2026: atingido o objetivo, ele sobe sozinho de R$ 100
+      // mil em R$ 100 mil (500 mil atingido → 600 mil). Só na tela; a meta
+      // salva não muda.
+      let objetivo = objetivoBase;
+      while (fatValidas >= objetivo) objetivo += PASSO_TABELA;
+      const subiu = objetivo !== objetivoBase;
       const cen = colunasDoObjetivo(objetivo);
       const lucroF = (fat) => fat * (1 - somaMetaPct) - m.custo_fixo_mes;
       // Atingido no mês: todas as vendas válidas (faturamento) e lucro das
@@ -488,7 +494,7 @@
       const prog = objetivo ? Math.min(1, fatValidas / objetivo) : 0;
       const kpi = (rot, val, sub, extra = '', cls = '') => `<div class="kpi ${cls}"><div class="kpi-top"><span class="kpi-label">${rot}</span></div><div class="kpi-value">${val}</div><div class="kpi-sub">${sub}</div>${extra}</div>`;
       topo.push(`<div class="kpi-row objetivo">
-        ${kpi('Objetivo do mês', brl0(objetivo), typeof m.faturamento_meta_mes === 'number' ? 'faturamento ML + Shopee' : 'padrão; defina o seu em Metas, abaixo', '', 'tone-objetivo')}
+        ${kpi('Objetivo do mês', brl0(objetivo), subiu ? `✓ ${brl0(objetivo - PASSO_TABELA)} atingido; subiu para o próximo` : typeof m.faturamento_meta_mes === 'number' ? 'faturamento ML + Shopee' : 'padrão; defina o seu em Metas, abaixo', '', 'tone-objetivo')}
         ${kpi('Lucro no objetivo', brl0(lucroF(objetivo)), pct(lucroF(objetivo) / objetivo) + ' do faturamento')}
         ${kpi('Faturado até agora', brl0(fatValidas), `${pct(objetivo ? fatValidas / objetivo : null)} do objetivo${filtrado ? ' · filtro ativo' : ''}`, `<div class="barra-meta${prog >= 1 ? ' ok' : ''}" role="img" aria-label="${pct(prog)} do objetivo"><span style="width:${(prog * 100).toFixed(1)}%"></span></div>`)}
         ${kpi(proj != null ? 'Ritmo do mês' : 'Lucro atingido', proj != null ? brl0(proj) : brl0(lucroReal), proj != null ? (proj >= objetivo ? '✓ no ritmo, atinge o objetivo' : '⚠ no ritmo, faltam ' + brl0(objetivo - proj)) : 'vendas com lucro calculado no período')}

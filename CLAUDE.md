@@ -1485,7 +1485,7 @@ que já foi atingido. Tela própria no menu (depois de Lucratividade), página
 - **Mesmos dados e cálculo da aba "Meta × atingido" do Lucro por venda**
   (`?visao=lucro` e `?tipo=lucro-metas-set`, que aceitam a página `lucro` OU
   `metas`). Nenhuma chamada de API nova; tudo calculado no navegador.
-- Topo: objetivo do mês (`faturamento_meta_mes`; vazio = 500 mil), lucro no
+- Topo: objetivo do mês (`faturamento_meta_mes`; vazio = 500 mil; atingido, sobe sozinho de 100 mil em 100 mil só na tela, Ricardo 29/12/2026), lucro no
   objetivo, faturado até agora (% do objetivo) e ritmo do mês.
 - Tabela no desenho da planilha (dez/2026, "idêntica ao print"): colunas do
   objetivo até 1 milhão, de 100 mil em 100 mil (objetivo destacado). Linhas:
